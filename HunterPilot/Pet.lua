@@ -6,6 +6,13 @@ function HP.LoyaltyName(rank)
     return Text(_G["PET_LOYALTY"..rank]) or (GetLocale and GetLocale()=="enUS" and englishRanks[rank]) or nil
 end
 
+function HP.HappinessLabel(mood)
+    if mood==3 then return L("Happy (highest mood)") end
+    if mood==2 then return L("Content") end
+    if mood==1 then return L("Unhappy") end
+    return L("Happiness unavailable")
+end
+
 function HP.PetSnapshot()
     if Call(UnitExists, "pet") ~= true then return nil end
     local info = C_PetInfo or {}

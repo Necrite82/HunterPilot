@@ -48,22 +48,41 @@ end
 
 function HP.MapName(map)
     local info = HP.Call(C_Map and C_Map.GetMapInfo, map)
-    return info and HP.Text(info.name) or tostring(map)
+    return type(info)=="table" and HP.Text(info.name) or tostring(map)
+end
+
+function HP.HasLocation(spot)
+    if type(spot)~="table" then return false end
+    local map,x,y=HP.Number(spot.map),HP.Number(spot.x),HP.Number(spot.y)
+    return map~=nil and map>0 and x~=nil and x>=0 and x<=1 and y~=nil and y>=0 and y<=1
 end
 
 function HP.Waypoint(spot, title)
-    if not spot or not spot.map or not spot.x or not spot.y then return false end
-    if TomTom and type(TomTom.AddWaypoint) == "function" then
-        local uid = HP.Call(TomTom.AddWaypoint, TomTom, spot.map, spot.x, spot.y, {title=title})
-        if uid then return true end
+    if not HP.HasLocation(spot) then return false end
+    title=title or spot.name or "HunterPilot"
+    local tomtom=TomTom
+    if tomtom and type(tomtom.AddWaypoint)=="function" then
+        local uid=HP.Call(tomtom.AddWaypoint,tomtom,spot.map,spot.x,spot.y,
+            {title=title,crazy=true,persistent=false,minimap=true,world=true})
+        if uid then
+            local profile=tomtom.profile or (tomtom.db and tomtom.db.profile)
+            local arrow=type(profile)=="table" and profile.arrow
+            local arrival=type(arrow)=="table" and HP.Number(arrow.arrival) or 15
+            local pointed=true
+            if type(tomtom.SetCrazyArrow)=="function" then
+                pointed=pcall(tomtom.SetCrazyArrow,tomtom,uid,arrival,title)
+            end
+            return true,(not pointed or (type(arrow)=="table" and arrow.enable==false)) and "tomtomPin" or "tomtom"
+        end
     end
     local point = HP.Call(UiMapPoint and UiMapPoint.CreateFromCoordinates, spot.map, spot.x, spot.y)
     if not (point and C_Map and C_Map.SetUserWaypoint) then return false end
-    local ok = pcall(C_Map.SetUserWaypoint, point)
+    local ok, result = pcall(C_Map.SetUserWaypoint, point)
+    ok=ok and result~=false
     if ok and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
         pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
     end
-    return ok
+    return ok,ok and "native" or nil
 end
 
 function HP.DisplayNumber(value)
@@ -72,6 +91,18 @@ function HP.DisplayNumber(value)
 end
 
 function HP.Money(value)
-    if value == nil then return "—" end
-    return HP.Call(GetCoinTextureString, value, 12) or tostring(value).."c"
+    if not HP.Number(value) then return "—" end
+    local positive=math.floor(math.abs(value)*100+.5)/100
+    local gold=math.floor(positive/10000)
+    local silver=math.floor((positive%10000)/100)
+    local copper=positive%100
+    local amounts={}
+    local function add(number, coin)
+        local name=string.format("%.2f",number):gsub("0+$",""):gsub("[.,]$","")
+        amounts[#amounts+1]=name.."|TInterface\\MoneyFrame\\UI-"..coin.."Icon:12:12:1:0|t"
+    end
+    if gold>0 then add(gold,"Gold") end
+    if silver>0 then add(silver,"Silver") end
+    if copper>0 or #amounts==0 then add(copper,"Copper") end
+    return (value<0 and "-" or "")..table.concat(amounts," ")
 end

@@ -89,7 +89,26 @@ function HP.AmmoLearningTarget(itemID)
     if type(target)=="table" and (target.location or target.kind=="ah") then return target end
 end
 
+function HP.AmmoLearningLocation(itemID,target)
+    local recipe,cp=recipes[itemID],CraftPilotPro
+    if not recipe or not (cp and cp.db) then return end
+    local location=target and (target.location or (target.alternativeTo and target.alternativeTo.location))
+    if HP.HasLocation(location) then return location end
+    local vendors=Call(cp.RecipeVendors,cp,"engineering",recipe.spell)
+    if type(vendors)=="table" then
+        for _, vendor in ipairs(vendors) do
+            if not vendor.restricted and HP.HasLocation(vendor.location) then return vendor.location end
+        end
+    end
+    local teachers=Call(cp.RecipeTeachers,cp,"engineering",recipe.spell)
+    local first=type(teachers)=="table" and teachers[1]
+    if first and HP.HasLocation(first.location) then return first.location end
+end
+
 function HP.GoLearnAmmo(itemID)
-    if Call(InCombatLockdown)==true or not HP.AmmoLearningTarget(itemID) then return false end
+    local target=HP.AmmoLearningTarget(itemID)
+    local spot=HP.AmmoLearningLocation(itemID,target)
+    if spot then return HP.ShowMap(spot,spot.name or (target and target.name)) end
+    if Call(InCombatLockdown)==true or not target or target.kind~="ah" then return false end
     return CraftPilotPro:GoLearn("engineering",recipes[itemID].spell)==true
 end

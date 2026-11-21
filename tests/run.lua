@@ -20,6 +20,9 @@ function methods:Show() self.shown=true end
 function methods:Hide() self.shown=false end
 function methods:GetStringHeight() return 14 end
 function methods:SetValue(value) self.value=value end
+function methods:SetPoint(...) self.anchor={...} end
+function methods:SetSize(w,h) self.width=w;self.height=h end
+function methods:SetTexture(file) self.file=file end
 
 tinsert=table.insert
 UIParent=CreateFrame("Frame")
@@ -98,6 +101,13 @@ hunter=true
 handler(nil,"PLAYER_LOGIN")
 assert(HunterPilotWindow and HunterPilotHUD:IsShown() and HunterPilotMinimap:IsShown())
 assert(HP.pet.rank==4 and HP.pet.points==18 and HP.pet.mood==3)
+assert(HP.HappinessLabel(3)=="Glücklich (höchste Stufe)" and HP.HappinessLabel(2)=="Zufrieden")
+assert(HP.HappinessLabel(1)=="Unglücklich" and HP.HappinessLabel(nil)=="Stufe derzeit nicht lesbar")
+assert(HP.Money(1):find("^1|T") and HP.Money(1):find("CopperIcon",1,true))
+assert(HP.Money(1000):find("^10|T") and HP.Money(1000):find("SilverIcon",1,true))
+assert(HP.Money(10000):find("^1|T") and HP.Money(10000):find("GoldIcon",1,true))
+assert(HP.Money(10203):find("GoldIcon",1,true) and HP.Money(10203):find("SilverIcon",1,true)
+    and HP.Money(10203):find("CopperIcon",1,true))
 
 xp=175;stamp=160
 handler(nil,"UNIT_PET_EXPERIENCE","pet")
@@ -173,11 +183,41 @@ assert(crafting.state=="low" and crafting.required==75 and crafting.unit==13 and
 skill=75
 assert(HP.CraftingStatus(8068).state=="unlearned" and not HP.OpenAmmoRecipe(8068))
 local handedOff
-CraftPilotPro={db={},LearnTarget=function() return {kind="trainer",location={map=1429,x=.4,y=.6}} end,
+CraftPilotPro={db={},LearnTarget=function() return {kind="trainer",location={name="Ingenieurskunstlehrer",map=1429,x=.4,y=.6}} end,
     GoLearn=function(_,key,id) handedOff={key,id};return true end}
-assert(HP.GoLearnAmmo(8068) and handedOff[1]=="engineering" and handedOff[2]==3930)
+local oldPoint=point
+C_Map.GetMapArtLayers=function(map)
+    if map==1429 then return {{layerWidth=500,layerHeight=250,tileWidth=256,tileHeight=256}} end
+end
+C_Map.GetMapArtLayerTextures=function() return {10101,10102} end
+C_MapExplorationInfo={GetExploredMapTextures=function()
+    return {{textureWidth=256,textureHeight=128,offsetX=0,offsetY=0,fileDataIDs={10103}}}
+end}
+assert(HP.GoLearnAmmo(8068) and HunterPilotMap:IsShown() and not handedOff and point==oldPoint)
+assert(#HunterPilotMap.canvas.tiles==2 and HunterPilotMap.canvas.tiles[2].file==10102)
+assert(HunterPilotMap.canvas.overlays[1].file==10103)
+assert(math.abs(HunterPilotMap.pin.anchor[4]-HunterPilotMap.canvas.width*.4)<.0001)
+local added,arrow
+TomTom={profile={arrow={arrival=18}},AddWaypoint=function(_,map,x,y,opts)
+    added={map=map,x=x,y=y,options=opts};return added
+end,SetCrazyArrow=function(_,uid,dist,title)
+    arrow={uid,dist,title}
+end}
+HunterPilotMap.pin.scripts.OnClick()
+assert(added.map==1429 and added.options.crazy and not added.options.persistent)
+assert(arrow[1]==added and arrow[2]==18 and arrow[3]=="Ingenieurskunstlehrer")
+assert(HunterPilotMap.status.text=="TomTom-Ziel ausgewählt" and point==oldPoint)
+TomTom.profile.arrow.enable=false
+HunterPilotMap.pin.scripts.OnClick()
+assert(HunterPilotMap.status.text:find("Pfeil",1,true))
+TomTom=nil
+HunterPilotMap.pin.scripts.OnClick()
+assert(point~=oldPoint and point[1]==1429)
+assert(HP.ShowMap({map=999,x=.1,y=.2},"Probe ohne Kartenbild") and HunterPilotMap.empty:IsShown())
+assert(not HunterPilotMap.canvas:IsShown())
 CraftPilotPro.LearnTarget=function() return {kind="ah",item=16051} end
 assert(HP.AmmoLearningTarget(15997).kind=="ah")
+assert(HP.GoLearnAmmo(15997) and handedOff[1]=="engineering" and handedOff[2]==19800)
 learned=true;linked=true
 assert(HP.CraftingStatus(8068).state=="check","A linked recipe book is not the player's recipe book")
 linked=false;combat=true

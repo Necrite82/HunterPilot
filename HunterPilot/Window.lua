@@ -107,6 +107,82 @@ local function position(frame,key,initial,x,y)
     frame:SetPoint(initial,UIParent,initial,x,y)
 end
 
+local function mapWindow()
+    local frame=surface("Frame",UIParent,"HunterPilotMap")
+    frame:SetSize(480,384);frame:SetFrameStrata("DIALOG");shade(frame,palette.window)
+    draggable(frame,"mapPosition")
+    position(frame,"mapPosition","CENTER",32,16)
+    tinsert(UISpecialFrames,"HunterPilotMap")
+    frame.heading=font(frame,"GameFontNormalLarge",12,10,411)
+    frame.heading:SetWordWrap(false)
+    frame.zone=font(frame,"GameFontHighlightSmall",12,33,450)
+    tint(frame.zone,palette.muted)
+    local close=button(frame,27,22,"×",function() frame:Hide() end)
+    close:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-10,-8)
+    local view=surface("Frame",frame)
+    view:SetSize(456,270);view:SetPoint("TOPLEFT",frame,"TOPLEFT",12,-52)
+    frame.canvas=CreateFrame("Frame",nil,view)
+    frame.canvas:SetPoint("CENTER",view,"CENTER")
+    frame.empty=font(view,"GameFontHighlightSmall",14,106,428)
+    frame.empty:SetJustifyH("CENTER")
+    frame.empty:SetText(L("Zone map unavailable here. The waypoint still uses the coordinates shown."))
+    frame.status=font(frame,"GameFontDisableSmall",12,330,452)
+    frame.status:SetText(L("Select the marker to set a waypoint."))
+    local function setPoint()
+        local ok, source=HP.Waypoint(frame.spot,frame.name)
+        local labels={
+            tomtom="TomTom waypoint selected",
+            tomtomPin="TomTom marker set. Check the arrow in TomTom settings.",
+            native="Waypoint set on the world map",
+        }
+        frame.status:SetText(L(ok and labels[source] or "Waypoint unavailable for this location"))
+    end
+    local world=button(frame,140,24,L("Open world map"),function()
+        if not WorldMapFrame then HP.Call(C_AddOns and C_AddOns.LoadAddOn,"Blizzard_WorldMap") end
+        if WorldMapFrame then
+            HP.Call(ShowUIPanel,WorldMapFrame)
+            HP.Call(WorldMapFrame.SetMapID,WorldMapFrame,frame.spot.map)
+        end
+    end)
+    world:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",12,8)
+    local waypoint=button(frame,150,24,L("Set waypoint"),setPoint)
+    waypoint:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-12,8)
+    frame.pin=button(frame.canvas,24,24,"+",setPoint)
+    frame.pin:SetScript("OnEnter",function(owner)
+        tooltip(owner,{title=frame.name,detail=L("Set waypoint")})
+    end)
+    frame.pin:SetScript("OnLeave",hideTooltip)
+    frame.player=frame.canvas:CreateTexture(nil,"ARTWORK")
+    frame.player:SetSize(15,15);frame.player:SetTexture("Interface\\Minimap\\MinimapArrow")
+    return frame
+end
+
+function HP.ShowMap(spot,title)
+    if not HP.HasLocation(spot) then return false end
+    U.map=U.map or mapWindow()
+    local frame=U.map
+    frame.spot=spot
+    frame.name=title or spot.name or L("Learning location")
+    frame.heading:SetText(frame.name)
+    frame.zone:SetText(HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100))
+    local w,h=HP.DrawZoneMap(frame.canvas,spot.map,454,268)
+    frame.canvas:SetShown(w~=nil);frame.empty:SetShown(w==nil)
+    frame.status:SetText(w and L("Select the marker to set a waypoint.") or "")
+    if w then
+        frame.pin:ClearAllPoints();frame.pin:SetPoint("CENTER",frame.canvas,"TOPLEFT",spot.x*w,-spot.y*h)
+        local map,x,y=HP.MapPosition()
+        local visible=map==spot.map and x~=nil and y~=nil
+        frame.player:SetShown(visible)
+        if visible then
+            frame.player:ClearAllPoints();frame.player:SetPoint("CENTER",frame.canvas,"TOPLEFT",x*w,-y*h)
+            frame.player:SetRotation(HP.Number(HP.Call(GetPlayerFacing)) or 0)
+        end
+    end
+    frame:Show()
+    frame:Raise()
+    return true
+end
+
 local function xpText(pet)
     if not pet then return L("No active pet") end
     if pet.dead then return L("Pet dead") end
@@ -260,8 +336,8 @@ local function petPage(pet)
             or fmt(L("Rank %d"),pet.rank+1)).." · "..progress end
     end
     row(L("Loyalty").." · "..loyalty,progress)
-    local mood=({[1]="Unhappy",[2]="Content",[3]="Happy"})[pet.mood]
-    row(L("Happiness").." · "..(mood and L(mood) or "—"))
+    local moodColor=pet.mood==3 and palette.green or pet.mood==1 and {1,.55,.55}
+    row(L("Happiness").." · "..HP.HappinessLabel(pet.mood),nil,{color=moodColor})
     row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—")
     row(L("Pet recommendations"),nil,{action=function() HP.Open("roles") end})
     row(L("Reset XP counter"),nil,{selected=true,action=function() HP.session=nil;HP.Refresh() end})
@@ -296,8 +372,8 @@ local function skillsPage(pet)
                 for i=1,math.min(3,#spots) do
                     local spot=spots[i]
                     local details=HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)
-                    details=details.." · "..(spot.eligible and L("Set waypoint") or L("Not yet tameable by level"))
-                    row(spot.name,details,{action=spot.eligible and function() HP.Waypoint(spot,spot.name) end})
+                    if not spot.eligible then details=details.." · "..L("Not yet tameable by level") end
+                    row(spot.name,details.." · "..L("Show on map"),{action=function() HP.ShowMap(spot,spot.name) end})
                 end
             end
         end
@@ -341,8 +417,8 @@ local function rolesPage(pet)
             local spot=pick.spots[i]
             local place=HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)
             local details=L("Known taming spot").." · "..place.." · "..fmt(L("Required level %d"),spot.level)
-                .." · "..(spot.eligible and L("Set waypoint") or L("Not yet tameable by level"))
-            row(spot.name,details,{action=spot.eligible and function() HP.Waypoint(spot,spot.name) end})
+            if not spot.eligible then details=details.." · "..L("Not yet tameable by level") end
+            row(spot.name,details.." · "..L("Show on map"),{action=function() HP.ShowMap(spot,spot.name) end})
         end
     end
     row(L("Other families can also work; these picks highlight specific abilities."))
@@ -367,10 +443,14 @@ local function craftingLine(item)
         and fmt(L("Materials for %d crafts"),info.batches) or L("Materials missing")) end
     local detail=ammoScan(info).."\n"..condition
     local target=info.state~="learned" and HP.AmmoLearningTarget(item.id)
+    local location=HP.AmmoLearningLocation(item.id,target)
     local action, caption
     if info.canOpen then
         caption=L("Open recipe")
         action=function() HP.OpenAmmoRecipe(item.id) end
+    elseif location then
+        caption=L("Show on map")
+        action=function() HP.ShowMap(location,location.name or item.name) end
     elseif target then
         caption=L("Show learning source")
         action=function() HP.GoLearnAmmo(item.id) end
@@ -381,6 +461,10 @@ local function craftingLine(item)
     row(item.name,detail.." · "..caption,{
         tip={item=item.id,title=item.name,detail=detail},action=action,color=info.canOpen and palette.green,
     })
+    if info.canOpen and location then
+        row(L("Learning location").." · "..(location.name or item.name),L("Show on map"),
+            {action=function() HP.ShowMap(location,location.name or item.name) end})
+    end
     if U.recipeInfo==item.id then
         local name=HP.SpellName(info.spell,item.name)
         local need=info.required and fmt(L("Engineering %d"),info.required) or L("Engineering requirement unconfirmed")
@@ -437,10 +521,11 @@ local function rangedPage()
         local detail=fmt(L("%s / 1,000 shots"),HP.Money(math.ceil(refill.unit*1000))).." · "..source.name
         local last=source.at and date and date("%d.%m.",source.at)
         if last then detail=detail.." · "..fmt(L("last seen %s"),last) end
-        if source.map and source.x and source.y then detail=detail.." · "..L("Set waypoint") end
+        local location=HP.HasLocation(source)
+        if location then detail=detail.." · "..L("Show on map") end
         row(L("Cheapest observed refill").." · "..refill.name,detail,{
             tip={item=refill.id,title=refill.name,detail=detail},
-            action=source.map and function() HP.Waypoint(source,source.name) end,
+            action=location and function() HP.ShowMap(source,source.name) end,
         })
     else row(L("Cheapest observed refill"),L("Open an ammo merchant to record actual stack prices.")) end
     row(L("Ammo damage and bag speed are shown separately. Item requirements can still depend on the source."))
@@ -454,9 +539,10 @@ local function settingsPage()
         })
     end
     row(L("Reset window positions"),nil,{action=function()
-        HP.db.windowPosition,HP.db.hudPosition=nil,nil
+        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition=nil,nil,nil
         position(U.window,"windowPosition","CENTER",0,0)
         position(U.hud,"hudPosition","BOTTOM",0,178)
+        if U.map then position(U.map,"mapPosition","CENTER",32,16) end
     end})
 end
 
