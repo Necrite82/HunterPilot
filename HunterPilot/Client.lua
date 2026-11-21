@@ -23,7 +23,7 @@ end
 
 function HP.Fold(text)
     text = HP.Text(text) or ""
-    return text:gsub("Ä","ae"):gsub("Ö","oe"):gsub("Ü","ue"):lower():gsub("ä","ae"):gsub("ö","oe"):gsub("ü","ue"):gsub("ß","ss")
+    return text:gsub("Ä","ae"):gsub("Ö","oe"):gsub("Ü","ue"):gsub("ä","ae"):gsub("ö","oe"):gsub("ü","ue"):gsub("ß","ss"):lower()
 end
 
 function HP.SpellName(id, fallback)

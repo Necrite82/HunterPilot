@@ -61,7 +61,7 @@ local inventory={[20]=5439,[21]=5441}
 local carried={[2515]=41,[3030]=25,[3033]=80,[11362]=1}
 local itemData={
     [1]={2,2,1},[2]={2,3,1},[3]={2,18,1},[2515]={6,2,10},[3030]={6,2,25},[11285]={6,2,40},
-    [2519]={6,3,10},[3033]={6,3,25},[11284]={6,3,40},[15997]={6,3,52},
+    [2519]={6,3,10},[3033]={6,3,25},[11284]={6,3,40},[15997]={6,3,52},[8068]={6,3,15},
     [5439]={11,2,1},[5441]={11,3,1},[11362]={11,2,10},[11363]={11,3,10},[7372]={11,3,30},
 }
 function GetInventoryItemID(_,slot)
@@ -154,8 +154,48 @@ assert(setup.refill.id==3033 and setup.refill.priceSource.name=="Auctionator-Sca
 ammo=3033;Auctionator=nil
 assert(HP.RangedSetup().refill.id==3033,"A cheaper downgrade is not selected for refills")
 
+local skill, learned, combat, linked, opened=50,false,false,false,nil
+function InCombatLockdown() return combat end
+C_TradeSkillUI={
+    GetProfessionInfoBySkillLineID=function(id) return {professionID=id,skillLevel=skill,maxSkillLevel=150} end,
+    GetBaseProfessionInfo=function() return {professionID=202} end,
+    GetCraftableCount=function(id) assert(id==3930);return 2 end,
+    GetRecipeInfo=function(id) if id==3930 then return {learned=learned} end end,
+    IsTradeSkillLinked=function() return linked end,
+    OpenRecipe=function(id) opened=id end,
+}
+Auctionator={API={v1={
+    GetAuctionPriceByItemID=function(_,id) if id==8068 then return 13 end end,
+    GetAuctionAgeByItemID=function() return 2 end,
+}}}
+local crafting=HP.CraftingStatus(8068)
+assert(crafting.state=="low" and crafting.required==75 and crafting.unit==13 and crafting.age==2)
+skill=75
+assert(HP.CraftingStatus(8068).state=="unlearned" and not HP.OpenAmmoRecipe(8068))
+local handedOff
+CraftPilotPro={db={},LearnTarget=function() return {kind="trainer",location={map=1429,x=.4,y=.6}} end,
+    GoLearn=function(_,key,id) handedOff={key,id};return true end}
+assert(HP.GoLearnAmmo(8068) and handedOff[1]=="engineering" and handedOff[2]==3930)
+CraftPilotPro.LearnTarget=function() return {kind="ah",item=16051} end
+assert(HP.AmmoLearningTarget(15997).kind=="ah")
+learned=true;linked=true
+assert(HP.CraftingStatus(8068).state=="check","A linked recipe book is not the player's recipe book")
+linked=false;combat=true
+assert(not HP.OpenAmmoRecipe(8068) and not opened)
+combat=false
+assert(HP.OpenAmmoRecipe(8068) and opened==3930)
+assert(HP.CraftingStatus(8068).batches==2)
+local recipes=HP.RangedSetup().crafted
+assert(recipes[1].id==8068 and recipes[1].crafting.unit==13)
+
+local picks,match=HP.RoleRecommendations("tank",{family="Bär"},25)
+assert(#picks==3 and match and picks[1].active and picks[1].spots[1].eligible)
+local pvp=HP.RoleRecommendations("pvp",{family="Spinne"},25)
+assert(pvp[1].family=="Spinne" and pvp[1].spots[1].here and pvp[1].spots[1].map==1429)
+assert(HP.Waypoint(pvp[1].spots[1],pvp[1].spots[1].name))
+
 HunterPilotMinimap.scripts.OnClick(HunterPilotMinimap,"RightButton")
 assert(HunterPilotWindow:IsShown())
-for _,tab in ipairs({"pet","training","ranged","settings"}) do HP.Open(tab);assert(HunterPilotWindow:IsShown()) end
+for _,tab in ipairs({"pet","training","roles","ranged","settings"}) do HP.Open(tab);assert(HunterPilotWindow:IsShown()) end
 HP.Toggle();assert(not HunterPilotWindow:IsShown())
-print("PASS: Hunter-only TOC, pet XP and loyalty, training and waypoints, weapon-specific ammo and refills, UI pages")
+print("PASS: TOC, pet XP and roles, taming waypoints, ammo and scan prices, profession checks, recipe actions and UI")

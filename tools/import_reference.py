@@ -8,6 +8,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://github.com/x1ndlmeister-create/HamingwaysHunterTools-Forever"
+ROLE_FAMILIES = {"Bear", "Turtle", "Boar", "Cat", "Raptor", "Wind Serpent", "Spider", "Crocolisk", "Bat"}
 
 
 def block(text, start, stop):
@@ -59,16 +60,17 @@ def teachers(data, groups):
     referenced = {npc for group in groups for rank in group["ranks"] for npc in rank.get("teachers", [])}
     result = {}
     for line in block(data, "  beasts = {", "\n  },").splitlines():
-        row = re.search(r'\[(\d+)\] = \{ n="([^"]+)", f="[^"]+", l="([^"]*)"', line)
-        if not row or int(row[1]) not in referenced:
+        row = re.search(r'\[(\d+)\] = \{ n="([^"]+)", f="([^"]+)", l="([^"]*)"', line)
+        if not row or (int(row[1]) not in referenced and row[3] not in ROLE_FAMILIES):
             continue
-        level = max(numbers(row[3]), default=0)
+        level = max(numbers(row[4]), default=0)
         spots = []
         for match in re.finditer(r'\[(\d+)\]="(\d+),(\d+)[;"]', line):
             ui_map, x, y = (int(part) for part in match.groups())
             if 0 < x < 1000 and 0 < y < 1000:
                 spots.append([ui_map, x, y])
-        result[int(row[1])] = {"name": row[2], "level": level, "spots": spots}
+        if int(row[1]) in referenced or spots:
+            result[int(row[1])] = {"name": row[2], "family": row[3], "level": level, "spots": spots}
     return result
 
 
@@ -120,7 +122,7 @@ def main():
     (ROOT / "HunterPilot/Data/Reference.lua").write_text("\n".join(out)+"\n", encoding="utf-8", newline="\n")
     manifest = {"repository": SOURCE, "commit": commit,
                 "files": {source_files[file]: hashlib.sha256(data).hexdigest() for file, data in inputs.items()},
-                "generated": {"ability_groups": len(groups), "teaching_beasts": len(beasts),
+                "generated": {"ability_groups": len(groups), "teaching_and_role_beasts": len(beasts),
                               "ammo_reference_rows": len(ammo), "ammo_bags": len(bags)}}
     (ROOT / "ThirdParty").mkdir(exist_ok=True)
     (ROOT / "ThirdParty/SOURCES.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8", newline="\n")

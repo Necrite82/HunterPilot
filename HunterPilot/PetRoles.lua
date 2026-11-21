@@ -1,0 +1,46 @@
+local _, HP = ...
+local L=HP.L
+local profiles={
+    tank={
+        {"Bear","AoE threat with Swipe"},
+        {"Turtle","Damage reduction with Shell Shield"},
+        {"Boar","Charge helps pick up a target quickly"},
+    },
+    damage={
+        {"Cat","Direct melee damage with Claw and Bite"},
+        {"Raptor","Melee damage and a bleed with Savage Rend"},
+        {"Wind Serpent","Ranged pressure with Lightning Breath"},
+    },
+    pvp={
+        {"Spider","Web for stopping a target"},
+        {"Crocolisk","Dismember reduces incoming healing"},
+        {"Bat","Sonic Blast slows enemy spellcasting"},
+    },
+}
+local families={}
+local localized={
+    Bear="Bär",Turtle="Schildkröte",Boar="Eber",Cat="Katze",Raptor="Raptor",["Wind Serpent"]="Windnatter",
+    Spider="Spinne",Crocolisk="Krokilisk",Bat="Fledermaus",
+}
+local german=GetLocale and GetLocale()=="deDE"
+for id, beast in pairs(HP.Reference.teachers) do
+    local family=beast.family
+    if localized[family] and #beast.spots>0 then
+        families[family]=families[family] or {}
+        families[family][#families[family]+1]=id
+    end
+end
+
+function HP.RoleRecommendations(role, pet, playerLevel)
+    local active=pet and HP.Reference.families[HP.Fold(pet.family)] or (pet and pet.family)
+    local result={}
+    local activeReason
+    for _, profile in ipairs(profiles[role] or profiles.tank) do
+        local family, reason=profile[1],profile[2]
+        local same=HP.Fold(active)==HP.Fold(family)
+        if same then activeReason=L(reason) end
+        result[#result+1]={family=german and localized[family] or family,reason=L(reason),active=same,
+            spots=HP.BeastSpots(families[family],playerLevel,true)}
+    end
+    return result,activeReason
+end

@@ -9,7 +9,7 @@ local palette = {
 local white = "Interface\\Buttons\\WHITE8X8"
 local icon = "Interface\\Icons\\Ability_Hunter_BeastTaming"
 local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
-local pages = {{"pet","Pet"},{"training","Skills"},{"ranged","Ranged"},{"settings","Settings"}}
+local pages = {{"pet","Pet"},{"training","Skills"},{"roles","Pet recommendations"},{"ranged","Ranged"},{"settings","Settings"}}
 local U = {rows={},nav={}}
 
 local function tint(object, color)
@@ -235,7 +235,11 @@ local function row(title,detail,options)
 end
 
 local function petPage(pet)
-    if not pet then row(L("No active pet"));return end
+    if not pet then
+        row(L("No active pet"))
+        row(L("Pet recommendations"),nil,{action=function() HP.Open("roles") end})
+        return
+    end
     row(xpText(pet),pet.level and pet.xp and pet.goal and pet.goal>0 and pet.xp<=pet.goal
         and fmt(L("%s XP to level %d"),num(pet.goal-pet.xp),pet.level+1) or nil)
     local session=HP.session
@@ -259,6 +263,7 @@ local function petPage(pet)
     local mood=({[1]="Unhappy",[2]="Content",[3]="Happy"})[pet.mood]
     row(L("Happiness").." · "..(mood and L(mood) or "—"))
     row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—")
+    row(L("Pet recommendations"),nil,{action=function() HP.Open("roles") end})
     row(L("Reset XP counter"),nil,{selected=true,action=function() HP.session=nil;HP.Refresh() end})
 end
 
@@ -299,6 +304,91 @@ local function skillsPage(pet)
     end
 end
 
+local function rolesPage(pet)
+    if not U.roleButtons then
+        U.roleButtons={}
+        for i, entry in ipairs({{"tank","Tank"},{"damage","Damage"},{"pvp","PvP"}}) do
+            local mode=entry[1]
+            local b=button(U.body,120,28,L(entry[2]),function()
+                U.role=mode;U.moreSpots=nil;U.scroll:SetVerticalScroll(0);HP.Render()
+            end)
+            b:SetPoint("TOPLEFT",U.body,"TOPLEFT",(i-1)*128,0)
+            U.roleButtons[mode]=b
+        end
+    end
+    local mode=U.role or "tank"
+    for key,b in pairs(U.roleButtons) do
+        shade(b,mode==key and palette.raised or palette.panel);b:Show()
+    end
+    U.y=36
+    local level=HP.Number(HP.Call(UnitLevel,"player"))
+    local picks,active=HP.RoleRecommendations(mode,pet,level)
+    local current=pet and (pet.name..(pet.family and (" · "..pet.family) or "")) or L("No active pet")
+    row(L("Current pet").." · "..current,active and (L("Fits this role").." · "..active) or nil,
+        {color=active and palette.green,selected=active~=nil})
+    for _, pick in ipairs(picks) do
+        local expanded=U.moreSpots==pick.family
+        local count=expanded and math.min(4,#pick.spots) or math.min(1,#pick.spots)
+        local detail=pick.reason
+        if #pick.spots>1 then detail=detail.." · "..L("More taming spots") end
+        row(pick.family,detail,{color=pick.active and palette.green,selected=expanded,
+            action=#pick.spots>1 and function()
+                if expanded then U.moreSpots=nil else U.moreSpots=pick.family end
+                HP.Render()
+            end})
+        if count==0 then row(L("No confirmed location in the reference")) end
+        for i=1,count do
+            local spot=pick.spots[i]
+            local place=HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)
+            local details=L("Known taming spot").." · "..place.." · "..fmt(L("Required level %d"),spot.level)
+                .." · "..(spot.eligible and L("Set waypoint") or L("Not yet tameable by level"))
+            row(spot.name,details,{action=spot.eligible and function() HP.Waypoint(spot,spot.name) end})
+        end
+    end
+    row(L("Other families can also work; these picks highlight specific abilities."))
+end
+
+local function ammoScan(info)
+    if not info.unit then return L("No AH scan price") end
+    local detail=fmt(L("AH scan · %s per shot"),HP.Money(info.unit))
+        .." · "..fmt(L("%s / 1,000 shots"),HP.Money(math.ceil(info.unit*1000)))
+    return detail..(info.age and (" · "..fmt(L("Scan age: %d d"),math.floor(info.age))) or "")
+end
+
+local function craftingLine(item)
+    local info=item.crafting
+    local labels={noProfession="Engineering not learned",check="Check in Engineering",learned="Recipe learned",
+        disabled="Recipe currently unavailable",unlearned="Recipe not learned"}
+    local skill=type(info.skill)=="number" and info.skill
+    local condition=info.state=="low" and fmt(L("Engineering %d / %d required"),skill,info.required)
+        or L(labels[info.state])
+    if info.state~="low" and skill then condition=fmt(L("Engineering %d"),skill).." · "..condition end
+    if info.batches then condition=condition.." · "..(info.batches>0
+        and fmt(L("Materials for %d crafts"),info.batches) or L("Materials missing")) end
+    local detail=ammoScan(info).."\n"..condition
+    local target=info.state~="learned" and HP.AmmoLearningTarget(item.id)
+    local action, caption
+    if info.canOpen then
+        caption=L("Open recipe")
+        action=function() HP.OpenAmmoRecipe(item.id) end
+    elseif target then
+        caption=L("Show learning source")
+        action=function() HP.GoLearnAmmo(item.id) end
+    else
+        caption=L("Show recipe info")
+        action=function() if U.recipeInfo==item.id then U.recipeInfo=nil else U.recipeInfo=item.id end;HP.Render() end
+    end
+    row(item.name,detail.." · "..caption,{
+        tip={item=item.id,title=item.name,detail=detail},action=action,color=info.canOpen and palette.green,
+    })
+    if U.recipeInfo==item.id then
+        local name=HP.SpellName(info.spell,item.name)
+        local need=info.required and fmt(L("Engineering %d"),info.required) or L("Engineering requirement unconfirmed")
+        local recipe=info.book and (L("Schematic").." · "..HP.ItemName(info.book,tostring(info.book))) or L("Check the in-game source")
+        row(name,need.." · "..recipe,{tip=info.book and {item=info.book} or {spell=info.spell,title=name}})
+    end
+end
+
 local function gearLine(label, item, missing, isBag)
     if not item then row(label,missing);return end
     local stats
@@ -312,6 +402,7 @@ local function gearLine(label, item, missing, isBag)
     if item.level then stats=stats.." · "..fmt(L("Required level %d"),item.level) end
     local source=HP.SourceText(item.source)
     if source then stats=stats.." · "..source end
+    if item.crafting then stats=stats.."\n"..ammoScan(item.crafting) end
     row(label.." · "..item.name,stats,{tip={item=item.id,title=item.name,detail=stats}})
 end
 
@@ -333,6 +424,12 @@ local function rangedPage()
     end
     gearLine(L("Best known ammo at your level"),setup.best,L("No known upgrade"))
     gearLine(L("Next ammo tier"),setup.next,L("No known upgrade"))
+    if #setup.crafted>0 then
+        row(L("Craftable ammo"),L(U.hideCrafted and "Show crafting options" or "Hide crafting options"),{selected=not U.hideCrafted,action=function()
+            U.hideCrafted=not U.hideCrafted;HP.Render()
+        end})
+        if not U.hideCrafted then for _, item in ipairs(setup.crafted) do craftingLine(item) end end
+    end
     gearLine(L(setup.kind=="arrow" and "Quiver upgrade" or "Ammo pouch upgrade"),setup.bagUpgrade,L("No known upgrade"),true)
     local refill=setup.refill
     if refill then
@@ -387,7 +484,9 @@ function HP.Render()
     end
     U.sub:SetText(pet and (pet.name..(pet.level and (" · "..fmt(L("Pet level %d"),pet.level)) or "")) or L("No active pet"))
     U.y,U.used=0,0
+    if U.roleButtons and U.page~="roles" then for _, b in pairs(U.roleButtons) do b:Hide() end end
     if U.page=="training" then skillsPage(pet)
+    elseif U.page=="roles" then rolesPage(pet)
     elseif U.page=="ranged" then rangedPage()
     elseif U.page=="settings" then settingsPage()
     else petPage(pet) end

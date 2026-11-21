@@ -130,19 +130,23 @@ function HP.TrainingRows(pet, showAll)
     return rows,book,readable
 end
 
-function HP.TeachingSpots(row, playerLevel)
+function HP.BeastSpots(ids, playerLevel, outdoor)
     local map, x, y = HP.MapPosition()
     local spots = {}
-    for _, id in ipairs(row and row.teachers or {}) do
+    for _, id in ipairs(ids or {}) do
         local teacher = ref.teachers[id]
         if teacher then
             local closest
             for _, point in ipairs(teacher.spots) do
-                local here = point[1]==map
-                local spot = {name=teacher.name,level=teacher.level,map=point[1],x=point[2]/1000,y=point[3]/1000,
-                    here=here,distance=math.huge}
-                if here and x and y then spot.distance=(spot.x-x)^2+(spot.y-y)^2 end
-                if not closest or (spot.here and not closest.here) or spot.distance<closest.distance then closest=spot end
+                local mapInfo=outdoor and Call(C_Map and C_Map.GetMapInfo,point[1])
+                local mapType=type(mapInfo)=="table" and Number(mapInfo.mapType)
+                if not mapType or mapType<=3 then
+                    local here = point[1]==map
+                    local spot = {name=teacher.name,level=teacher.level,map=point[1],x=point[2]/1000,y=point[3]/1000,
+                        here=here,distance=math.huge}
+                    if here and x and y then spot.distance=(spot.x-x)^2+(spot.y-y)^2 end
+                    if not closest or (spot.here and not closest.here) or spot.distance<closest.distance then closest=spot end
+                end
             end
             if closest then
                 closest.eligible = playerLevel~=nil and closest.level>0 and closest.level<=playerLevel
@@ -158,4 +162,8 @@ function HP.TeachingSpots(row, playerLevel)
         return a.name<b.name
     end)
     return spots
+end
+
+function HP.TeachingSpots(row, playerLevel)
+    return HP.BeastSpots(row and row.teachers,playerLevel)
 end

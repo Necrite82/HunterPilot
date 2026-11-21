@@ -4,12 +4,14 @@ Persönliches Jäger-Addon für WoW Forever (Interface 16001). HunterPilot öffn
 
 - **Begleiter** zeigt Stufe, EP, fehlende EP, den zuletzt beobachteten Zuwachs, die EP seit dem Rufen oder Zurücksetzen, Loyalität, Zufriedenheit und freie Trainingspunkte. Die Hochrechnung startet erst nach einer Minute. Beim Pet-Wechsel startet eine neue Messung. Die Loyalität zeigt den Rang und, falls der Client den Rang eindeutig liefert, den nächsten Rang.
 - **Fähigkeiten** zeigt das aktuelle Begleiter-Zauberbuch und passende Ränge mit Level und Trainingspunkten. „Nächste Ränge“ lässt sich per Klick auf „Alle Ränge“ umstellen. Öffne im Spiel einmal „Tierausbildung“, damit HunterPilot deine bekannten Ränge erfasst. Bei Zähmfähigkeiten zeigt ein Klick bis zu drei passende Fundorte, soweit sie in der Referenz stehen. Klick auf einen Fundort setzt einen Wegpunkt.
+- **Pet-Empfehlungen** vergleicht deinen aktuellen Begleiter mit Familien für Tank, Schaden und PvP. Jede Familie zeigt eine passende Fähigkeit und bekannte Zähmorte. Zähmbare Tiere im aktuellen Gebiet werden bevorzugt. Tipps sind nach Einsatzzweck gewichtet und keine feste Rangliste für jedes Talent-Setup.
 - **Fernkampf** liest Waffe, Munition und ausgerüsteten Köcher oder Beutel. Es zeigt die stärkste bekannte Munition in den Taschen, die nächste Munitionsstufe und passende Beutel-Upgrades. Unter „Günstigster erfasster Nachkauf“ vergleicht es beobachtete Händlerpreise und den letzten verfügbaren Auctionator-Preis auf 1.000 Schuss. Öffne einen Munitionshändler, um erstmals dessen Angebote einzulesen.
+- **Herstellbare Munition** ergänzt den AH-Scanpreis und den Status deiner Ingenieurskunst. Mit geöffnetem Berufsfenster zeigt HunterPilot die mögliche Anzahl an Herstellungen, wenn der Client sie liefert. Erlernte Rezepte lassen sich direkt öffnen. Für unbekannte Rezepte öffnet ein Klick die hinterlegte Lernquelle in CraftPilot, sofern verfügbar. Ansonsten zeigt HunterPilot die Rezept- oder Vorlageninfo.
 - **Einstellungen** schalten die Begleiteranzeige und das Minimap-Symbol ein oder aus. Zum Verschieben zuerst die Begleiteranzeige entriegeln. `/hpilot` öffnet das Fenster auch bei ausgeblendeten Anzeigen.
 
 ## Installation
 
-`dist/HunterPilot-0.1.0.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator und TomTom sind freiwillig.
+`dist/HunterPilot-0.2.0.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom und CraftPilot sind freiwillig.
 
 ## Daten und Grenzen
 

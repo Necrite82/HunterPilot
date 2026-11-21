@@ -52,7 +52,8 @@ end
 local function itemView(id, raw, kind)
     raw = raw or {}
     return {id=id,name=HP.ItemName(id,raw.name or "Item "..id),source=raw.source,
-        kind=kind,level=levelFor(id,raw.level),dps=raw.dps,slots=raw.slots,haste=raw.haste,count=count(id)}
+        kind=kind,level=levelFor(id,raw.level),dps=raw.dps,slots=raw.slots,haste=raw.haste,count=count(id),
+        crafting=HP.CraftingStatus(id)}
 end
 
 local function bestDPS(a,b)
@@ -65,8 +66,7 @@ local function bestBag(a,b)
 end
 
 local function priceFor(id)
-    local api = Auctionator and Auctionator.API and Auctionator.API.v1
-    local ah = Number(Call(api and api.GetAuctionPriceByItemID,"HunterPilot",id))
+    local ah = HP.AuctionPrice(id)
     local vendor = HP.db.vendors[id]
     if vendor and type(vendor.unit)=="number" and vendor.unit>0 and (not ah or ah<=0 or vendor.unit<=ah) then
         return vendor.unit,vendor
@@ -85,12 +85,14 @@ function HP.RangedSetup()
     local ammo = inventory(Number(Call(GetInventorySlotInfo,"AmmoSlot")) or 0)
     if ammoKind(ammo)==kind then result.equipped=itemView(ammo,byAmmo[kind][ammo],kind) end
     local seen, future = {}, {}
+    result.crafted={}
     for _, item in ipairs(reference.ammo) do
         if item.kind==kind then
             for _, id in ipairs(item.ids) do
                 if not seen[id] and ammoKind(id)==kind then
                     seen[id]=true
                     local view=itemView(id,item,kind)
+                    if view.crafting then result.crafted[#result.crafted+1]=view end
                     if level and view.level<=level then
                         if bestDPS(view,result.best) then result.best=view end
                         if view.count>0 and bestDPS(view,result.owned) then result.owned=view end
@@ -108,6 +110,10 @@ function HP.RangedSetup()
             end
         end
     end
+    table.sort(result.crafted,function(a,b)
+        if a.level~=b.level then return a.level<b.level end
+        return a.id<b.id
+    end)
     for _, view in ipairs(future) do
         if (not result.best or view.dps>result.best.dps)
             and (not result.next or view.level<result.next.level
