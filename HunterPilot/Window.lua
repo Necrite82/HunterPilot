@@ -347,6 +347,7 @@ local function skillsPage(pet)
     if not pet then row(L("No active pet"));return end
     row(U.allRanks and L("All ranks") or L("Next ranks"),L("Click to change filter"),{
         selected=true,action=function() U.allRanks=not U.allRanks;U.skill=nil;U.scroll:SetVerticalScroll(0);HP.Render() end})
+    row(L("Learn by taming"),L("Use the wild pet's ability until your hunter learns the rank. Teach it to compatible pets through Beast Training."))
     if not next(HP.db.training) then row(L("Open Beast Training once to read the ranks you can teach.")) end
     local ranks,book,readable=HP.TrainingRows(pet,U.allRanks)
     if #book>0 then
@@ -359,9 +360,13 @@ local function skillsPage(pet)
         local title=rank.name.." · "..fmt(L("Rank %d"),rank.rank)
         local requirements=fmt(L("Pet level %d required"),rank.level)
         if rank.points then requirements=requirements.." · "..fmt(L("%d training points"),rank.points) end
-        row(title,rank.label.." · "..requirements,{
+        local details=rank.label
+        if rank.state==3 then details=L("Rank still needed") end
+        if rank.state~=5 then details=details.." · "..requirements else details=requirements end
+        local source=HP.RankSourceText(rank)
+        row(title,details.."\n"..source..(rank.source=="tame" and (" · "..L("Show teaching beasts")) or ""),{
             color=rank.state==1 and palette.green,selected=U.skill==rank.spell,
-            tip={spell=rank.spell,title=title,detail=requirements},
+            tip={spell=rank.spell,title=title,detail=requirements.."\n"..source},
             action=function() U.skill=U.skill~=rank.spell and rank.spell or nil;HP.Render() end,
         })
         if U.skill==rank.spell then
@@ -371,7 +376,8 @@ local function skillsPage(pet)
                 if #spots==0 then row(L("No confirmed location in the reference")) end
                 for i=1,math.min(3,#spots) do
                     local spot=spots[i]
-                    local details=HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)
+                    local details=fmt(L("Wild beast level approx. %d"),spot.level).." · "..HP.MapName(spot.map)
+                        ..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)
                     if not spot.eligible then details=details.." · "..L("Not yet tameable by level") end
                     row(spot.name,details.." · "..L("Show on map"),{action=function() HP.ShowMap(spot,spot.name) end})
                 end

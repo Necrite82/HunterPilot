@@ -137,6 +137,9 @@ assert(book[1].name=="Beißen" and HP.db.training[17255]==true)
 local byID={}
 for _,rank in ipairs(rows) do byID[rank.spell]=rank end
 assert(byID[17253].state==6 and byID[17255].state==1 and byID[17255].points==3)
+assert(not byID[17253].hunterKnown and byID[17255].hunterKnown,
+    "A pet's own rank is not proof the hunter has learned it")
+assert(byID[17255].wildLevel==9 and HP.RankSourceText(byID[17255]):find("Bekanntes Lehrtier ab etwa Stufe 9",1,true))
 assert(byID[17256].state==5)
 local spots=HP.TeachingSpots(byID[17255],level)
 assert(#spots>0 and spots[1].eligible and spots[1].here)
@@ -236,6 +239,20 @@ assert(HP.Waypoint(pvp[1].spots[1],pvp[1].spots[1].name))
 
 HunterPilotMinimap.scripts.OnClick(HunterPilotMinimap,"RightButton")
 assert(HunterPilotWindow:IsShown())
+HP.Open("training")
+local function rowByTitle(title)
+    for _, f in ipairs(frames) do
+        local label=rawget(f,"title")
+        if label and label.text==title and f:IsShown() and f.scripts.OnClick then return f end
+    end
+end
+local bite=rowByTitle("Beißen · Rang 2")
+assert(bite and bite.detail.text:find("Durch Zähmen lernen",1,true))
+bite.scripts.OnClick(bite)
+local teacher=rowByTitle(spots[1].name)
+assert(teacher and teacher.detail.text:find("Auf Karte zeigen",1,true))
+teacher.scripts.OnClick(teacher)
+assert(HunterPilotMap:IsShown() and HunterPilotMap.spot.name==spots[1].name)
 for _,tab in ipairs({"pet","training","roles","ranged","settings"}) do HP.Open(tab);assert(HunterPilotWindow:IsShown()) end
 HP.Toggle();assert(not HunterPilotWindow:IsShown())
-print("PASS: TOC, pet XP and roles, taming waypoints, ammo and scan prices, profession checks, recipe actions and UI")
+print("PASS: TOC, pet XP and ranks, learning sources with clickable maps, TomTom, coin units, recipes and UI")

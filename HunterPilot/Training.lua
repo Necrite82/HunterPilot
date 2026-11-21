@@ -79,6 +79,22 @@ local function trainingCost(rank, group, already, cost)
     return math.max(0,rank.points-(previous and previous.points or 0))
 end
 
+local function earliestWildLevel(teachers)
+    local lowest
+    for _, id in ipairs(teachers or {}) do
+        local beast=ref.teachers[id]
+        if beast and beast.level>0 and (not lowest or beast.level<lowest) then lowest=beast.level end
+    end
+    return lowest
+end
+
+function HP.RankSourceText(row)
+    local source=L(row.source=="tame" and "Learn by taming" or "Pet trainer")
+    if row.wildLevel then source=source.." · "..L("Known wild teacher around level %d"):format(row.wildLevel) end
+    local known=L(row.hunterKnown and "Hunter knows this rank" or "Hunter knowledge not confirmed")
+    return source.." · "..known
+end
+
 function HP.TrainingRows(pet, showAll)
     local book, current, readable = petBook()
     local rows = {}
@@ -91,7 +107,8 @@ function HP.TrainingRows(pet, showAll)
             local visible = {}
             for _, rank in ipairs(group.ranks) do
                 local record = HP.db.training[rank.spell]
-                local knows = already>=rank.rank or record~=nil or (rank.teach
+                -- A newly tamed pet can already know a rank the hunter has not picked up yet.
+                local knows = record~=nil or (rank.teach
                     and (Call(C_SpellBook and C_SpellBook.IsSpellKnown,rank.teach) or Call(IsPlayerSpell,rank.teach))==true)
                 local points = trainingCost(rank,group,already,pet.guid and pet.guid==costPet and liveCosts[rank.spell] or nil)
                 local state, label
@@ -108,6 +125,7 @@ function HP.TrainingRows(pet, showAll)
                 local row = {
                     spell=rank.spell, name=HP.SpellName(rank.spell,group.name), rank=rank.rank, level=rank.level,
                     points=points, state=state, label=label, source=group.source, teachers=rank.teachers,
+                    hunterKnown=not not knows,wildLevel=earliestWildLevel(rank.teachers),
                 }
                 visible[#visible+1]=row
                 if state==5 then nextRank=nextRank or row
