@@ -63,6 +63,12 @@ local de = {
     ["Hunter knows this rank"]="Dein Jäger kennt den Rang",
     ["Hunter knowledge not confirmed"]="Beim Jäger noch nicht bestätigt",
     ["Rank still needed"]="Rang fehlt",
+    ["Skills from taming"]="Zähmfähigkeiten",
+    ["Pet knows this rank"]="Begleiter kennt den Rang",
+    ["Pet lacks this rank"]="Begleiter kennt den Rang noch nicht",
+    ["Pet only knows rank %d"]="Begleiter kann erst Rang %d",
+    ["Pet family cannot learn it"]="Für die Begleiterfamilie ungeeignet",
+    ["Show taming abilities in tooltips"]="Zähmfähigkeiten im Tooltip anzeigen",
     ["Show teaching beasts"]="Lehrtiere anzeigen", ["Hide teaching beasts"]="Lehrtiere ausblenden",
     ["Wild beast level approx. %d"]="Wildtier etwa Stufe %d",
     ["Use the wild pet's ability until your hunter learns the rank. Teach it to compatible pets through Beast Training."] =

@@ -36,6 +36,15 @@ function methods:SetTexture(file) self.file=file end
 tinsert=table.insert
 UIParent=CreateFrame("Frame")
 Minimap=CreateFrame("Frame")
+GameTooltip=CreateFrame("GameTooltip",nil,UIParent)
+function GameTooltip:SetOwner() self.lines={} end
+function GameTooltip:AddLine(text) table.insert(self.lines,text) end
+function GameTooltip:AddDoubleLine(left,right) self:AddLine(left.." | "..right) end
+local unitPostCall
+TooltipDataProcessor={AddTooltipPostCall=function(kind,callback)
+    assert(kind==2)
+    unitPostCall=callback
+end}
 SlashCmdList,UISpecialFrames={},{}
 function GetLocale() return "deDE" end
 local hunter=false
@@ -58,7 +67,7 @@ C_PetInfo={
 C_StableInfo={GetActivePetList=function()
     return {{name="Mithril",familyName="Wolf",level=petLevel,loyaltyLevel=4}}
 end}
-Enum={SpellBookSpellBank={Pet=1}}
+Enum={SpellBookSpellBank={Pet=1},TooltipDataType={Unit=2}}
 C_SpellBook={
     HasPetSpells=function() return 1 end,
     GetSpellBookItemName=function() return "Beißen","Rang 1" end,
@@ -105,7 +114,7 @@ for line in io.lines("HunterPilot/HunterPilot.toc") do
 end
 local handler=frames[#frames].scripts.OnEvent
 handler(nil,"PLAYER_LOGIN")
-assert(not HunterPilotWindow,"Only hunters get the UI")
+assert(not HunterPilotWindow and not unitPostCall,"Only hunters get the UI and wild beast tooltips")
 hunter=true
 handler(nil,"PLAYER_LOGIN")
 assert(HunterPilotWindow and HunterPilotHUD:IsShown() and HunterPilotMinimap:IsShown())
@@ -150,6 +159,39 @@ assert(not byID[17253].hunterKnown and byID[17255].hunterKnown,
     "A pet's own rank is not proof the hunter has learned it")
 assert(byID[17255].wildLevel==9 and HP.RankSourceText(byID[17255]):find("Bekanntes Lehrtier ab etwa Stufe 9",1,true))
 assert(byID[17256].state==5)
+local function wildTooltip(id,kind)
+    GameTooltip:SetOwner()
+    unitPostCall(GameTooltip,{guid=(kind or "Creature").."-0-1-2-3-"..id.."-ABC"})
+    return table.concat(GameTooltip.lines,"\n")
+end
+local lower=wildTooltip(833)
+assert(lower:find("Beißen · Rang 2",1,true) and lower:find("Dein Jäger kennt den Rang | Begleiter kann erst Rang 1",1,true))
+assert(lower:find("Furious Howl · Rang 1",1,true) and lower:find("Begleiter kennt den Rang noch nicht",1,true))
+assert(wildTooltip(1131):find("Beim Jäger noch nicht bestätigt | Begleiter kennt den Rang",1,true))
+assert(wildTooltip(2408):find("Für die Begleiterfamilie ungeeignet",1,true))
+assert(wildTooltip(1)=="" and wildTooltip(833,"Pet")=="")
+local nativeUnitGUID=UnitGUID
+function GameTooltip:GetUnit() return "Coyote Packleader","mouseover" end
+function UnitGUID(unit)
+    if unit=="mouseover" then return "Creature-0-1-2-3-833-ABC" end
+    return nativeUnitGUID(unit)
+end
+GameTooltip:SetOwner()
+unitPostCall(GameTooltip,{})
+assert(table.concat(GameTooltip.lines,"\n")==lower)
+UnitGUID=nativeUnitGUID
+GameTooltip.GetUnit=nil
+local hasPetSpells=C_SpellBook.HasPetSpells
+C_SpellBook.HasPetSpells=function() return nil end
+assert(wildTooltip(833):find("Begleiter-Zauberbuch derzeit nicht lesbar",1,true))
+C_SpellBook.HasPetSpells=hasPetSpells
+local petGUID=guid
+guid=nil
+assert(wildTooltip(833):find("Kein Begleiter aktiv",1,true))
+guid=petGUID
+HP.db.beastTooltips=false
+assert(wildTooltip(833)=="")
+HP.db.beastTooltips=true
 local spots=HP.TeachingSpots(byID[17255],level)
 assert(#spots>0 and spots[1].eligible and spots[1].here)
 assert(HP.Waypoint(spots[1],spots[1].name) and point[1]==1429)
@@ -279,6 +321,9 @@ assert(not rowByTitle(spots[1].name),"Clicking the rank text must not change the
 click(bite.control,"Lehrtiere anzeigen")
 local teacher=rowByTitle(spots[1].name)
 assert(teacher and teacher.detail.text:find("Elwynn",1,true) and not teacher.action)
+teacher.scripts.OnEnter(teacher)
+assert(table.concat(GameTooltip.lines,"\n"):find("Beißen · Rang 2",1,true))
+teacher.scripts.OnLeave(teacher)
 HunterPilotMap:Hide()
 teacher.scripts.OnClick(teacher)
 assert(not HunterPilotMap:IsShown(),"Only the map button opens the location")
@@ -315,4 +360,4 @@ click(trainer and trainer.control,"Auf Karte zeigen")
 assert(HunterPilotMap:IsVisible() and HunterPilotMap.spot.name=="Ingenieurskunstlehrer" and trainer:IsVisible())
 for _,tab in ipairs({"pet","training","roles","ranged","settings"}) do HP.Open(tab);assert(HunterPilotWindow:IsShown()) end
 HP.Toggle();assert(not HunterPilotWindow:IsShown() and not HunterPilotMap:IsShown())
-print("PASS: TOC, pet XP and ranks, learning sources with clickable maps, TomTom, coin units, recipes and UI")
+print("PASS: TOC, pet XP and ranks, wild beast tooltips, clickable maps, TomTom, coin units, recipes and UI")

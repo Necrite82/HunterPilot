@@ -40,15 +40,16 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.2.3"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.2.4"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
-    for _, key in ipairs({"hud","lockHUD","minimap"}) do
+    for _, key in ipairs({"hud","lockHUD","minimap","beastTooltips"}) do
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
     HP.CreateUI()
+    HP.RegisterBeastTooltip()
     for _, event in ipairs(refreshEvents) do pcall(events.RegisterEvent,events,event) end
     SLASH_HUNTERPILOT1="/hunterpilot"
     SLASH_HUNTERPILOT2="/hpilot"

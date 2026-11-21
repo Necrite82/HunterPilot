@@ -79,6 +79,7 @@ local function tooltip(owner, data)
         GameTooltip:SetText(data.title or "HunterPilot")
     end
     if data.detail and data.detail~="" then GameTooltip:AddLine(data.detail,.8,.83,.86,true) end
+    if data.creatureID then HP.AddBeastTooltip(GameTooltip,data.creatureID) end
     GameTooltip:Show()
 end
 
@@ -161,7 +162,7 @@ local function mapWindow()
     waypoint:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-12,8)
     frame.pin=button(frame.canvas,24,24,"+",setPoint)
     frame.pin:SetScript("OnEnter",function(owner)
-        tooltip(owner,{title=frame.targetName,detail=L("Set waypoint")})
+        tooltip(owner,{title=frame.targetName,detail=L("Set waypoint"),creatureID=frame.spot.creatureID})
     end)
     frame.pin:SetScript("OnLeave",hideTooltip)
     frame.player=frame.canvas:CreateTexture(nil,"ARTWORK")
@@ -393,6 +394,7 @@ local function locationRow(spot)
     if level and not spot.eligible then level=level.." · "..L("Not yet tameable by level") end
     row(spot.name,place..(level and ("\n"..level) or ""),{
         inset=16,button=L("Show on map"),action=function() HP.ShowMap(spot,spot.name) end,
+        tip={title=spot.name,detail=place,creatureID=spot.creatureID},
     })
 end
 
@@ -640,7 +642,8 @@ local function rangedPage()
 end
 
 local function settingsPage()
-    for _, item in ipairs({{"hud","Show pet HUD"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"}}) do
+    for _, item in ipairs({{"hud","Show pet HUD"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
+        {"beastTooltips","Show taming abilities in tooltips"}}) do
         local key=item[1]
         row((HP.db[key] and "[x] " or "[ ] ")..L(item[2]),nil,{
             selected=HP.db[key],action=function() HP.db[key]=not HP.db[key];HP.Render() end,

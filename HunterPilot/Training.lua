@@ -2,10 +2,18 @@ local _, HP = ...
 local Call, Text, Number, L = HP.Call, HP.Text, HP.Number, HP.L
 local ref = HP.Reference
 local bySpell = {}
+local byTeacher = {}
 local liveCosts = {}
 local costPet
 for _, group in ipairs(ref.abilities) do
-    for _, rank in ipairs(group.ranks) do bySpell[rank.spell] = {group=group,rank=rank} end
+    for _, rank in ipairs(group.ranks) do
+        local entry = {group=group,rank=rank}
+        bySpell[rank.spell] = entry
+        for _, id in ipairs(rank.teachers or {}) do
+            byTeacher[id] = byTeacher[id] or {}
+            table.insert(byTeacher[id],entry)
+        end
+    end
 end
 
 local function petBook()
@@ -13,7 +21,7 @@ local function petBook()
     local count = Number(Call(api.HasPetSpells)) or Number(Call(HasPetSpells))
     if not count or count < 1 then return {}, {}, false end
     local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
-    local entries, current = {}, {}
+    local entries, current, complete = {}, {}, count<=100
     for i=1,math.min(count,100) do
         local info = bank and Call(api.GetSpellBookItemInfo,i,bank)
         local name, sub
@@ -24,6 +32,7 @@ local function petBook()
             local _, id = Call(GetSpellBookItemInfo,i,"pet")
             spell = Number(id)
         end
+        if not spell then complete=false end
         if Text(name) or spell then
             local indexed = spell and bySpell[spell]
             entries[#entries+1] = {spell=spell,name=Text(name) or HP.SpellName(spell,"?"),sub=Text(sub)}
@@ -33,7 +42,13 @@ local function petBook()
             end
         end
     end
-    return entries, current, #entries>0
+    return entries, current, #entries>0, complete
+end
+
+local function hunterKnows(rank)
+    -- A newly tamed pet may know its own spell before the hunter can teach it.
+    return HP.db.training[rank.spell]==true or (rank.teach
+        and (Call(C_SpellBook and C_SpellBook.IsSpellKnown,rank.teach) or Call(IsPlayerSpell,rank.teach))==true)
 end
 
 -- Observe ranks the hunter can teach when the native Beast Training window is open.
@@ -71,6 +86,37 @@ local function validFamily(group, family)
     return false
 end
 
+function HP.WildRanks(creatureID)
+    local entries=byTeacher[creatureID]
+    if not entries then return end
+    local hasPet=Call(UnitExists,"pet")==true
+    local family=hasPet and Text(Call(UnitCreatureFamily,"pet"))
+    local locale=Call(GetLocale)
+    if family and (locale=="deDE" or locale=="enUS" or locale=="enGB") then
+        family=HP.Fold(ref.families[HP.Fold(family)] or family)
+    else family=nil end
+    local current, complete
+    if hasPet then
+        local _, ranks, _, fullyRead=petBook()
+        current,complete=ranks,fullyRead
+    end
+    local result={}
+    for _,entry in ipairs(entries) do
+        local rank,group=entry.rank,entry.group
+        local petRank=current and current[group.key]
+        local status
+        if not hasPet then status="absent"
+        elseif petRank and petRank>=rank.rank then status="known"
+        elseif petRank and complete then status="lower"
+        elseif family and not validFamily(group,family) then status="family"
+        elseif complete then status="missing"
+        else status="unknown" end
+        result[#result+1]={name=HP.SpellName(rank.spell,group.name),rank=rank.rank,hunterKnown=hunterKnows(rank),
+            petStatus=status,petRank=petRank}
+    end
+    return result
+end
+
 local function trainingCost(rank, group, already, cost)
     if cost~=nil then return cost end
     if not rank.points then return nil end
@@ -106,10 +152,7 @@ function HP.TrainingRows(pet, showAll)
             local best, nextRank
             local visible = {}
             for _, rank in ipairs(group.ranks) do
-                local record = HP.db.training[rank.spell]
-                -- A newly tamed pet can already know a rank the hunter has not picked up yet.
-                local knows = record~=nil or (rank.teach
-                    and (Call(C_SpellBook and C_SpellBook.IsSpellKnown,rank.teach) or Call(IsPlayerSpell,rank.teach))==true)
+                local knows = hunterKnows(rank)
                 local points = trainingCost(rank,group,already,pet.guid and pet.guid==costPet and liveCosts[rank.spell] or nil)
                 local state, label
                 if already>=rank.rank then state,label=6,L("Known by your pet")
@@ -160,7 +203,7 @@ function HP.BeastSpots(ids, playerLevel, outdoor)
                 local mapType=type(mapInfo)=="table" and Number(mapInfo.mapType)
                 if not mapType or mapType<=3 then
                     local here = point[1]==map
-                    local spot = {name=teacher.name,level=teacher.level,map=point[1],x=point[2]/1000,y=point[3]/1000,
+                    local spot = {creatureID=id,name=teacher.name,level=teacher.level,map=point[1],x=point[2]/1000,y=point[3]/1000,
                         here=here,distance=math.huge}
                     if here and x and y then spot.distance=(spot.x-x)^2+(spot.y-y)^2 end
                     if not closest or (spot.here and not closest.here) or spot.distance<closest.distance then closest=spot end
