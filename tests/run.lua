@@ -31,6 +31,7 @@ function methods:GetStringHeight() return 14 end
 function methods:SetValue(value) self.value=value end
 function methods:SetPoint(...) self.anchor={...} end
 function methods:SetSize(w,h) self.width=w;self.height=h end
+function methods:SetHeight(h) self.height=h end
 function methods:SetTexture(file) self.file=file end
 
 tinsert=table.insert
@@ -132,6 +133,8 @@ xp=175;stamp=160
 handler(nil,"UNIT_PET_EXPERIENCE","pet")
 assert(HP.session.last==75 and HP.session.total==75 and HP.XPRate(HP.session,160)==4500)
 assert(HunterPilotHUD.bar.value==175)
+assert(HunterPilotHUD.eta:IsVisible() and HunterPilotHUD.eta.text=="Ca. 5 Min. bis zum Levelaufstieg")
+assert(HunterPilotHUD.height==67)
 xp,goal,petLevel=15,700,13
 handler(nil,"UNIT_PET_EXPERIENCE","pet")
 assert(HP.session.last==340 and HP.session.total==415,"Count the tail of the old level once")
@@ -180,6 +183,26 @@ end
 GameTooltip:SetOwner()
 unitPostCall(GameTooltip,{})
 assert(table.concat(GameTooltip.lines,"\n")==lower)
+local customTooltip=CreateFrame("GameTooltip",nil,UIParent)
+customTooltip.SetOwner,customTooltip.AddLine,customTooltip.AddDoubleLine=GameTooltip.SetOwner,GameTooltip.AddLine,GameTooltip.AddDoubleLine
+customTooltip:SetOwner()
+function customTooltip:GetUnit() return nil,nil,"Creature-0-1-2-3-833-ABC" end
+unitPostCall(customTooltip,{})
+assert(table.concat(customTooltip.lines,"\n")==lower,"Use the displayed GUID on a compatible custom tooltip")
+customTooltip:SetOwner()
+customTooltip.GetUnit=nil
+function customTooltip:GetProcessingTooltipInfo() return {getterName="GetUnit",getterArgs={"mouseover"}} end
+unitPostCall(customTooltip,{})
+assert(table.concat(customTooltip.lines,"\n")==lower,"Use the original unit token during tooltip reconstruction")
+customTooltip:SetOwner()
+function customTooltip:GetProcessingTooltipInfo() return {getterName="GetWorldCursor"} end
+unitPostCall(customTooltip,{})
+assert(table.concat(customTooltip.lines,"\n")==lower,"Use mouseover for native world-cursor unit tooltips")
+function UnitCreatureType() return "Wildtier" end
+customTooltip:SetOwner()
+unitPostCall(customTooltip,{guid="Creature-0-1-2-3-1-ABC"})
+assert(table.concat(customTooltip.lines,"\n"):find("keine Zähmfähigkeiten erfasst",1,true))
+UnitCreatureType=nil
 UnitGUID=nativeUnitGUID
 GameTooltip.GetUnit=nil
 local hasPetSpells=C_SpellBook.HasPetSpells
@@ -409,4 +432,24 @@ plan=HP.TrainingPlan(HP.pet,level)
 assert(plan.live and plan.pet.ranks.bite==2 and #plan.known==0)
 click(rowByTitle("Fehlende Fähigkeiten für Mithril").control,"Plan freigeben")
 assert(not HP.db.trainingPet)
-print("PASS: TOC, pet XP and ranks, training plan across pet swaps, wild beast tooltips, maps, recipes and UI")
+
+level,petLevel=45,12
+local enemyLevel=12
+function UnitEffectiveLevel() return enemyLevel end
+function UnitCanAttack(_,unit) return unit=="target" end
+C_QuestLog={GetTrivialRange=function() return 10 end}
+handler(nil,"PLAYER_LEVEL_UP")
+HP.Open("catchup")
+assert(rowByTitle("Mithril · 33 Stufen Rückstand"))
+assert(rowByTitle("Gegner prüfen").detail.text:find("Für deinen Jäger grau",1,true))
+enemyLevel=42
+handler(nil,"PLAYER_TARGET_CHANGED")
+assert(rowByTitle("Gegner prüfen").detail.text:find("Kandidat für EP",1,true))
+click(rowByTitle("Farmplätze vergleichen").control,"EP-Messung neu starten")
+stamp,xp=stamp+120,xp+100
+handler(nil,"UNIT_PET_EXPERIENCE","pet")
+assert(rowByTitle("Farmplätze vergleichen").values[1].value.text=="50 EP/Min.")
+click(rowByTitle("Farmplätze vergleichen").control,"EP-Messung neu starten")
+assert(rowByTitle("Farmplätze vergleichen").values[2].value.text=="50 EP/Min.")
+assert(not HunterPilotHUD.eta:IsShown() and HunterPilotHUD.height==53)
+print("PASS: TOC, pet XP and HUD forecast, catch-up guide, training plan, wild beast tooltips, maps, recipes and UI")

@@ -7,9 +7,10 @@ local palette = {
     muted={.663,.678,.714}, green={.553,.847,.667},
 }
 local white = "Interface\\Buttons\\WHITE8X8"
-local icon = "Interface\\Icons\\Ability_Hunter_BeastTaming"
+local icon = "Interface\\AddOns\\HunterPilot\\Media\\HunterPilot"
 local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
-local pages = {{"pet","Pet"},{"training","Skills"},{"roles","Pet recommendations"},{"ranged","Ranged"},{"settings","Settings"}}
+local pages = {{"pet","Pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
+    {"ranged","Ranged"},{"settings","Settings"}}
 local U = {rows={},nav={}}
 
 local function tint(object, color)
@@ -214,6 +215,13 @@ local function barValue(track, pet)
     track:SetValue(xp and math.max(0,math.min(xp,goal)) or 0)
 end
 
+local function updateHUDPrediction(hud)
+    local minutes=HP.XPMinutes(U.pet,HP.XPRate(HP.session,HP.Now()))
+    hud.eta:SetShown(minutes~=nil)
+    if minutes then hud.eta:SetText(fmt(L("Approx. %d min to level"),minutes)) end
+    hud:SetHeight(minutes and 67 or 53)
+end
+
 function HP.Open(page)
     if not U.window then return end
     U.page=page or U.page
@@ -238,7 +246,9 @@ function HP.CreateUI()
 
     local side=surface("Frame",frame)
     side:SetPoint("TOPLEFT");side:SetPoint("BOTTOMLEFT");side:SetWidth(SIDE);shade(side,palette.side)
-    local title=font(side,"GameFontNormalLarge",12,15,SIDE-22)
+    local emblem=side:CreateTexture(nil,"ARTWORK")
+    emblem:SetTexture(icon);emblem:SetSize(32,32);emblem:SetPoint("TOPLEFT",side,"TOPLEFT",9,-8)
+    local title=font(side,"GameFontNormalLarge",46,15,SIDE-51)
     title:SetText("HunterPilot");tint(title,palette.gold)
     for i,page in ipairs(pages) do
         local tab=button(side,SIDE-16,33,L(page[2]),function() HP.Open(page[1]) end)
@@ -276,7 +286,15 @@ function HP.CreateUI()
     hud:SetScript("OnClick",function() HP.Toggle() end)
     hud.label=font(hud,"GameFontHighlightSmall",9,7,229);hud.label:SetWordWrap(false)
     hud.sub=font(hud,"GameFontDisableSmall",9,24,229);hud.sub:SetWordWrap(false)
+    hud.eta=font(hud,"GameFontHighlightSmall",9,38,229);hud.eta:SetWordWrap(false)
+    tint(hud.eta,palette.gold);hud.eta:Hide()
     hud.bar=bar(hud,228);hud.bar:SetPoint("BOTTOMLEFT",hud,"BOTTOMLEFT",9,7)
+    hud:SetScript("OnUpdate",function(self,elapsed)
+        self.predictionElapsed=(self.predictionElapsed or 0)+elapsed
+        if self.predictionElapsed<10 then return end
+        self.predictionElapsed=0
+        updateHUDPrediction(self)
+    end)
     hud:SetScript("OnEnter",function(self)
         tooltip(self,{title=U.pet and U.pet.name,detail=xpText(U.pet).."\n"..L("Drag the HUD with the left mouse button when unlocked. Click to open HunterPilot.")})
     end)
@@ -409,8 +427,9 @@ local function petPage(pet)
     local rate=HP.XPRate(session,HP.Now())
     local remaining=pet.xp and pet.goal and pet.goal>0 and pet.xp<=pet.goal and pet.goal-pet.xp
     local nextLevel=pet.level and remaining and fmt(L("%s XP to level %d"),num(remaining),pet.level+1)
-    if nextLevel and rate and remaining>0 then
-        nextLevel=nextLevel.."\n"..fmt(L("Approx. %d min to level"),math.ceil(remaining*60/rate))
+    local minutes=HP.XPMinutes(pet,rate)
+    if nextLevel and minutes then
+        nextLevel=nextLevel.."\n"..fmt(L("Approx. %d min to level"),minutes)
     end
     row(xpText(pet),nextLevel,{progress=pet})
     row(L("XP since summoning"),rate and fmt(L("%s XP/h"),num(rate)),{
@@ -437,6 +456,49 @@ local function petPage(pet)
     }})
     row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—",{
         button=L("Missing skills"),action=function() U.trainingPlan=true;HP.Open("training") end,
+    })
+end
+
+local catchupTargetLabels={
+    trivial="Grey for your hunter. Try a stronger enemy.",
+    candidate="In range for experience. Verify the pet's XP gain after a kill.",
+    dead="Target is already dead.",
+}
+
+local function catchupPage(pet)
+    if not pet then row(L("No active pet"));return end
+    local owner=pet.ownerLevel
+    local petLevel=pet.level
+    if not (owner and petLevel and owner>0 and petLevel>0) then
+        row(L("Pet or hunter level unavailable"));return
+    end
+    if petLevel>=owner then row(L("Pet at your level"));return end
+    row(fmt(L("%s · %d levels to catch up"),pet.name,owner-petLevel),nil,{values={
+        {L("Pet"),tostring(petLevel)},{L("Hunter"),tostring(owner)},
+    }})
+    local name,level,status=HP.CatchupTarget(owner)
+    local caption=L("Target an enemy to check its level for your hunter.")
+    if name then
+        caption=name..(level and level>0 and (" · "..fmt(L("Level %d"),level)) or "")
+        caption=caption.."\n"..L(catchupTargetLabels[status] or "Target difficulty unavailable")
+    end
+    row(L("Target check"),caption,{detailColor=status=="candidate" and palette.green})
+    row(L("Fighting with a low-level pet"),L("Start with green, non-elite outdoor enemies. Keep your pet alive and close, and attack the enemies yourself. Pull one at a time while the level gap is large."))
+
+    local rate=HP.XPRate(HP.session,HP.Now())
+    local previous=U.catchupPrevious
+    if previous and previous.guid~=pet.guid then previous=nil;U.catchupPrevious=nil end
+    row(L("Compare training spots"),L("Fight for about three minutes per spot. Keep the spot with higher pet XP per minute."),{
+        button=L("Restart XP test"),action=function()
+            local measured=HP.XPRate(HP.session,HP.Now())
+            if measured then U.catchupPrevious={guid=pet.guid,rate=measured} end
+            HP.session=nil
+            HP.Refresh()
+        end,
+        values={
+            {L("Current test"),rate and fmt(L("%s XP/min"),num(rate/60)) or L("Waiting for XP measurement")},
+            {L("Previous test"),previous and fmt(L("%s XP/min"),num(previous.rate/60)) or "—"},
+        },
     })
 end
 
@@ -725,6 +787,7 @@ function HP.Render()
         local extra=HP.session and HP.session.last and fmt(L("+%s XP"),num(HP.session.last))
         U.hud.sub:SetText((pet.loyalty or "—")..(extra and (" · "..extra) or ""))
         barValue(U.hud.bar,pet)
+        updateHUDPrediction(U.hud)
     end
     if not U.window:IsShown() then return end
     if U.lastPage~=U.page then
@@ -742,7 +805,8 @@ function HP.Render()
     if U.skillButtons and U.page~="training" then
         for _, b in ipairs(U.skillButtons) do b:Hide() end
     end
-    if U.page=="training" then skillsPage(pet)
+    if U.page=="catchup" then catchupPage(pet)
+    elseif U.page=="training" then skillsPage(pet)
     elseif U.page=="roles" then rolesPage(pet)
     elseif U.page=="ranged" then rangedPage()
     elseif U.page=="settings" then settingsPage()

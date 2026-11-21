@@ -19,10 +19,15 @@ def main():
     modules = {line.strip().replace("\\", "/"): ADDON / line.strip().replace("\\", "/")
                for line in lines if line.strip() and not line.startswith("#")}
     modules[toc.name] = toc
+    modules["Media/HunterPilot.tga"] = ADDON / "Media/HunterPilot.tga"
     for name in ("LICENSE", "DATA_SOURCES.md", "ThirdParty/NOTICE.txt", "ThirdParty/SOURCES.json"):
         modules[name] = ROOT / name
-    entries = {f"HunterPilot/{name}": path.read_bytes().replace(b"\r\n", b"\n")
-               for name, path in modules.items()}
+    entries = {}
+    for name, path in modules.items():
+        data = path.read_bytes()
+        if path.suffix != ".tga":
+            data = data.replace(b"\r\n", b"\n")
+        entries[f"HunterPilot/{name}"] = data
     if not args.check:
         dist.mkdir(exist_ok=True)
         with ZipFile(archive, "w", compression=ZIP_DEFLATED) as output:

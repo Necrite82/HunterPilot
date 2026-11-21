@@ -9,12 +9,16 @@ local petLabels={
     unknown="Pet spellbook unavailable",
 }
 
-function HP.AddBeastTooltip(tooltip,creatureID)
+function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
     if not HP.db.beastTooltips then return end
     local ranks=HP.WildRanks(creatureID)
-    if not ranks then return end
+    if not ranks and not showMissing and not HP.Reference.teachers[creatureID] then return end
     tooltip:AddLine(" ")
     tooltip:AddLine("HunterPilot · "..L("Skills from taming"),.94,.82,.54)
+    if not ranks then
+        tooltip:AddLine(L("No taming abilities recorded for this beast"),.70,.73,.76,true)
+        return
+    end
     for _,rank in ipairs(ranks) do
         tooltip:AddLine(rank.name.." · "..L("Rank %d"):format(rank.rank),1,1,1,true)
         local hunter=L(rank.hunterKnown and "Hunter knows this rank" or "Hunter knowledge not confirmed")
@@ -26,15 +30,28 @@ function HP.AddBeastTooltip(tooltip,creatureID)
 end
 
 local function addUnit(tooltip,data)
-    if tooltip~=GameTooltip or not HP.db.beastTooltips then return end
+    if not HP.db.beastTooltips or Call(tooltip.IsForbidden,tooltip)==true then return end
     local guid=type(HP.Read(data))=="table" and Text(data.guid)
-    if not guid then
-        local _,unit=Call(tooltip.GetUnit,tooltip)
-        if Text(unit) then guid=Text(Call(UnitGUID,unit)) end
+    local _,unit,displayedGUID=Call(tooltip.GetUnit,tooltip)
+    unit=Text(unit)
+    guid=guid or Text(displayedGUID)
+    if not unit then
+        local info=Call(tooltip.GetProcessingTooltipInfo,tooltip)
+        if type(info)=="table" then
+            local getter=Text(info.getterName)
+            if getter=="GetUnit" and type(HP.Read(info.getterArgs))=="table" then
+                unit=Text(info.getterArgs[1])
+            elseif getter=="GetWorldCursor" then unit="mouseover" end
+        end
     end
+    if not guid and unit then guid=Text(Call(UnitGUID,unit)) end
     -- A creature GUID carries the NPC ID. Pet and player GUIDs use other formats.
     local id=guid and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
-    if id then HP.AddBeastTooltip(tooltip,id) end
+    if not id then return end
+    if not unit then unit=Text(Call(UnitTokenFromGUID,guid)) end
+    if unit and Call(UnitPlayerControlled,unit)==true then return end
+    local creatureType=unit and Text(Call(UnitCreatureType,unit))
+    HP.AddBeastTooltip(tooltip,id,creatureType=="Beast" or creatureType=="Wildtier")
 end
 
 function HP.RegisterBeastTooltip()

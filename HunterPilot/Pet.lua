@@ -86,3 +86,30 @@ function HP.XPRate(session, now)
     if not session or not session.previous or session.total<=0 or now-session.at<60 then return nil end
     return session.total*3600/(now-session.at)
 end
+
+function HP.XPMinutes(pet, rate)
+    if not (pet and rate and rate>0 and not pet.dead and pet.xp and pet.goal and pet.xp<pet.goal) then return end
+    if pet.level and pet.ownerLevel and pet.level>=pet.ownerLevel then return end
+    return math.ceil((pet.goal-pet.xp)*60/rate)
+end
+
+function HP.CatchupTarget(ownerLevel)
+    if Call(UnitCanAttack,"player","target")~=true or Call(UnitIsPlayer,"target")==true
+        or Call(UnitPlayerControlled,"target")==true then return end
+    local level=Number(Call(UnitEffectiveLevel,"target")) or Number(Call(UnitLevel,"target"))
+    local name=Text(Call(UnitName,"target"))
+    if not name then return end
+    local difficulty=Call(C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer,"target")
+    local trivial=Enum and Enum.RelativeContentDifficulty and Enum.RelativeContentDifficulty.Trivial
+    local status
+    if trivial~=nil and difficulty~=nil then
+        status=difficulty==trivial and "trivial" or "candidate"
+    else
+        local range=Number(Call(C_QuestLog and C_QuestLog.GetTrivialRange))
+        if ownerLevel and level and level>0 and range and range>0 then
+            status=level<=ownerLevel-range and "trivial" or "candidate"
+        end
+    end
+    if Call(UnitIsDeadOrGhost,"target")==true then status="dead" end
+    return name,level,status
+end
