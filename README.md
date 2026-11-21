@@ -3,7 +3,7 @@
 Persönliches Jäger-Addon für WoW Forever (Interface 16001). HunterPilot öffnet sich über das Jäger-Symbol an der Minimap oder über die Begleiteranzeige. Rechtsklick auf die Minimap öffnet die Einstellungen. Die Sprache folgt dem WoW-Client (Deutsch/Englisch).
 
 - **Begleiter** zeigt Stufe, EP, fehlende EP, den zuletzt beobachteten Zuwachs, die EP seit dem Rufen oder Zurücksetzen, Loyalität, Zufriedenheit und freie Trainingspunkte. Die Zufriedenheit hat drei sichtbare Stufen: unglücklich, zufrieden und glücklich. Die Hochrechnung startet erst nach einer Minute. Beim Pet-Wechsel startet eine neue Messung. Die Loyalität zeigt den Rang und, falls der Client den Rang eindeutig liefert, den nächsten Rang.
-- **Fähigkeiten** zeigt Zauberbuch, Begleiterstufe und Trainingspunkte je Rang. „Nächste Ränge“ lässt sich auf „Alle Ränge“ umstellen. Öffne einmal „Tierausbildung“, damit HunterPilot erfasst, welche Ränge dein Jäger kennt. Bei Zähmfähigkeiten steht die ungefähre Stufe des niedrigsten bekannten Lehrtiers am Rang. Klick auf den Rang zeigt bis zu drei Lehrtiere. Klick auf ein Lehrtier öffnet seine Karte.
+- **Fähigkeiten** trennt Voraussetzungen und Lernquelle je Rang. Wechsle per Schaltfläche zwischen „Nächste Ränge“ und „Alle Ränge“. Öffne einmal „Tierausbildung“, damit HunterPilot erfasst, welche Ränge dein Jäger kennt. Bei Zähmfähigkeiten steht die ungefähre Stufe des niedrigsten bekannten Lehrtiers am Rang. „Lehrtiere anzeigen“ blendet bis zu drei Tiere ein. „Auf Karte zeigen“ öffnet ihren Fundort über der aktuellen Ansicht.
 - **Pet-Empfehlungen** vergleicht deinen aktuellen Begleiter mit Familien für Tank, Schaden und PvP. Jede Familie zeigt eine passende Fähigkeit und bekannte Zähmorte. Zähmbare Tiere im aktuellen Gebiet werden bevorzugt. Tipps sind nach Einsatzzweck gewichtet und keine feste Rangliste für jedes Talent-Setup.
 - **Fernkampf** liest Waffe, Munition und ausgerüsteten Köcher oder Beutel. Es zeigt die stärkste bekannte Munition in den Taschen, die nächste Munitionsstufe und passende Beutel-Upgrades. Unter „Günstigster erfasster Nachkauf“ vergleicht es beobachtete Händlerpreise und den letzten verfügbaren Auctionator-Preis auf 1.000 Schuss. Beträge erscheinen in Gold, Silber und Kupfer. Öffne einen Munitionshändler, um erstmals dessen Angebote einzulesen.
 - **Herstellbare Munition** ergänzt den AH-Scanpreis und den Status deiner Ingenieurskunst. Mit geöffnetem Berufsfenster zeigt HunterPilot die mögliche Anzahl an Herstellungen, wenn der Client sie liefert. Erlernte Rezepte lassen sich direkt öffnen. Für unbekannte Rezepte öffnet ein Klick die hinterlegte Lernquelle in CraftPilot, sofern verfügbar. Ansonsten zeigt HunterPilot die Rezept- oder Vorlageninfo.
@@ -12,7 +12,7 @@ Persönliches Jäger-Addon für WoW Forever (Interface 16001). HunterPilot öffn
 
 ## Installation
 
-`dist/HunterPilot-0.2.2.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom und CraftPilot sind freiwillig.
+`dist/HunterPilot-0.2.3.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom und CraftPilot sind freiwillig.
 
 ## Daten und Grenzen
 

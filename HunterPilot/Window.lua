@@ -44,10 +44,17 @@ local function button(parent, width, height, text, action)
     label:SetAllPoints()
     btn:SetFontString(label)
     btn:SetText(text)
+    btn:RegisterForClicks("LeftButtonUp")
     btn:SetScript("OnClick",action)
     btn:SetScript("OnEnter",function(self) shade(self,palette.raised) end)
-    btn:SetScript("OnLeave",function(self) shade(self,palette.panel) end)
+    btn:SetScript("OnLeave",function(self) shade(self,self.restingColor or palette.panel) end)
     return btn
+end
+
+local function highlight(btn, active)
+    btn.restingColor=active and palette.raised or palette.panel
+    shade(btn,btn.restingColor)
+    tint(btn:GetFontString(),active and palette.gold or palette.muted)
 end
 
 local function bar(parent,width)
@@ -109,7 +116,11 @@ end
 
 local function mapWindow()
     local frame=surface("Frame",UIParent,"HunterPilotMap")
-    frame:SetSize(480,384);frame:SetFrameStrata("DIALOG");shade(frame,palette.window)
+    frame:Hide()
+    frame:SetSize(480,384)
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
+    frame:SetToplevel(true)
+    shade(frame,palette.window)
     draggable(frame,"mapPosition")
     position(frame,"mapPosition","CENTER",32,16)
     tinsert(UISpecialFrames,"HunterPilotMap")
@@ -129,7 +140,7 @@ local function mapWindow()
     frame.status=font(frame,"GameFontDisableSmall",12,330,452)
     frame.status:SetText(L("Select the marker to set a waypoint."))
     local function setPoint()
-        local ok, source=HP.Waypoint(frame.spot,frame.name)
+        local ok, source=HP.Waypoint(frame.spot,frame.targetName)
         local labels={
             tomtom="TomTom waypoint selected",
             tomtomPin="TomTom marker set. Check the arrow in TomTom settings.",
@@ -142,6 +153,7 @@ local function mapWindow()
         if WorldMapFrame then
             HP.Call(ShowUIPanel,WorldMapFrame)
             HP.Call(WorldMapFrame.SetMapID,WorldMapFrame,frame.spot.map)
+            if WorldMapFrame:IsShown() then frame:Hide() end
         end
     end)
     world:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",12,8)
@@ -149,7 +161,7 @@ local function mapWindow()
     waypoint:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-12,8)
     frame.pin=button(frame.canvas,24,24,"+",setPoint)
     frame.pin:SetScript("OnEnter",function(owner)
-        tooltip(owner,{title=frame.name,detail=L("Set waypoint")})
+        tooltip(owner,{title=frame.targetName,detail=L("Set waypoint")})
     end)
     frame.pin:SetScript("OnLeave",hideTooltip)
     frame.player=frame.canvas:CreateTexture(nil,"ARTWORK")
@@ -161,11 +173,14 @@ function HP.ShowMap(spot,title)
     if not HP.HasLocation(spot) then return false end
     U.map=U.map or mapWindow()
     local frame=U.map
+    hideTooltip()
     frame.spot=spot
-    frame.name=title or spot.name or L("Learning location")
-    frame.heading:SetText(frame.name)
+    frame.targetName=title or spot.name or L("Learning location")
+    frame.heading:SetText(frame.targetName)
     frame.zone:SetText(HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100))
-    local w,h=HP.DrawZoneMap(frame.canvas,spot.map,454,268)
+    frame:Show()
+    frame:Raise()
+    local w,h=HP.Call(HP.DrawZoneMap,frame.canvas,spot.map,454,268)
     frame.canvas:SetShown(w~=nil);frame.empty:SetShown(w==nil)
     frame.status:SetText(w and L("Select the marker to set a waypoint.") or "")
     if w then
@@ -178,8 +193,6 @@ function HP.ShowMap(spot,title)
             frame.player:SetRotation(HP.Number(HP.Call(GetPlayerFacing)) or 0)
         end
     end
-    frame:Show()
-    frame:Raise()
     return true
 end
 
@@ -220,6 +233,7 @@ function HP.CreateUI()
     draggable(frame,"windowPosition")
     position(frame,"windowPosition","CENTER",0,0)
     tinsert(UISpecialFrames,"HunterPilotWindow")
+    frame:SetScript("OnHide",function() if U.map then U.map:Hide() end end)
 
     local side=surface("Frame",frame)
     side:SetPoint("TOPLEFT");side:SetPoint("BOTTOMLEFT");side:SetWidth(SIDE);shade(side,palette.side)
@@ -295,93 +309,189 @@ local function row(title,detail,options)
         btn:SetScript("OnLeave",hideTooltip)
         U.rows[U.used]=btn
     end
-    btn:ClearAllPoints();btn:SetPoint("TOPLEFT",U.body,"TOPLEFT",0,-U.y)
+    local inset=options.inset or 0
+    local rowWidth=U.contentWidth-inset
+    btn:ClearAllPoints();btn:SetPoint("TOPLEFT",U.body,"TOPLEFT",inset,-U.y)
+    local width=rowWidth-20-(options.button and 140 or 0)
+    btn.title:SetWidth(width)
+    btn.detail:SetWidth(width)
     btn.title:SetText(title);tint(btn.title,options.color or palette.gold)
     btn.detail:SetText(detail or "")
+    tint(btn.detail,options.detailColor or palette.muted)
     btn.detail:ClearAllPoints()
     local titleHeight=math.max(15,btn.title:GetStringHeight() or 0)
     btn.detail:SetPoint("TOPLEFT",btn,"TOPLEFT",10,-(titleHeight+12))
     local detailHeight=detail and detail~="" and math.max(13,btn.detail:GetStringHeight() or 0) or 0
     local height=titleHeight+detailHeight+20
-    btn:SetSize(U.contentWidth,height)
-    btn.action,btn.tip=options.action,options.tip
+
+    if options.values then
+        if not btn.values then btn.values={} end
+        local columnWidth=(width-12)/2
+        local fieldHeight=0
+        for i,field in ipairs(options.values) do
+            if not btn.values[i] then
+                btn.values[i]={
+                    label=font(btn,"GameFontDisableSmall",0,0,columnWidth),
+                    value=font(btn,"GameFontHighlightSmall",0,0,columnWidth),
+                }
+            end
+            local label,value=btn.values[i].label,btn.values[i].value
+            local x=10+(i-1)*(columnWidth+12)
+            label:ClearAllPoints();label:SetPoint("TOPLEFT",btn,"TOPLEFT",x,-height)
+            label:SetWidth(columnWidth);label:SetText(field[1]);label:Show()
+            local labelHeight=math.max(13,label:GetStringHeight() or 0)
+            value:ClearAllPoints();value:SetPoint("TOPLEFT",btn,"TOPLEFT",x,-height-labelHeight-3)
+            value:SetWidth(columnWidth);value:SetText(field[2]);value:Show()
+            tint(value,field[3] or {1,1,1})
+            fieldHeight=math.max(fieldHeight,labelHeight+3+math.max(13,value:GetStringHeight() or 0))
+        end
+        height=height+fieldHeight+10
+    elseif btn.values then
+        for _,field in ipairs(btn.values) do field.label:Hide();field.value:Hide() end
+    end
+
+    if options.progress then
+        btn.progress=btn.progress or bar(btn,U.contentWidth-20)
+        btn.progress:ClearAllPoints();btn.progress:SetPoint("TOPLEFT",btn,"TOPLEFT",10,-height)
+        barValue(btn.progress,options.progress)
+        btn.progress:Show()
+        height=height+16
+    elseif btn.progress then btn.progress:Hide() end
+
+    if options.button then
+        if not btn.control then
+            btn.control=button(btn,132,24,"",function(self) self.action() end)
+            btn.control:SetPoint("RIGHT",btn,"RIGHT",-9,0)
+        end
+        btn.control.action=options.action
+        btn.control:SetText(options.button)
+        highlight(btn.control,true)
+        btn.control:Show()
+        height=math.max(height,42)
+    elseif btn.control then
+        btn.control:Hide()
+        btn.control.action=nil
+    end
+    btn:SetSize(rowWidth,height)
+    btn.action,btn.tip=not options.button and options.action or nil,options.tip
     shade(btn,options.selected and palette.raised or palette.panel)
+    if options.section then
+        btn:SetBackdropColor(0,0,0,0)
+        btn:SetBackdropBorderColor(0,0,0,0)
+    end
     btn:Show()
     U.y=U.y+height+6
 end
 
+local function section(title, detail)
+    row(title,detail,{section=true})
+end
+
+local function locationRow(spot)
+    local place=HP.MapName(spot.map)..fmt("  (%.1f / %.1f)",spot.x*100,spot.y*100)
+    local level=spot.level and spot.level>0 and fmt(L("Wild beast level approx. %d"),spot.level)
+    if level and not spot.eligible then level=level.." · "..L("Not yet tameable by level") end
+    row(spot.name,place..(level and ("\n"..level) or ""),{
+        inset=16,button=L("Show on map"),action=function() HP.ShowMap(spot,spot.name) end,
+    })
+end
+
 local function petPage(pet)
     if not pet then
-        row(L("No active pet"))
-        row(L("Pet recommendations"),nil,{action=function() HP.Open("roles") end})
+        row(L("No active pet"),nil,{button=L("Find a pet"),action=function() HP.Open("roles") end})
         return
     end
-    row(xpText(pet),pet.level and pet.xp and pet.goal and pet.goal>0 and pet.xp<=pet.goal
-        and fmt(L("%s XP to level %d"),num(pet.goal-pet.xp),pet.level+1) or nil)
     local session=HP.session
-    row(L("Last gain"),session and session.last and fmt(L("+%s XP"),num(session.last)) or "—")
     local rate=HP.XPRate(session,HP.Now())
-    local estimate=rate and pet.xp and pet.goal and pet.goal>pet.xp
-        and fmt(L("Approx. %d min to level"),math.ceil((pet.goal-pet.xp)*60/rate))
-    local sessionText=fmt(L("%s XP"),num(session and session.total or 0))
-    if rate then sessionText=sessionText.." · "..fmt(L("%s XP/h"),num(rate)) end
-    if estimate then sessionText=sessionText.." · "..estimate end
-    row(L("Since summoning / reset"),sessionText)
-    local loyalty=pet.loyalty or "—"
-    local progress=L("Progress to the next loyalty rank is unavailable.")
-    if pet.rank then
-        loyalty=loyalty.." · "..fmt(L("Rank %d of 6"),pet.rank)
-        if pet.rank==6 then progress=L("Maximum loyalty")
-        else progress=fmt(L("Next: %s"),HP.LoyaltyName(pet.rank+1)
-            or fmt(L("Rank %d"),pet.rank+1)).." · "..progress end
+    local remaining=pet.xp and pet.goal and pet.goal>0 and pet.xp<=pet.goal and pet.goal-pet.xp
+    local nextLevel=pet.level and remaining and fmt(L("%s XP to level %d"),num(remaining),pet.level+1)
+    if nextLevel and rate and remaining>0 then
+        nextLevel=nextLevel.."\n"..fmt(L("Approx. %d min to level"),math.ceil(remaining*60/rate))
     end
-    row(L("Loyalty").." · "..loyalty,progress)
+    row(xpText(pet),nextLevel,{progress=pet})
+    row(L("XP since summoning"),rate and fmt(L("%s XP/h"),num(rate)),{
+        button=L("Reset XP counter"),action=function() HP.session=nil;HP.Refresh() end,
+        values={
+            {L("Last gain"),session and session.last and fmt(L("+%s XP"),num(session.last)) or "—"},
+            {L("Total XP gained"),fmt(L("%s XP"),num(session and session.total or 0))},
+        },
+    })
+
+    local loyalty=pet.loyalty or "—"
+    if pet.rank then
+        loyalty=loyalty.."\n"..fmt(L("Rank %d of 6"),pet.rank)
+        if pet.rank<6 then
+            loyalty=loyalty.."\n"..fmt(L("Next: %s"),HP.LoyaltyName(pet.rank+1) or fmt(L("Rank %d"),pet.rank+1))
+        else
+            loyalty=loyalty.."\n"..L("Maximum loyalty")
+        end
+    end
     local moodColor=pet.mood==3 and palette.green or pet.mood==1 and {1,.55,.55}
-    row(L("Happiness").." · "..HP.HappinessLabel(pet.mood),nil,{color=moodColor})
-    row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—")
-    row(L("Pet recommendations"),nil,{action=function() HP.Open("roles") end})
-    row(L("Reset XP counter"),nil,{selected=true,action=function() HP.session=nil;HP.Refresh() end})
+    row(L("Pet status"),nil,{values={
+        {L("Happiness"),HP.HappinessLabel(pet.mood),moodColor},
+        {L("Loyalty"),loyalty},
+    }})
+    row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—",{
+        button=L("View skills"),action=function() HP.Open("training") end,
+    })
 end
 
 local function skillsPage(pet)
     if not pet then row(L("No active pet"));return end
-    row(U.allRanks and L("All ranks") or L("Next ranks"),L("Click to change filter"),{
-        selected=true,action=function() U.allRanks=not U.allRanks;U.skill=nil;U.scroll:SetVerticalScroll(0);HP.Render() end})
-    row(L("Learn by taming"),L("Use the wild pet's ability until your hunter learns the rank. Teach it to compatible pets through Beast Training."))
-    if not next(HP.db.training) then row(L("Open Beast Training once to read the ranks you can teach.")) end
+    if not U.skillButtons then
+        U.skillButtons={}
+        for i,label in ipairs({"Next ranks","All ranks","Training help","Spellbook"}) do
+            local b=button(U.body,124,28,L(label),function()
+                if i==3 then U.trainingHelp=not U.trainingHelp
+                elseif i==4 then U.showBook=not U.showBook
+                else U.allRanks=i==2;U.skill=nil end
+                U.scroll:SetVerticalScroll(0)
+                HP.Render()
+            end)
+            b:SetPoint("TOPLEFT",U.body,"TOPLEFT",(i-1)*132,0)
+            U.skillButtons[i]=b
+        end
+    end
+    for i,b in ipairs(U.skillButtons) do
+        highlight(b,(i==1 and not U.allRanks) or (i==2 and U.allRanks) or (i==3 and U.trainingHelp) or (i==4 and U.showBook))
+        b:Show()
+    end
+    U.y=36
+    if U.trainingHelp then
+        row(L("Learn by taming"),L("Use the wild pet's ability until your hunter learns the rank. Teach it to compatible pets through Beast Training."))
+    end
+    if not next(HP.db.training) then section(L("Open Beast Training once to read the ranks you can teach.")) end
     local ranks,book,readable=HP.TrainingRows(pet,U.allRanks)
-    if #book>0 then
-        local names={}
-        for _, known in ipairs(book) do names[#names+1]=known.name..(known.sub and (" ("..known.sub..")") or "") end
-        row(L("Pet spellbook"),table.concat(names," · "))
-    elseif not readable then row(L("Pet spellbook unavailable")) end
+    if U.showBook then
+        section(L("Pet spellbook"),not readable and L("Pet spellbook unavailable"))
+        for _,known in ipairs(book) do
+            row(known.name,known.sub,{tip={spell=known.spell,title=known.name}})
+        end
+    end
     if #ranks==0 then row(L("No rank details for this pet")) end
     for _, rank in ipairs(ranks) do
         local title=rank.name.." · "..fmt(L("Rank %d"),rank.rank)
         local requirements=fmt(L("Pet level %d required"),rank.level)
-        if rank.points then requirements=requirements.." · "..fmt(L("%d training points"),rank.points) end
-        local details=rank.label
-        if rank.state==3 then details=L("Rank still needed") end
-        if rank.state~=5 then details=details.." · "..requirements else details=requirements end
-        local source=HP.RankSourceText(rank)
-        row(title,details.."\n"..source..(rank.source=="tame" and (" · "..L("Show teaching beasts")) or ""),{
-            color=rank.state==1 and palette.green,selected=U.skill==rank.spell,
-            tip={spell=rank.spell,title=title,detail=requirements.."\n"..source},
-            action=function() U.skill=U.skill~=rank.spell and rank.spell or nil;HP.Render() end,
+        if rank.points then requirements=requirements.."\n"..fmt(L("%d training points"),rank.points) end
+        local tame=rank.source=="tame"
+        local source=L(tame and "Learn by taming" or "Pet trainer")
+        if rank.wildLevel then source=source.."\n"..fmt(L("Known wild teacher around level %d"),rank.wildLevel) end
+        local expanded=tame and U.skill==rank.spell
+        local status=rank.state==3 and L("Rank still needed") or rank.state~=5 and rank.label or nil
+        if rank.hunterKnown and rank.state>=3 then
+            status=(status and status.."\n" or "")..L("Hunter knows this rank")
+        end
+        row(title,status,{
+            color=rank.state==5 and palette.muted,detailColor=(rank.state==1 or rank.state==6) and palette.green,
+            selected=expanded,tip={spell=rank.spell,title=title,detail=HP.RankSourceText(rank)},
+            values={{L("Requirements"),requirements},{L("Learning source"),source}},
+            button=tame and L(expanded and "Hide teaching beasts" or "Show teaching beasts"),
+            action=tame and function() U.skill=not expanded and rank.spell or nil;HP.Render() end,
         })
-        if U.skill==rank.spell then
-            if rank.source=="trainer" then row(L("Pet trainer"))
-            else
-                local spots=HP.TeachingSpots(rank,pet.ownerLevel)
-                if #spots==0 then row(L("No confirmed location in the reference")) end
-                for i=1,math.min(3,#spots) do
-                    local spot=spots[i]
-                    local details=fmt(L("Wild beast level approx. %d"),spot.level).." · "..HP.MapName(spot.map)
-                        ..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)
-                    if not spot.eligible then details=details.." · "..L("Not yet tameable by level") end
-                    row(spot.name,details.." · "..L("Show on map"),{action=function() HP.ShowMap(spot,spot.name) end})
-                end
-            end
+        if expanded then
+            local spots=HP.TeachingSpots(rank,pet.ownerLevel)
+            if #spots==0 then section(L("No confirmed location in the reference")) end
+            for i=1,math.min(3,#spots) do locationRow(spots[i]) end
         end
     end
 end
@@ -400,34 +510,26 @@ local function rolesPage(pet)
     end
     local mode=U.role or "tank"
     for key,b in pairs(U.roleButtons) do
-        shade(b,mode==key and palette.raised or palette.panel);b:Show()
+        highlight(b,mode==key);b:Show()
     end
     U.y=36
     local level=HP.Number(HP.Call(UnitLevel,"player"))
     local picks,active=HP.RoleRecommendations(mode,pet,level)
     local current=pet and (pet.name..(pet.family and (" · "..pet.family) or "")) or L("No active pet")
-    row(L("Current pet").." · "..current,active and (L("Fits this role").." · "..active) or nil,
-        {color=active and palette.green,selected=active~=nil})
+    row(L("Current pet"),current..(active and ("\n"..L("Fits this role")) or ""),
+        {detailColor=active and palette.green,selected=active~=nil})
     for _, pick in ipairs(picks) do
         local expanded=U.moreSpots==pick.family
         local count=expanded and math.min(4,#pick.spots) or math.min(1,#pick.spots)
-        local detail=pick.reason
-        if #pick.spots>1 then detail=detail.." · "..L("More taming spots") end
-        row(pick.family,detail,{color=pick.active and palette.green,selected=expanded,
+        row(pick.family,pick.reason,{color=pick.active and palette.green,selected=expanded,
+            button=#pick.spots>1 and L(expanded and "Fewer taming spots" or "More taming spots"),
             action=#pick.spots>1 and function()
                 if expanded then U.moreSpots=nil else U.moreSpots=pick.family end
                 HP.Render()
             end})
-        if count==0 then row(L("No confirmed location in the reference")) end
-        for i=1,count do
-            local spot=pick.spots[i]
-            local place=HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)
-            local details=L("Known taming spot").." · "..place.." · "..fmt(L("Required level %d"),spot.level)
-            if not spot.eligible then details=details.." · "..L("Not yet tameable by level") end
-            row(spot.name,details.." · "..L("Show on map"),{action=function() HP.ShowMap(spot,spot.name) end})
-        end
+        if count==0 then section(L("No confirmed location in the reference")) end
+        for i=1,count do locationRow(pick.spots[i]) end
     end
-    row(L("Other families can also work; these picks highlight specific abilities."))
 end
 
 local function ammoScan(info)
@@ -464,12 +566,12 @@ local function craftingLine(item)
         caption=L("Show recipe info")
         action=function() if U.recipeInfo==item.id then U.recipeInfo=nil else U.recipeInfo=item.id end;HP.Render() end
     end
-    row(item.name,detail.." · "..caption,{
-        tip={item=item.id,title=item.name,detail=detail},action=action,color=info.canOpen and palette.green,
+    row(item.name,detail,{
+        tip={item=item.id,title=item.name,detail=detail},button=caption,action=action,color=info.canOpen and palette.green,
     })
     if info.canOpen and location then
-        row(L("Learning location").." · "..(location.name or item.name),L("Show on map"),
-            {action=function() HP.ShowMap(location,location.name or item.name) end})
+        row(location.name or item.name,L("Learning location"),{button=L("Show on map"),
+            action=function() HP.ShowMap(location,location.name or item.name) end})
     end
     if U.recipeInfo==item.id then
         local name=HP.SpellName(info.spell,item.name)
@@ -528,9 +630,9 @@ local function rangedPage()
         local last=source.at and date and date("%d.%m.",source.at)
         if last then detail=detail.." · "..fmt(L("last seen %s"),last) end
         local location=HP.HasLocation(source)
-        if location then detail=detail.." · "..L("Show on map") end
         row(L("Cheapest observed refill").." · "..refill.name,detail,{
             tip={item=refill.id,title=refill.name,detail=detail},
+            button=location and L("Show on map"),
             action=location and function() HP.ShowMap(source,source.name) end,
         })
     else row(L("Cheapest observed refill"),L("Open an ammo merchant to record actual stack prices.")) end
@@ -571,12 +673,15 @@ function HP.Render()
     for _, page in ipairs(pages) do
         local active=U.page==page[1]
         U.nav[page[1]].selected:SetShown(active)
-        shade(U.nav[page[1]],active and palette.raised or palette.panel)
+        highlight(U.nav[page[1]],active)
         if active then U.title:SetText(L(page[2])) end
     end
     U.sub:SetText(pet and (pet.name..(pet.level and (" · "..fmt(L("Pet level %d"),pet.level)) or "")) or L("No active pet"))
     U.y,U.used=0,0
     if U.roleButtons and U.page~="roles" then for _, b in pairs(U.roleButtons) do b:Hide() end end
+    if U.skillButtons and (U.page~="training" or not pet) then
+        for _, b in ipairs(U.skillButtons) do b:Hide() end
+    end
     if U.page=="training" then skillsPage(pet)
     elseif U.page=="roles" then rolesPage(pet)
     elseif U.page=="ranged" then rangedPage()

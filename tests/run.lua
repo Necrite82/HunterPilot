@@ -14,10 +14,19 @@ function methods:CreateFontString() return CreateFrame(nil,nil,self) end
 methods.CreateTexture=methods.CreateFontString
 function methods:SetScript(event,fn) self.scripts[event]=fn end
 function methods:SetText(text) self.text=text end
+function methods:SetFontString(label) self.fontString=label end
+function methods:GetFontString() return self.fontString end
+function methods:SetFrameStrata(strata) self.strata=strata end
+function methods:Raise() self.raised=true end
 function methods:SetShown(on) self.shown=on end
 function methods:IsShown() return self.shown end
+function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
 function methods:Show() self.shown=true end
-function methods:Hide() self.shown=false end
+function methods:Hide()
+    local shown=self.shown
+    self.shown=false
+    if shown and self.scripts.OnHide then self.scripts.OnHide(self) end
+end
 function methods:GetStringHeight() return 14 end
 function methods:SetValue(value) self.value=value end
 function methods:SetPoint(...) self.anchor={...} end
@@ -243,16 +252,67 @@ HP.Open("training")
 local function rowByTitle(title)
     for _, f in ipairs(frames) do
         local label=rawget(f,"title")
-        if label and label.text==title and f:IsShown() and f.scripts.OnClick then return f end
+        if label and label.text==title and f:IsVisible() and f.scripts.OnClick then return f end
     end
 end
+local function click(control,text)
+    assert(control and control:IsVisible() and control.text==text,"Expected visible control: "..text)
+    control.scripts.OnClick(control)
+end
+local function buttonByText(text)
+    for _, f in ipairs(frames) do
+        if f.text==text and f:IsVisible() and f.scripts.OnClick then return f end
+    end
+end
+click(buttonByText("Alle Ränge"),"Alle Ränge")
+assert(rowByTitle("Beißen · Rang 1"),"All ranks includes ranks the pet already knows")
+click(buttonByText("Nächste Ränge"),"Nächste Ränge")
+assert(not rowByTitle("Beißen · Rang 1"))
+click(buttonByText("Zauberbuch"),"Zauberbuch")
+assert(rowByTitle("Begleiter-Zauberbuch"))
+click(buttonByText("Zauberbuch"),"Zauberbuch")
 local bite=rowByTitle("Beißen · Rang 2")
-assert(bite and bite.detail.text:find("Durch Zähmen lernen",1,true))
+assert(bite and bite.values[1].label.text=="Voraussetzungen" and bite.values[2].label.text=="Lernquelle")
+assert(bite.values[2].value.text:find("Durch Zähmen lernen",1,true))
 bite.scripts.OnClick(bite)
+assert(not rowByTitle(spots[1].name),"Clicking the rank text must not change the list")
+click(bite.control,"Lehrtiere anzeigen")
 local teacher=rowByTitle(spots[1].name)
-assert(teacher and teacher.detail.text:find("Auf Karte zeigen",1,true))
+assert(teacher and teacher.detail.text:find("Elwynn",1,true) and not teacher.action)
+HunterPilotMap:Hide()
 teacher.scripts.OnClick(teacher)
+assert(not HunterPilotMap:IsShown(),"Only the map button opens the location")
+click(teacher.control,"Auf Karte zeigen")
 assert(HunterPilotMap:IsShown() and HunterPilotMap.spot.name==spots[1].name)
+assert(HunterPilotMap.strata=="FULLSCREEN_DIALOG" and HunterPilotMap.raised)
+assert(rowByTitle(spots[1].name)==teacher and bite.control.text=="Lehrtiere ausblenden",
+    "Opening a map keeps the rank expanded and the page in place")
+local draw=HP.DrawZoneMap
+HP.DrawZoneMap=function() error("Simulated map texture failure") end
+click(teacher.control,"Auf Karte zeigen")
+assert(HunterPilotMap:IsShown() and HunterPilotMap.empty:IsVisible() and not HunterPilotMap.canvas:IsShown(),
+    "The dialog and waypoint controls remain available when map art fails")
+HP.DrawZoneMap=draw
+WorldMapFrame=CreateFrame("Frame",nil,UIParent)
+WorldMapFrame:Hide()
+function WorldMapFrame:SetMapID(map) self.map=map end
+function ShowUIPanel(frame) frame:Show() end
+click(buttonByText("Weltkarte öffnen"),"Weltkarte öffnen")
+assert(WorldMapFrame:IsShown() and WorldMapFrame.map==spots[1].map and not HunterPilotMap:IsShown())
+WorldMapFrame:Hide()
+HP.Open("roles")
+local recommended=rowByTitle(picks[1].spots[1].name)
+assert(recommended and not recommended.action)
+click(recommended.control,"Auf Karte zeigen")
+assert(HunterPilotMap:IsVisible() and HunterPilotMap.spot.name==picks[1].spots[1].name)
+HP.Open("ranged")
+CraftPilotPro.RecipeTeachers=function()
+    return {{location={name="Ingenieurskunstlehrer",map=1429,x=.4,y=.6}}}
+end
+HP.Render()
+local trainer=rowByTitle("Ingenieurskunstlehrer")
+click(trainer and trainer.control,"Auf Karte zeigen")
+assert(HunterPilotMap:IsVisible() and HunterPilotMap.spot.name=="Ingenieurskunstlehrer" and trainer:IsVisible())
 for _,tab in ipairs({"pet","training","roles","ranged","settings"}) do HP.Open(tab);assert(HunterPilotWindow:IsShown()) end
-HP.Toggle();assert(not HunterPilotWindow:IsShown())
+HP.Toggle();assert(not HunterPilotWindow:IsShown() and not HunterPilotMap:IsShown())
 print("PASS: TOC, pet XP and ranks, learning sources with clickable maps, TomTom, coin units, recipes and UI")

@@ -61,13 +61,16 @@ function HP.DrawZoneMap(canvas,map,maxWidth,maxHeight)
     if type(files)~="table" or #files==0 then return end
     local scale=math.min(maxWidth/w,maxHeight/h)
     local columns=math.ceil(w/tw)
+    local drawn=false
     for i,file in ipairs(files) do
         local col,row=(i-1)%columns,math.floor((i-1)/columns)
         local x,y=col*tw,row*th
         if Number(file) and file>0 and x<w and y<h then
             place(canvas,texture(canvas,canvas.tiles,i,"BACKGROUND"),file,x,y,math.min(tw,w-x),math.min(th,h-y),scale,tw,th)
+            drawn=true
         end
     end
+    if not drawn then return end
     drawExplored(canvas,map,scale)
     canvas:SetSize(w*scale,h*scale)
     return w*scale,h*scale
