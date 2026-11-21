@@ -35,17 +35,18 @@ function HP.PetSnapshot()
     }
     -- The client also exposes a numeric rank for stable pets. Match the active pet unambiguously.
     local active = Call(C_StableInfo and C_StableInfo.GetActivePetList)
-    local rank, matches = nil, 0
+    local rank, petNumber, matches = nil, nil, 0
     if type(active) == "table" and pet.family and pet.level then
         for _, record in pairs(active) do
             record = HP.Read(record)
             if type(record) == "table" and Text(record.name) == pet.name
                 and Text(record.familyName) == pet.family and Number(record.level) == pet.level then
-                rank, matches = Number(record.loyaltyLevel), matches+1
+                rank, petNumber, matches = Number(record.loyaltyLevel), Number(record.petNumber), matches+1
             end
         end
     end
     if matches == 1 and rank and rank>=1 and rank<=6 then pet.rank = rank end
+    if matches == 1 and petNumber and petNumber>0 then pet.petNumber = petNumber end
     if not pet.rank and pet.loyalty then
         local embedded=tonumber(pet.loyalty:match("%d+"))
         if embedded and embedded>=1 and embedded<=6 then pet.rank=embedded end

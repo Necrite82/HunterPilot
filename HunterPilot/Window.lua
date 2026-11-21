@@ -388,11 +388,13 @@ local function section(title, detail)
     row(title,detail,{section=true})
 end
 
-local function locationRow(spot)
+local function locationRow(spot, training)
     local place=HP.MapName(spot.map)..fmt("  (%.1f / %.1f)",spot.x*100,spot.y*100)
     local level=spot.level and spot.level>0 and fmt(L("Wild beast level approx. %d"),spot.level)
     if level and not spot.eligible then level=level.." · "..L("Not yet tameable by level") end
-    row(spot.name,place..(level and ("\n"..level) or ""),{
+    local detail=place..(level and ("\n"..level) or "")
+    if training then detail=training.."\n\n"..detail end
+    row(training and fmt(L("Tame %s"),spot.name) or spot.name,detail,{
         inset=16,button=L("Show on map"),action=function() HP.ShowMap(spot,spot.name) end,
         tip={title=spot.name,detail=place,creatureID=spot.creatureID},
     })
@@ -434,31 +436,86 @@ local function petPage(pet)
         {L("Loyalty"),loyalty},
     }})
     row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—",{
-        button=L("View skills"),action=function() HP.Open("training") end,
+        button=L("Missing skills"),action=function() U.trainingPlan=true;HP.Open("training") end,
     })
 end
 
+local function rankTitle(rank)
+    return rank.name.." · "..fmt(L("Rank %d"),rank.rank)
+end
+
+local function planPage(pet)
+    local plan=HP.TrainingPlan(pet,HP.Number(HP.Call(UnitLevel,"player")))
+    if not plan then
+        row(L("Training plan"),pet and L("Pet spellbook unavailable") or L("No active pet"))
+        return
+    end
+    row(fmt(L("Missing skills for %s"),plan.pet.name),plan.live and fmt(L("Pet level %d"),plan.pet.level)
+        or fmt(L("Saved pet spellbook at level %d"),plan.pet.level),{
+        button=L(plan.pinned and "Release training plan" or "Keep this pet"),
+        action=function()
+            if plan.pinned then HP.db.trainingPet=nil else HP.db.trainingPet=plan.pet end
+            HP.Render()
+        end,
+    })
+    if #plan.beasts>0 or #plan.practice>0 then
+        section(L("Learn from wild beasts"),L(plan.pinned and "Use the teaching pet's abilities, then check Beast Training."
+            or "Check Beast Training first. Keep this pet in the plan before stabling it."))
+        for _,rank in ipairs(plan.practice) do row(rankTitle(rank),L("Use your active teaching pet")) end
+        for _,beast in ipairs(plan.beasts) do
+            local names={}
+            for _,rank in ipairs(beast.ranks) do names[#names+1]=rankTitle(rank) end
+            locationRow(beast.spot,table.concat(names,"\n"))
+        end
+    end
+    if #plan.known>0 then
+        section(L("Already learned by your hunter"))
+        for _,rank in ipairs(plan.known) do
+            local detail=rank.label
+            if rank.state==1 then detail=detail.." · "..fmt(L("%d training points"),rank.points) end
+            row(rankTitle(rank),detail,{detailColor=rank.state==1 and palette.green})
+        end
+    end
+    if #plan.trainer>0 then
+        section(L("Learn at the pet trainer"))
+        for _,rank in ipairs(plan.trainer) do row(rankTitle(rank)) end
+    end
+    if #plan.unavailable>0 then
+        section(L("No reachable teaching beast found"))
+        for _,rank in ipairs(plan.unavailable) do
+            row(rankTitle(rank),rank.wildLevel and fmt(L("Known wild teacher around level %d"),rank.wildLevel)
+                or L("No confirmed location in the reference"))
+        end
+    end
+    if #plan.known+#plan.trainer+#plan.beasts+#plan.practice+#plan.unavailable==0 then
+        row(L("No missing ranks at this pet level"))
+    end
+end
+
 local function skillsPage(pet)
-    if not pet then row(L("No active pet"));return end
     if not U.skillButtons then
         U.skillButtons={}
-        for i,label in ipairs({"Next ranks","All ranks","Training help","Spellbook"}) do
-            local b=button(U.body,124,28,L(label),function()
+        for i,label in ipairs({"Next ranks","All ranks","Training help","Spellbook","Training plan"}) do
+            local b=button(U.body,108,28,L(label),function()
                 if i==3 then U.trainingHelp=not U.trainingHelp
                 elseif i==4 then U.showBook=not U.showBook
-                else U.allRanks=i==2;U.skill=nil end
+                elseif i~=5 then U.allRanks=i==2;U.skill=nil end
+                U.trainingPlan=i==5 and not U.trainingPlan
                 U.scroll:SetVerticalScroll(0)
                 HP.Render()
             end)
-            b:SetPoint("TOPLEFT",U.body,"TOPLEFT",(i-1)*132,0)
+            b:SetPoint("TOPLEFT",U.body,"TOPLEFT",(i-1)*116,0)
             U.skillButtons[i]=b
         end
     end
     for i,b in ipairs(U.skillButtons) do
-        highlight(b,(i==1 and not U.allRanks) or (i==2 and U.allRanks) or (i==3 and U.trainingHelp) or (i==4 and U.showBook))
+        local active=(i==1 and not U.allRanks) or (i==2 and U.allRanks) or (i==3 and U.trainingHelp) or (i==4 and U.showBook)
+        highlight(b,(U.trainingPlan and i==5) or (not U.trainingPlan and active))
         b:Show()
     end
     U.y=36
+    if U.trainingPlan then planPage(pet);return end
+    if not pet then row(L("No active pet"));return end
     if U.trainingHelp then
         row(L("Learn by taming"),L("Use the wild pet's ability until your hunter learns the rank. Teach it to compatible pets through Beast Training."))
     end
@@ -472,7 +529,7 @@ local function skillsPage(pet)
     end
     if #ranks==0 then row(L("No rank details for this pet")) end
     for _, rank in ipairs(ranks) do
-        local title=rank.name.." · "..fmt(L("Rank %d"),rank.rank)
+        local title=rankTitle(rank)
         local requirements=fmt(L("Pet level %d required"),rank.level)
         if rank.points then requirements=requirements.."\n"..fmt(L("%d training points"),rank.points) end
         local tame=rank.source=="tame"
@@ -682,7 +739,7 @@ function HP.Render()
     U.sub:SetText(pet and (pet.name..(pet.level and (" · "..fmt(L("Pet level %d"),pet.level)) or "")) or L("No active pet"))
     U.y,U.used=0,0
     if U.roleButtons and U.page~="roles" then for _, b in pairs(U.roleButtons) do b:Hide() end end
-    if U.skillButtons and (U.page~="training" or not pet) then
+    if U.skillButtons and U.page~="training" then
         for _, b in ipairs(U.skillButtons) do b:Hide() end
     end
     if U.page=="training" then skillsPage(pet)

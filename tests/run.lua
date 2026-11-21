@@ -50,6 +50,7 @@ function GetLocale() return "deDE" end
 local hunter=false
 function UnitClass() return hunter and "Jäger" or "Krieger",hunter and "HUNTER" or "WARRIOR" end
 local xp, goal, petLevel, level, guid, stamp=100,500,12,25,"Pet-1",100
+local stablePetNumber=101
 function GetTime() return stamp end
 function time() return 1795270000 end
 function UnitName(unit) return unit=="pet" and "Mithril" or "Händlerprobe" end
@@ -65,7 +66,7 @@ C_PetInfo={
     GetPetHappiness=function() return 3,125,1 end,
 }
 C_StableInfo={GetActivePetList=function()
-    return {{name="Mithril",familyName="Wolf",level=petLevel,loyaltyLevel=4}}
+    return {{name="Mithril",familyName="Wolf",level=petLevel,loyaltyLevel=4,petNumber=stablePetNumber}}
 end}
 Enum={SpellBookSpellBank={Pet=1},TooltipDataType={Unit=2}}
 C_SpellBook={
@@ -360,4 +361,52 @@ click(trainer and trainer.control,"Auf Karte zeigen")
 assert(HunterPilotMap:IsVisible() and HunterPilotMap.spot.name=="Ingenieurskunstlehrer" and trainer:IsVisible())
 for _,tab in ipairs({"pet","training","roles","ranged","settings"}) do HP.Open(tab);assert(HunterPilotWindow:IsShown()) end
 HP.Toggle();assert(not HunterPilotWindow:IsShown() and not HunterPilotMap:IsShown())
-print("PASS: TOC, pet XP and ranks, wild beast tooltips, clickable maps, TomTom, coin units, recipes and UI")
+
+HP.Open("pet")
+click(rowByTitle("Trainingspunkte").control,"Fehlende Fähigkeiten")
+assert(rowByTitle("Fehlende Fähigkeiten für Mithril") and rowByTitle("Dein Jäger kennt diese Ränge bereits"))
+HP.db.training[17255]=nil
+HP.Render()
+local plan=HP.TrainingPlan(HP.pet,level)
+local grouped
+for _,beast in ipairs(plan.beasts) do
+    local bite, howl
+    for _,rank in ipairs(beast.ranks) do
+        assert(rank.level<=HP.pet.level)
+        assert(rank.key~="shellshield","A wolf cannot learn a turtle skill")
+        bite=bite or rank.spell==17255
+        howl=howl or rank.spell==24604
+    end
+    if bite and howl then grouped=beast end
+end
+assert(grouped,"A wolf that teaches two missing ranks should appear once")
+local blocked=HP.TrainingPlan(HP.pet,1)
+assert(#blocked.beasts==0 and #blocked.unavailable>0,"Do not suggest taming beasts above the hunter's level")
+local trainingBeast=rowByTitle(grouped.spot.name.." zähmen")
+assert(trainingBeast.detail.text:find("Beißen · Rang 2",1,true))
+click(trainingBeast.control,"Auf Karte zeigen")
+assert(HunterPilotMap:IsShown() and HunterPilotMap.spot.creatureID==grouped.spot.creatureID)
+HunterPilotMap:Hide()
+click(rowByTitle("Fehlende Fähigkeiten für Mithril").control,"Begleiter merken")
+assert(HP.db.trainingPet.petNumber==101)
+guid=nil
+handler(nil,"UNIT_PET","player")
+assert(rowByTitle("Fehlende Fähigkeiten für Mithril").detail.text:find("Gespeichertes Zauberbuch",1,true))
+
+guid,stablePetNumber="Pet-Temp",102
+C_SpellBook.GetSpellBookItemInfo=function(_,bank) assert(bank==1);return {spellID=17255} end
+handler(nil,"UNIT_PET","player")
+plan=HP.TrainingPlan(HP.pet,level)
+assert(not plan.live and plan.pinned and #plan.practice>0 and plan.practice[1].spell==17255)
+assert(rowByTitle("Beißen · Rang 2").detail.text=="Fähigkeit mit dem aktiven Lehrtier einsetzen")
+handler(nil,"CRAFT_UPDATE")
+plan=HP.TrainingPlan(HP.pet,level)
+assert(#plan.practice==0 and #plan.known==1 and plan.known[1].spell==17255)
+
+guid,stablePetNumber="Pet-Returned",101
+handler(nil,"UNIT_PET","player")
+plan=HP.TrainingPlan(HP.pet,level)
+assert(plan.live and plan.pet.ranks.bite==2 and #plan.known==0)
+click(rowByTitle("Fehlende Fähigkeiten für Mithril").control,"Plan freigeben")
+assert(not HP.db.trainingPet)
+print("PASS: TOC, pet XP and ranks, training plan across pet swaps, wild beast tooltips, maps, recipes and UI")

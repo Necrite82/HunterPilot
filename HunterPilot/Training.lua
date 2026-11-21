@@ -141,10 +141,9 @@ function HP.RankSourceText(row)
     return source.." · "..known
 end
 
-function HP.TrainingRows(pet, showAll)
-    local book, current, readable = petBook()
+local function trainingRows(pet, current, readable, showAll)
     local rows = {}
-    if not pet then return rows,book,readable end
+    if not pet then return rows end
     local family = HP.Fold(ref.families[HP.Fold(pet.family)] or pet.family)
     for _, group in ipairs(ref.abilities) do
         local already = current[group.key] or 0
@@ -166,7 +165,7 @@ function HP.TrainingRows(pet, showAll)
                 elseif points and pet.points then state,label=1,L("Ready to teach")
                 else state,label=2,L("Additional point cost unconfirmed") end
                 local row = {
-                    spell=rank.spell, name=HP.SpellName(rank.spell,group.name), rank=rank.rank, level=rank.level,
+                    key=group.key, spell=rank.spell, name=HP.SpellName(rank.spell,group.name), rank=rank.rank, level=rank.level,
                     points=points, state=state, label=label, source=group.source, teachers=rank.teachers,
                     hunterKnown=not not knows,wildLevel=earliestWildLevel(rank.teachers),
                 }
@@ -188,7 +187,24 @@ function HP.TrainingRows(pet, showAll)
         if a.name~=b.name then return a.name<b.name end
         return a.rank<b.rank
     end)
-    return rows,book,readable
+    return rows
+end
+
+function HP.TrainingRows(pet, showAll)
+    local book, current, readable = petBook()
+    return trainingRows(pet,current,readable,showAll),book,readable
+end
+
+function HP.CaptureTrainingPet(pet)
+    if not (pet and pet.family and pet.level) then return end
+    local _, current, _, complete = petBook()
+    if not complete then return end
+    return {name=pet.name,family=pet.family,level=pet.level,points=pet.points,
+        guid=pet.guid,petNumber=pet.petNumber,ranks=current}
+end
+
+function HP.PetTrainingPlanRows(pet)
+    return trainingRows(pet,pet.ranks,true,true)
 end
 
 function HP.BeastSpots(ids, playerLevel, outdoor)
