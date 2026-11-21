@@ -1,0 +1,396 @@
+local _, HP = ...
+local L, fmt, num = HP.L, string.format, HP.DisplayNumber
+local W, H, SIDE = 780, 535, 158
+local palette = {
+    window={.082,.094,.114}, side={.071,.082,.102}, panel={.102,.122,.153},
+    raised={.137,.165,.200}, border={.188,.216,.255}, gold={.937,.816,.541},
+    muted={.663,.678,.714}, green={.553,.847,.667},
+}
+local white = "Interface\\Buttons\\WHITE8X8"
+local icon = "Interface\\Icons\\Ability_Hunter_BeastTaming"
+local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
+local pages = {{"pet","Pet"},{"training","Skills"},{"ranged","Ranged"},{"settings","Settings"}}
+local U = {rows={},nav={}}
+
+local function tint(object, color)
+    object:SetTextColor(color[1],color[2],color[3])
+end
+
+local function shade(frame, color)
+    frame:SetBackdropColor(color[1],color[2],color[3],1)
+    local border=palette.border
+    frame:SetBackdropBorderColor(border[1],border[2],border[3],1)
+end
+
+local function surface(kind,parent,name)
+    local frame=CreateFrame(kind,name,parent,"BackdropTemplate")
+    frame:SetBackdrop(backdrop)
+    shade(frame,palette.panel)
+    return frame
+end
+
+local function font(parent, template, x, y, width)
+    local label=parent:CreateFontString(nil,"OVERLAY",template)
+    label:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y)
+    label:SetWidth(width)
+    label:SetJustifyH("LEFT")
+    return label
+end
+
+local function button(parent, width, height, text, action)
+    local btn=surface("Button",parent)
+    btn:SetSize(width,height)
+    local label=btn:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")
+    label:SetAllPoints()
+    btn:SetFontString(label)
+    btn:SetText(text)
+    btn:SetScript("OnClick",action)
+    btn:SetScript("OnEnter",function(self) shade(self,palette.raised) end)
+    btn:SetScript("OnLeave",function(self) shade(self,palette.panel) end)
+    return btn
+end
+
+local function bar(parent,width)
+    local track=CreateFrame("StatusBar",nil,parent)
+    track:SetSize(width,6)
+    track:SetStatusBarTexture(white)
+    track:SetStatusBarColor(.90,.74,.41,1)
+    local background=track:CreateTexture(nil,"BACKGROUND")
+    background:SetAllPoints()
+    background:SetColorTexture(.22,.25,.29,1)
+    return track
+end
+
+local function tooltip(owner, data)
+    if not GameTooltip or not data then return end
+    GameTooltip:SetOwner(owner,"ANCHOR_RIGHT")
+    if data.item and GameTooltip.SetItemByID then
+        pcall(GameTooltip.SetItemByID,GameTooltip,data.item)
+    elseif data.spell and GameTooltip.SetSpellByID then
+        pcall(GameTooltip.SetSpellByID,GameTooltip,data.spell)
+    else
+        GameTooltip:SetText(data.title or "HunterPilot")
+    end
+    if data.detail and data.detail~="" then GameTooltip:AddLine(data.detail,.8,.83,.86,true) end
+    GameTooltip:Show()
+end
+
+local function hideTooltip()
+    if GameTooltip then GameTooltip:Hide() end
+end
+
+local function draggable(frame, key, locked)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart",function(self)
+        if not locked or not locked() then self:StartMoving();self.dragging=true end
+    end)
+    frame:SetScript("OnDragStop",function(self)
+        if not self.dragging then return end
+        self:StopMovingOrSizing()
+        self.dragging=false
+        local point,_,relative,x,y=self:GetPoint(1)
+        HP.db[key]={point,relative,x,y}
+    end)
+end
+
+local function position(frame,key,initial,x,y)
+    local saved=HP.db[key]
+    frame:ClearAllPoints()
+    if type(saved)=="table" and type(saved[1])=="string" and type(saved[2])=="string"
+        and type(saved[3])=="number" and type(saved[4])=="number" then
+        local ok=pcall(frame.SetPoint,frame,saved[1],UIParent,saved[2],saved[3],saved[4])
+        if ok then return end
+    end
+    frame:SetPoint(initial,UIParent,initial,x,y)
+end
+
+local function xpText(pet)
+    if not pet then return L("No active pet") end
+    if pet.dead then return L("Pet dead") end
+    if pet.level and pet.ownerLevel and pet.level>=pet.ownerLevel and (not pet.goal or pet.goal<=0) then
+        return L("Pet at your level")
+    end
+    if pet.xp and pet.goal and pet.goal>0 then return fmt(L("%s / %s XP"),num(pet.xp),num(pet.goal)) end
+    return L("XP unavailable")
+end
+
+local function barValue(track, pet)
+    local goal=pet and not pet.dead and pet.goal
+    local xp=goal and goal>0 and pet.xp
+    track:SetMinMaxValues(0,xp and goal or 1)
+    track:SetValue(xp and math.max(0,math.min(xp,goal)) or 0)
+end
+
+function HP.Open(page)
+    if not U.window then return end
+    U.page=page or U.page
+    U.window:Show()
+    HP.Render()
+end
+
+function HP.Toggle()
+    if not U.window then return end
+    if U.window:IsShown() then U.window:Hide() else HP.Open() end
+end
+
+function HP.CreateUI()
+    U.page="pet"
+    local frame=surface("Frame",UIParent,"HunterPilotWindow")
+    U.window=frame
+    frame:SetSize(W,H);frame:SetFrameStrata("HIGH");shade(frame,palette.window)
+    draggable(frame,"windowPosition")
+    position(frame,"windowPosition","CENTER",0,0)
+    tinsert(UISpecialFrames,"HunterPilotWindow")
+
+    local side=surface("Frame",frame)
+    side:SetPoint("TOPLEFT");side:SetPoint("BOTTOMLEFT");side:SetWidth(SIDE);shade(side,palette.side)
+    local title=font(side,"GameFontNormalLarge",12,15,SIDE-22)
+    title:SetText("HunterPilot");tint(title,palette.gold)
+    for i,page in ipairs(pages) do
+        local tab=button(side,SIDE-16,33,L(page[2]),function() HP.Open(page[1]) end)
+        tab:SetPoint("TOPLEFT",side,"TOPLEFT",8,-59-(i-1)*39)
+        tab.selected=tab:CreateTexture(nil,"ARTWORK")
+        tab.selected:SetColorTexture(.90,.74,.41,1)
+        tab.selected:SetPoint("TOPLEFT",tab,"TOPLEFT",0,-3);tab.selected:SetPoint("BOTTOMLEFT",tab,"BOTTOMLEFT",0,3)
+        tab.selected:SetWidth(2)
+        U.nav[page[1]]=tab
+    end
+    local version=font(side,"GameFontDisableSmall",12,0,SIDE-22)
+    version:ClearAllPoints();version:SetPoint("BOTTOMLEFT",side,"BOTTOMLEFT",12,12)
+    version:SetText(HP.version)
+    local close=button(frame,30,26,"×",function() frame:Hide() end)
+    close:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-10,-10)
+    U.title=font(frame,"GameFontNormalLarge",SIDE+15,14,W-SIDE-65)
+    tint(U.title,palette.gold)
+    U.sub=font(frame,"GameFontHighlightSmall",SIDE+15,39,W-SIDE-65)
+    tint(U.sub,palette.muted)
+
+    U.scroll=CreateFrame("ScrollFrame",nil,frame,"UIPanelScrollFrameTemplate")
+    U.scroll:SetPoint("TOPLEFT",frame,"TOPLEFT",SIDE+12,-65)
+    U.scroll:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-32,12)
+    U.body=CreateFrame("Frame",nil,U.scroll)
+    U.contentWidth=W-SIDE-44
+    U.body:SetSize(U.contentWidth,60)
+    U.scroll:SetScrollChild(U.body)
+    frame:Hide()
+
+    local hud=surface("Button",UIParent,"HunterPilotHUD")
+    U.hud=hud
+    hud:SetSize(246,53);hud:SetFrameStrata("MEDIUM")
+    draggable(hud,"hudPosition",function() return HP.db.lockHUD end)
+    position(hud,"hudPosition","BOTTOM",0,178)
+    hud:SetScript("OnClick",function() HP.Toggle() end)
+    hud.label=font(hud,"GameFontHighlightSmall",9,7,229);hud.label:SetWordWrap(false)
+    hud.sub=font(hud,"GameFontDisableSmall",9,24,229);hud.sub:SetWordWrap(false)
+    hud.bar=bar(hud,228);hud.bar:SetPoint("BOTTOMLEFT",hud,"BOTTOMLEFT",9,7)
+    hud:SetScript("OnEnter",function(self)
+        tooltip(self,{title=U.pet and U.pet.name,detail=xpText(U.pet).."\n"..L("Drag the HUD with the left mouse button when unlocked. Click to open HunterPilot.")})
+    end)
+    hud:SetScript("OnLeave",hideTooltip)
+    hud:Hide()
+
+    if Minimap then
+        local mini=CreateFrame("Button","HunterPilotMinimap",Minimap)
+        U.mini=mini
+        mini:SetSize(26,26);mini:SetPoint("TOPLEFT",Minimap,"TOPLEFT",1,-1)
+        mini:SetNormalTexture(icon)
+        mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight","ADD")
+        mini:RegisterForClicks("LeftButtonUp","RightButtonUp")
+        mini:SetScript("OnClick",function(_,mouse) if mouse=="RightButton" then HP.Open("settings") else HP.Toggle() end end)
+        mini:SetScript("OnEnter",function(self) tooltip(self,{title="HunterPilot",detail=L("Right-click for settings")}) end)
+        mini:SetScript("OnLeave",hideTooltip)
+    end
+end
+
+local function row(title,detail,options)
+    options=options or {}
+    U.used=U.used+1
+    local btn=U.rows[U.used]
+    if not btn then
+        btn=surface("Button",U.body)
+        btn.title=font(btn,"GameFontHighlight",10,8,U.contentWidth-20)
+        btn.detail=font(btn,"GameFontHighlightSmall",10,27,U.contentWidth-20)
+        tint(btn.detail,palette.muted)
+        btn:SetScript("OnClick",function(self) if self.action then self.action() end end)
+        btn:SetScript("OnEnter",function(self) if self.tip then tooltip(self,self.tip) end end)
+        btn:SetScript("OnLeave",hideTooltip)
+        U.rows[U.used]=btn
+    end
+    btn:ClearAllPoints();btn:SetPoint("TOPLEFT",U.body,"TOPLEFT",0,-U.y)
+    btn.title:SetText(title);tint(btn.title,options.color or palette.gold)
+    btn.detail:SetText(detail or "")
+    btn.detail:ClearAllPoints()
+    local titleHeight=math.max(15,btn.title:GetStringHeight() or 0)
+    btn.detail:SetPoint("TOPLEFT",btn,"TOPLEFT",10,-(titleHeight+12))
+    local detailHeight=detail and detail~="" and math.max(13,btn.detail:GetStringHeight() or 0) or 0
+    local height=titleHeight+detailHeight+20
+    btn:SetSize(U.contentWidth,height)
+    btn.action,btn.tip=options.action,options.tip
+    shade(btn,options.selected and palette.raised or palette.panel)
+    btn:Show()
+    U.y=U.y+height+6
+end
+
+local function petPage(pet)
+    if not pet then row(L("No active pet"));return end
+    row(xpText(pet),pet.level and pet.xp and pet.goal and pet.goal>0 and pet.xp<=pet.goal
+        and fmt(L("%s XP to level %d"),num(pet.goal-pet.xp),pet.level+1) or nil)
+    local session=HP.session
+    row(L("Last gain"),session and session.last and fmt(L("+%s XP"),num(session.last)) or "—")
+    local rate=HP.XPRate(session,HP.Now())
+    local estimate=rate and pet.xp and pet.goal and pet.goal>pet.xp
+        and fmt(L("Approx. %d min to level"),math.ceil((pet.goal-pet.xp)*60/rate))
+    local sessionText=fmt(L("%s XP"),num(session and session.total or 0))
+    if rate then sessionText=sessionText.." · "..fmt(L("%s XP/h"),num(rate)) end
+    if estimate then sessionText=sessionText.." · "..estimate end
+    row(L("Since summoning / reset"),sessionText)
+    local loyalty=pet.loyalty or "—"
+    local progress=L("Progress to the next loyalty rank is unavailable.")
+    if pet.rank then
+        loyalty=loyalty.." · "..fmt(L("Rank %d of 6"),pet.rank)
+        if pet.rank==6 then progress=L("Maximum loyalty")
+        else progress=fmt(L("Next: %s"),HP.LoyaltyName(pet.rank+1)
+            or fmt(L("Rank %d"),pet.rank+1)).." · "..progress end
+    end
+    row(L("Loyalty").." · "..loyalty,progress)
+    local mood=({[1]="Unhappy",[2]="Content",[3]="Happy"})[pet.mood]
+    row(L("Happiness").." · "..(mood and L(mood) or "—"))
+    row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—")
+    row(L("Reset XP counter"),nil,{selected=true,action=function() HP.session=nil;HP.Refresh() end})
+end
+
+local function skillsPage(pet)
+    if not pet then row(L("No active pet"));return end
+    row(U.allRanks and L("All ranks") or L("Next ranks"),L("Click to change filter"),{
+        selected=true,action=function() U.allRanks=not U.allRanks;U.skill=nil;U.scroll:SetVerticalScroll(0);HP.Render() end})
+    if not next(HP.db.training) then row(L("Open Beast Training once to read the ranks you can teach.")) end
+    local ranks,book,readable=HP.TrainingRows(pet,U.allRanks)
+    if #book>0 then
+        local names={}
+        for _, known in ipairs(book) do names[#names+1]=known.name..(known.sub and (" ("..known.sub..")") or "") end
+        row(L("Pet spellbook"),table.concat(names," · "))
+    elseif not readable then row(L("Pet spellbook unavailable")) end
+    if #ranks==0 then row(L("No rank details for this pet")) end
+    for _, rank in ipairs(ranks) do
+        local title=rank.name.." · "..fmt(L("Rank %d"),rank.rank)
+        local requirements=fmt(L("Pet level %d required"),rank.level)
+        if rank.points then requirements=requirements.." · "..fmt(L("%d training points"),rank.points) end
+        row(title,rank.label.." · "..requirements,{
+            color=rank.state==1 and palette.green,selected=U.skill==rank.spell,
+            tip={spell=rank.spell,title=title,detail=requirements},
+            action=function() U.skill=U.skill~=rank.spell and rank.spell or nil;HP.Render() end,
+        })
+        if U.skill==rank.spell then
+            if rank.source=="trainer" then row(L("Pet trainer"))
+            else
+                local spots=HP.TeachingSpots(rank,pet.ownerLevel)
+                if #spots==0 then row(L("No confirmed location in the reference")) end
+                for i=1,math.min(3,#spots) do
+                    local spot=spots[i]
+                    local details=HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)
+                    details=details.." · "..(spot.eligible and L("Set waypoint") or L("Not yet tameable by level"))
+                    row(spot.name,details,{action=spot.eligible and function() HP.Waypoint(spot,spot.name) end})
+                end
+            end
+        end
+    end
+end
+
+local function gearLine(label, item, missing, isBag)
+    if not item then row(label,missing);return end
+    local stats
+    if isBag then
+        stats=item.haste and item.slots and fmt(L("%d slots · +%d%% ranged speed"),item.slots,item.haste)
+            or L("Slots / speed unconfirmed")
+    else
+        stats=item.dps and fmt(L("+%.1f ammo DPS"),item.dps) or L("Ammo DPS unconfirmed")
+        stats=stats.." · "..fmt(L("%s carried"),num(item.count))
+    end
+    if item.level then stats=stats.." · "..fmt(L("Required level %d"),item.level) end
+    local source=HP.SourceText(item.source)
+    if source then stats=stats.." · "..source end
+    row(label.." · "..item.name,stats,{tip={item=item.id,title=item.name,detail=stats}})
+end
+
+local function rangedPage()
+    local setup=HP.RangedSetup()
+    if not setup.kind then
+        row(setup.loading and L("Unknown ranged data") or L("Equip a bow, crossbow or gun to compare ammo."))
+        return
+    end
+    local weapon=HP.ItemName(setup.weapon,L("Weapon"))
+    row(L("Weapon").." · "..weapon,L(setup.kind=="arrow" and "Arrows" or "Bullets"),
+        {tip={item=setup.weapon,title=weapon}})
+    local absent=setup.kind=="arrow" and L("No matching quiver equipped") or L("No matching ammo pouch equipped")
+    gearLine(L("Equipped setup"),setup.equipped,L("No compatible ammo equipped"))
+    gearLine(L("Equipped bag"),setup.bag,absent,true)
+    gearLine(L("Best from your bags"),setup.owned,L("No matching ammo in bags"))
+    if setup.ownedBag and (not setup.bag or setup.ownedBag.id~=setup.bag.id) then
+        gearLine(L("Better bag in your bags"),setup.ownedBag,nil,true)
+    end
+    gearLine(L("Best known ammo at your level"),setup.best,L("No known upgrade"))
+    gearLine(L("Next ammo tier"),setup.next,L("No known upgrade"))
+    gearLine(L(setup.kind=="arrow" and "Quiver upgrade" or "Ammo pouch upgrade"),setup.bagUpgrade,L("No known upgrade"),true)
+    local refill=setup.refill
+    if refill then
+        local source=refill.priceSource
+        local detail=fmt(L("%s / 1,000 shots"),HP.Money(math.ceil(refill.unit*1000))).." · "..source.name
+        local last=source.at and date and date("%d.%m.",source.at)
+        if last then detail=detail.." · "..fmt(L("last seen %s"),last) end
+        if source.map and source.x and source.y then detail=detail.." · "..L("Set waypoint") end
+        row(L("Cheapest observed refill").." · "..refill.name,detail,{
+            tip={item=refill.id,title=refill.name,detail=detail},
+            action=source.map and function() HP.Waypoint(source,source.name) end,
+        })
+    else row(L("Cheapest observed refill"),L("Open an ammo merchant to record actual stack prices.")) end
+    row(L("Ammo damage and bag speed are shown separately. Item requirements can still depend on the source."))
+end
+
+local function settingsPage()
+    for _, item in ipairs({{"hud","Show pet HUD"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"}}) do
+        local key=item[1]
+        row((HP.db[key] and "[x] " or "[ ] ")..L(item[2]),nil,{
+            selected=HP.db[key],action=function() HP.db[key]=not HP.db[key];HP.Render() end,
+        })
+    end
+    row(L("Reset window positions"),nil,{action=function()
+        HP.db.windowPosition,HP.db.hudPosition=nil,nil
+        position(U.window,"windowPosition","CENTER",0,0)
+        position(U.hud,"hudPosition","BOTTOM",0,178)
+    end})
+end
+
+function HP.Render()
+    if not U.window then return end
+    local pet=HP.pet
+    U.pet=pet
+    if U.mini then U.mini:SetShown(HP.db.minimap) end
+    U.hud:SetShown(pet~=nil and HP.db.hud)
+    if pet then
+        U.hud.label:SetText(pet.name.." · "..xpText(pet))
+        local extra=HP.session and HP.session.last and fmt(L("+%s XP"),num(HP.session.last))
+        U.hud.sub:SetText((pet.loyalty or "—")..(extra and (" · "..extra) or ""))
+        barValue(U.hud.bar,pet)
+    end
+    if not U.window:IsShown() then return end
+    if U.lastPage~=U.page then
+        U.scroll:SetVerticalScroll(0);U.lastPage=U.page
+    end
+    for _, page in ipairs(pages) do
+        local active=U.page==page[1]
+        U.nav[page[1]].selected:SetShown(active)
+        shade(U.nav[page[1]],active and palette.raised or palette.panel)
+        if active then U.title:SetText(L(page[2])) end
+    end
+    U.sub:SetText(pet and (pet.name..(pet.level and (" · "..fmt(L("Pet level %d"),pet.level)) or "")) or L("No active pet"))
+    U.y,U.used=0,0
+    if U.page=="training" then skillsPage(pet)
+    elseif U.page=="ranged" then rangedPage()
+    elseif U.page=="settings" then settingsPage()
+    else petPage(pet) end
+    for i=U.used+1,#U.rows do U.rows[i]:Hide() end
+    U.body:SetHeight(math.max(30,U.y))
+end

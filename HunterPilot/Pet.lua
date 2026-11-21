@@ -1,0 +1,80 @@
+local _, HP = ...
+local L, Number, Text, Call = HP.L, HP.Number, HP.Text, HP.Call
+local englishRanks = {"Rebellious","Unruly","Submissive","Dependable","Faithful","Best Friend"}
+
+function HP.LoyaltyName(rank)
+    return Text(_G["PET_LOYALTY"..rank]) or (GetLocale and GetLocale()=="enUS" and englishRanks[rank]) or nil
+end
+
+function HP.PetSnapshot()
+    if Call(UnitExists, "pet") ~= true then return nil end
+    local info = C_PetInfo or {}
+    local xp, goal = Call(GetPetExperience)
+    local total, spent = Call(info.GetPetTrainingPoints)
+    local mood, _, loyaltyRate = Call(info.GetPetHappiness)
+    total, spent = Number(total), Number(spent)
+    local pet = {
+        guid = Text(Call(UnitGUID, "pet")),
+        name = Text(Call(UnitName, "pet")) or L("Pet"),
+        family = Text(Call(UnitCreatureFamily, "pet")),
+        level = Number(Call(UnitLevel, "pet")),
+        ownerLevel = Number(Call(UnitLevel, "player")),
+        dead = Call(UnitIsDeadOrGhost, "pet") == true,
+        xp = Number(xp), goal = Number(goal),
+        mood = Number(mood), loyaltyRate = Number(loyaltyRate),
+        loyalty = Text(Call(info.GetPetLoyalty)),
+        points = total and spent and math.max(0, total-spent),
+        total = total,
+    }
+    -- The client also exposes a numeric rank for stable pets. Match the active pet unambiguously.
+    local active = Call(C_StableInfo and C_StableInfo.GetActivePetList)
+    local rank, matches = nil, 0
+    if type(active) == "table" and pet.family and pet.level then
+        for _, record in pairs(active) do
+            record = HP.Read(record)
+            if type(record) == "table" and Text(record.name) == pet.name
+                and Text(record.familyName) == pet.family and Number(record.level) == pet.level then
+                rank, matches = Number(record.loyaltyLevel), matches+1
+            end
+        end
+    end
+    if matches == 1 and rank and rank>=1 and rank<=6 then pet.rank = rank end
+    if not pet.rank and pet.loyalty then
+        local embedded=tonumber(pet.loyalty:match("%d+"))
+        if embedded and embedded>=1 and embedded<=6 then pet.rank=embedded end
+        for i=1,6 do
+            if HP.LoyaltyName(i) == pet.loyalty then pet.rank=i;break end
+        end
+    end
+    return pet
+end
+
+-- Compare consecutive readable observations of the same active pet. A gap breaks continuity.
+function HP.ObserveXP(session, pet, now)
+    if not (pet and pet.guid and pet.level and pet.level>0 and not pet.dead) then return nil end
+    if not session or session.guid ~= pet.guid then
+        session = {guid=pet.guid,total=0,at=now}
+    end
+    local previous = session.previous
+    local readable = pet.xp and pet.xp>=0 and pet.goal and pet.goal>0 and pet.xp<=pet.goal
+    if readable then
+        local delta
+        if previous and pet.level == previous.level and pet.goal == previous.goal then
+            delta = pet.xp-previous.xp
+        elseif previous and pet.level == previous.level+1 and pet.goal ~= previous.goal then
+            delta = previous.goal-previous.xp+pet.xp
+        end
+        if delta and delta>0 then
+            session.last, session.total, session.lastAt = delta, session.total+delta, now
+        end
+        session.previous = {xp=pet.xp,goal=pet.goal,level=pet.level}
+    else
+        session.previous = nil
+    end
+    return session
+end
+
+function HP.XPRate(session, now)
+    if not session or not session.previous or session.total<=0 or now-session.at<60 then return nil end
+    return session.total*3600/(now-session.at)
+end

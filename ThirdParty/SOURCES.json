@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/x1ndlmeister-create/HamingwaysHunterTools-Forever",
+  "commit": "2b8b21c91da5b984cb12480ab8c0fdf5f26cc0df",
+  "files": {
+    "Data/PetData.lua": "692a832d927126b4ddc7f70b2a64a392b9ffd66a1fc2aea68adcc9877ea5e35a",
+    "Modules/PetDex.lua": "c2870dd0383e4c9ee51ad5a907088b2d09e47762ff49032fdce633bba58a3800",
+    "Modules/AmmoList.lua": "056a8294f189877b52aecb722e5eca842b684e22103cd3d570f849c6f63ef2f0",
+    "Data/NOTICE.txt": "b897418ccc58f19aa4c8dee55bd869ca9c2fae0a117da69b9dd04e705c7b0baf",
+    "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+  },
+  "generated": {
+    "ability_groups": 24,
+    "teaching_beasts": 314,
+    "ammo_reference_rows": 26,
+    "ammo_bags": 23
+  }
+}

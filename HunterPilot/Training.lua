@@ -1,0 +1,161 @@
+local _, HP = ...
+local Call, Text, Number, L = HP.Call, HP.Text, HP.Number, HP.L
+local ref = HP.Reference
+local bySpell = {}
+local liveCosts = {}
+local costPet
+for _, group in ipairs(ref.abilities) do
+    for _, rank in ipairs(group.ranks) do bySpell[rank.spell] = {group=group,rank=rank} end
+end
+
+local function petBook()
+    local api = C_SpellBook or {}
+    local count = Number(Call(api.HasPetSpells)) or Number(Call(HasPetSpells))
+    if not count or count < 1 then return {}, {}, false end
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
+    local entries, current = {}, {}
+    for i=1,math.min(count,100) do
+        local info = bank and Call(api.GetSpellBookItemInfo,i,bank)
+        local name, sub
+        if bank then name, sub = Call(api.GetSpellBookItemName,i,bank) end
+        if not Text(name) then name, sub = Call(GetSpellBookItemName,i,"pet") end
+        local spell = type(info)=="table" and (Number(info.spellID) or Number(info.actionID))
+        if not spell and GetSpellBookItemInfo then
+            local _, id = Call(GetSpellBookItemInfo,i,"pet")
+            spell = Number(id)
+        end
+        if Text(name) or spell then
+            local indexed = spell and bySpell[spell]
+            entries[#entries+1] = {spell=spell,name=Text(name) or HP.SpellName(spell,"?"),sub=Text(sub)}
+            if indexed then
+                local key, rank = indexed.group.key, indexed.rank.rank
+                current[key] = math.max(current[key] or 0,rank)
+            end
+        end
+    end
+    return entries, current, #entries>0
+end
+
+-- Observe ranks the hunter can teach when the native Beast Training window is open.
+function HP.RecordTraining()
+    local title = Text(Call(GetCraftDisplaySkillLine)) or Text(Call(GetCraftName))
+    if not title or (title ~= HP.SpellName(5149,"Beast Training") and title~="Beast Training"
+        and title~="Tierausbildung" and title~=BEAST_TRAINING) then return end
+    costPet = Text(Call(UnitGUID,"pet"))
+    liveCosts = {}
+    local byName = {}
+    for _, group in ipairs(ref.abilities) do
+        for _, rank in ipairs(group.ranks) do
+            local name = HP.Fold(HP.SpellName(rank.spell,group.name))
+            byName[name] = byName[name] or {}
+            byName[name][rank.rank] = rank
+        end
+    end
+    for i=1,math.min(200,Number(Call(GetNumCrafts)) or 0) do
+        local name, sub, kind, _, _, cost = Call(GetCraftInfo,i)
+        if Text(name) and kind~="header" then
+            local group = byName[HP.Fold(name)]
+            local rank = group and group[tonumber((Text(sub) or ""):match("%d+")) or 1]
+            if rank then
+                local points = Number(cost)
+                HP.db.training[rank.spell] = true
+                if points and points>=0 then liveCosts[rank.spell]=points end
+            end
+        end
+    end
+end
+
+local function validFamily(group, family)
+    if #group.families==0 then return true end
+    for _, name in ipairs(group.families) do if HP.Fold(name)==family then return true end end
+    return false
+end
+
+local function trainingCost(rank, group, already, cost)
+    if cost~=nil then return cost end
+    if not rank.points then return nil end
+    local previous = group.ranks[already]
+    if already>0 and not (previous and previous.points) then return nil end
+    return math.max(0,rank.points-(previous and previous.points or 0))
+end
+
+function HP.TrainingRows(pet, showAll)
+    local book, current, readable = petBook()
+    local rows = {}
+    if not pet then return rows,book,readable end
+    local family = HP.Fold(ref.families[HP.Fold(pet.family)] or pet.family)
+    for _, group in ipairs(ref.abilities) do
+        local already = current[group.key] or 0
+        if already>0 or validFamily(group,family) then
+            local best, nextRank
+            local visible = {}
+            for _, rank in ipairs(group.ranks) do
+                local record = HP.db.training[rank.spell]
+                local knows = already>=rank.rank or record~=nil or (rank.teach
+                    and (Call(C_SpellBook and C_SpellBook.IsSpellKnown,rank.teach) or Call(IsPlayerSpell,rank.teach))==true)
+                local points = trainingCost(rank,group,already,pet.guid and pet.guid==costPet and liveCosts[rank.spell] or nil)
+                local state, label
+                if already>=rank.rank then state,label=6,L("Known by your pet")
+                elseif not pet.level or pet.level<rank.level then
+                    state,label=5,L("Pet level %d required"):format(rank.level)
+                elseif not readable then state,label=4,L("Check Beast Training")
+                elseif not knows then
+                    state,label=3,group.source=="trainer" and L("Pet trainer") or L("Learn by taming")
+                elseif points and pet.points and points>pet.points then
+                    state,label=2,L("%d more training points needed"):format(points-pet.points)
+                elseif points and pet.points then state,label=1,L("Ready to teach")
+                else state,label=2,L("Additional point cost unconfirmed") end
+                local row = {
+                    spell=rank.spell, name=HP.SpellName(rank.spell,group.name), rank=rank.rank, level=rank.level,
+                    points=points, state=state, label=label, source=group.source, teachers=rank.teachers,
+                }
+                visible[#visible+1]=row
+                if state==5 then nextRank=nextRank or row
+                elseif state<6 and (not best or state<=best.state) then best=row end
+            end
+            if showAll then
+                for _, row in ipairs(visible) do rows[#rows+1]=row end
+            else
+                if best then rows[#rows+1]=best end
+                if nextRank then rows[#rows+1]=nextRank end
+            end
+        end
+    end
+    table.sort(rows,function(a,b)
+        if a.state~=b.state then return a.state<b.state end
+        if a.state==5 and a.level~=b.level then return a.level<b.level end
+        if a.name~=b.name then return a.name<b.name end
+        return a.rank<b.rank
+    end)
+    return rows,book,readable
+end
+
+function HP.TeachingSpots(row, playerLevel)
+    local map, x, y = HP.MapPosition()
+    local spots = {}
+    for _, id in ipairs(row and row.teachers or {}) do
+        local teacher = ref.teachers[id]
+        if teacher then
+            local closest
+            for _, point in ipairs(teacher.spots) do
+                local here = point[1]==map
+                local spot = {name=teacher.name,level=teacher.level,map=point[1],x=point[2]/1000,y=point[3]/1000,
+                    here=here,distance=math.huge}
+                if here and x and y then spot.distance=(spot.x-x)^2+(spot.y-y)^2 end
+                if not closest or (spot.here and not closest.here) or spot.distance<closest.distance then closest=spot end
+            end
+            if closest then
+                closest.eligible = playerLevel~=nil and closest.level>0 and closest.level<=playerLevel
+                spots[#spots+1]=closest
+            end
+        end
+    end
+    table.sort(spots,function(a,b)
+        if a.eligible~=b.eligible then return a.eligible end
+        if a.here~=b.here then return a.here end
+        if a.distance~=b.distance then return a.distance<b.distance end
+        if a.level~=b.level then return a.level<b.level end
+        return a.name<b.name
+    end)
+    return spots
+end

@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: HunterPilot
+## Notes: Pet progress, training and ranged equipment for WoW Forever.
+## Notes-deDE: Begleiterfortschritt, Tierausbildung und Fernkampf-Ausrüstung für WoW Forever.
+## Version: 0.1.0
+## Author: Necrite82
+## IconTexture: Interface\Icons\Ability_Hunter_BeastTaming
+## OptionalDeps: Auctionator, TomTom
+## SavedVariablesPerCharacter: HunterPilotDB
+
+Locale.lua
+Client.lua
+Data\Reference.lua
+Pet.lua
+Training.lua
+Ranged.lua
+Window.lua
+Core.lua

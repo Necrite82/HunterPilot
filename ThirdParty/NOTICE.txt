@@ -1,0 +1,31 @@
+Hamingway's HunterTools is licensed under the GNU General Public License v3.0 or later (see LICENSE).
+
+PetData.lua and AmmoVendorData.lua are derived from the data of the Huntmaster addon (MIT, notice below).
+AmmoVendorData.lua is corrected with Questie data (QuestieDB Forever, partly GPL-3).
+PetData.lua is extended with beast lists from the OneForAll addon (GPL-3) and spawns from Questie.
+
+StableMasterData.lua, FoodVendorData.lua and TrainerData.lua are derived from Questie data (partly GPL-3).
+TrainerData.lua also uses the pet trainer list of the OneForAll addon (GPL-3).
+PetFamilyData.lua values (diet, modifiers) come from wow-petopia.com via the OneForAll addon (GPL-3).
+
+MIT License
+
+Copyright (c) 2021 Justin Moody
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

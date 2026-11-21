@@ -1,0 +1,67 @@
+local addon, HP = ...
+local Call, Number = HP.Call, HP.Number
+local events=CreateFrame("Frame")
+local preparing, active
+local petEvents={
+    UNIT_PET="player",UNIT_LEVEL="pet",UNIT_HAPPINESS="pet",
+    UNIT_NAME_UPDATE="pet",UNIT_POWER_UPDATE="pet",UNIT_FLAGS="pet",
+}
+local refreshEvents={
+    "UNIT_PET", "UNIT_PET_EXPERIENCE", "UNIT_LEVEL", "UNIT_HAPPINESS", "UNIT_NAME_UPDATE",
+    "UNIT_POWER_UPDATE", "UNIT_FLAGS", "PET_UI_UPDATE", "PET_BAR_UPDATE", "SPELLS_CHANGED", "PET_SPELL_POWER_UPDATE",
+    "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
+    "CRAFT_SHOW", "CRAFT_UPDATE", "MERCHANT_SHOW", "MERCHANT_UPDATE", "AUCTION_HOUSE_SHOW",
+}
+
+function HP.Now()
+    return Number(Call(GetTime)) or 0
+end
+
+function HP.Refresh()
+    if not active then return end
+    HP.pet=HP.PetSnapshot()
+    HP.session=HP.ObserveXP(HP.session,HP.pet,HP.Now())
+    HP.Render()
+end
+
+local function queueRefresh()
+    if preparing then return end
+    preparing=true
+    local function refresh()
+        preparing=false
+        HP.Refresh()
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(.12,refresh) else refresh() end
+end
+
+local function initialize()
+    if active then return end
+    local _, class=Call(UnitClass,"player")
+    if class~="HUNTER" then return end
+    active=true
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.1.0"
+    HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
+    HP.db=HunterPilotDB
+    HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
+    HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
+    for _, key in ipairs({"hud","lockHUD","minimap"}) do
+        if type(HP.db[key])~="boolean" then HP.db[key]=true end
+    end
+    HP.CreateUI()
+    for _, event in ipairs(refreshEvents) do pcall(events.RegisterEvent,events,event) end
+    SLASH_HUNTERPILOT1="/hunterpilot"
+    SLASH_HUNTERPILOT2="/hpilot"
+    SlashCmdList.HUNTERPILOT=function() HP.Toggle() end
+    HP.Refresh()
+end
+
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent",function(_, event, unit)
+    if event=="PLAYER_LOGIN" then initialize();return end
+    if not active then return end
+    if petEvents[event] and unit~=nil and unit~=petEvents[event] then return end
+    if event=="UNIT_PET" or event=="PLAYER_ENTERING_WORLD" then HP.session=nil end
+    if event=="CRAFT_SHOW" or event=="CRAFT_UPDATE" then HP.RecordTraining() end
+    if event=="MERCHANT_SHOW" or event=="MERCHANT_UPDATE" then HP.RecordMerchant() end
+    queueRefresh()
+end)
