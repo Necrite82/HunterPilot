@@ -1,0 +1,215 @@
+[
+  {
+    "npc": 685,
+    "ability": "Savage Rend",
+    "rank": 2,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#savagerend2",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 687,
+    "ability": "Savage Rend",
+    "rank": null,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#savagerend2",
+    "conflicting_source": "https://www.curseforge.com/wow/addons/hankspets/files/9668515",
+    "reported_ranks": [
+      2,
+      3
+    ],
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 854,
+    "ability": "Savage Rend",
+    "rank": null,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#savagerend2",
+    "conflicting_source": "https://www.curseforge.com/wow/addons/hankspets/files/9668515",
+    "reported_ranks": [
+      2,
+      3
+    ],
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 856,
+    "ability": "Savage Rend",
+    "rank": 2,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#savagerend2",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 4861,
+    "ability": "Demoralizing Screech",
+    "rank": 2,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech2",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 7097,
+    "ability": "Demoralizing Screech",
+    "rank": 3,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech3",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 7456,
+    "ability": "Demoralizing Screech",
+    "rank": 4,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech4",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 8602,
+    "ability": "Demoralizing Screech",
+    "rank": 4,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech4",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 8927,
+    "ability": "Demoralizing Screech",
+    "rank": 3,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech3",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 10357,
+    "ability": "Sonic Blast",
+    "rank": 2,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#sonicblast2",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 249474,
+    "ability": "Trickster's Dance",
+    "rank": 1,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#trickstersdance1",
+    "checked": "2026-11-21",
+    "beast": {
+      "name": "Rustleaf Fox",
+      "family": "Fox",
+      "level": 57,
+      "spots": []
+    }
+  },
+  {
+    "npc": 250619,
+    "ability": "Dash",
+    "rank": 3,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#dash3",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 258522,
+    "ability": "Bite",
+    "rank": 5,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#bite5",
+    "checked": "2026-11-21",
+    "beast": {
+      "name": "Sootfur",
+      "family": "Wolf",
+      "level": 38,
+      "spots": [
+        [
+          2548,
+          540,
+          840
+        ]
+      ]
+    },
+    "location_source": "https://thewowdb.com/wow-forever/npc/sootfur-258522/"
+  },
+  {
+    "npc": 258818,
+    "ability": "Claw",
+    "rank": 5,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#claw5",
+    "checked": "2026-11-21",
+    "beast": {
+      "name": "Chasm Crawler",
+      "family": "Crab",
+      "level": 37,
+      "spots": []
+    }
+  },
+  {
+    "npc": 258818,
+    "ability": "Pinch",
+    "rank": 3,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#pinch3",
+    "checked": "2026-11-21"
+  },
+  {
+    "npc": 258922,
+    "ability": "Dismember",
+    "rank": 3,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#dismember3",
+    "checked": "2026-11-21",
+    "beast": {
+      "name": "Hungry Crocolisk",
+      "family": "Crocolisk",
+      "level": 38,
+      "spots": []
+    }
+  },
+  {
+    "npc": 263615,
+    "ability": "Bite",
+    "rank": 6,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#bite6",
+    "checked": "2026-11-21",
+    "beast": {
+      "name": "Krek the Noxious",
+      "family": "Turtle",
+      "level": 42,
+      "spots": [
+        [
+          2548,
+          590,
+          290
+        ]
+      ]
+    },
+    "location_source": "https://www.wowhead.com/forever/npc=263615/krek-the-noxious"
+  },
+  {
+    "npc": 263615,
+    "ability": "Shell Shield",
+    "rank": 1,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#shellshield1",
+    "checked": "2026-11-21",
+    "location_source": "https://www.wowhead.com/forever/npc=263615/krek-the-noxious"
+  },
+  {
+    "npc": 272377,
+    "ability": "Pinch",
+    "rank": 5,
+    "beast": {
+      "name": "Methuselah Crab",
+      "family": "Crab",
+      "level": 60,
+      "spots": [
+        [
+          1435,
+          564,
+          798
+        ]
+      ]
+    },
+    "source": "https://forums.wow-petopia.com/viewtopic.php?p=642352#p642352",
+    "observed": "2026-11-21"
+  },
+  {
+    "npc": 272384,
+    "ability": "Dismember",
+    "rank": 4,
+    "source": "https://www.wow-petopia.com/forever/abilities.php#dismember4",
+    "checked": "2026-11-21",
+    "beast": {
+      "name": "Elder Daggermaw",
+      "family": "Crocolisk",
+      "level": 49,
+      "spots": []
+    }
+  }
+]

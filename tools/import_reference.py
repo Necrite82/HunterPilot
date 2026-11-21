@@ -1,13 +1,16 @@
-"""Build the narrow HunterPilot reference from the pinned Hamingway's HunterTools inputs."""
+"""Build the HunterPilot reference from the pinned Forever addon data."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import re
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://github.com/x1ndlmeister-create/HamingwaysHunterTools-Forever"
+HANKS_RELEASE = "https://www.curseforge.com/wow/addons/hankspets/files/9668515"
+HANKS_SHA256 = "8b683692c69506037ed3bb9c017801745aa51acc810e92da5826eb26038ce241"
 ROLE_FAMILIES = {"Bear", "Turtle", "Boar", "Cat", "Raptor", "Wind Serpent", "Spider", "Crocolisk", "Bat"}
 
 
@@ -74,6 +77,108 @@ def teachers(data, groups):
     return result
 
 
+def hanks_beasts(text):
+    rows = []  # Upstream rank links use one-based array indexes, not NPC IDs.
+    for line in block(text, "D.beasts = {", "\n}\n").splitlines():
+        if not line.strip().startswith("{ name ="):
+            continue
+        name, family, level, ui_map, npc = re.search(
+            r'name = "([^"]+)", family = "([^"]+)", minL = \d+, maxL = (\d+), '
+            r'zone = "[^"]*", (?:map = (\d+), )?npc = (\d+)', line
+        ).groups()
+        coords = re.search(r'coords = \{([^}]*)\}', line)
+        spots = []
+        if coords and ui_map and int(ui_map) > 0:
+            points = [round(float(value)*10) for value in re.findall(r'[\d.]+', coords[1])]
+            for x, y in zip(points[::2], points[1::2], strict=True):
+                if 0 < x < 1000 and 0 < y < 1000:
+                    spots.append([int(ui_map), x, y])
+                    break
+        recorded = re.search(r'knowsTamed = "([^"]*)"', line)
+        rows.append((int(npc), {"name": name, "family": family, "level": int(level), "spots": spots},
+                     recorded[1] if recorded else ""))
+    assert len(rows) == 642
+    return rows
+
+
+def forever_abilities(text, base_groups, confirmed=None):
+    names = {group["name"]: group for group in base_groups}
+    groups = {}
+    for name, raw in re.findall(r'name = "([^"]+)"[^\n]+?fam = \{([^}]*)\}', block(text, "D.abilities = {", "D.ranks")):
+        family = re.findall(r'"([^"]+)"', raw)
+        key = names.get(name, {}).get("key") or re.sub(r"[^a-z0-9]", "", name.lower())
+        groups[name] = {"key": key, "name": name, "families": [] if family == ["*"] else family,
+                        "source": "tame", "ranks": []}
+
+    indexed = hanks_beasts(text)
+    current = {}
+    for npc, beast, _ in indexed:
+        if npc in current:
+            known_maps = {spot[0] for spot in current[npc]["spots"]}
+            current[npc]["spots"].extend(spot for spot in beast["spots"] if spot[0] not in known_maps)
+            current[npc]["level"] = max(current[npc]["level"], beast["level"])
+        else:
+            current[npc] = beast
+
+    rank_lines = block(text, "D.ranks = {", "D.families").splitlines()
+    for line in rank_lines:
+        if not line.strip().startswith('{ a = '):
+            continue
+        name, rank, level, points, source, spell, teach = re.search(
+            r'a = "([^"]+)", r = (\d+), lvl = (\d+), tp = (\d+), src = "(\w+)", spell = (\d+)(?:, teach = (\d+))?', line
+        ).groups()
+        group = groups[name]
+        data = {"rank": int(rank), "spell": int(spell), "level": int(level), "points": int(points)}
+        if teach:
+            data["teach"] = int(teach)
+        if source == "trainer":
+            group["source"] = "trainer"
+        else:
+            links = re.search(r'beasts = \{([^}]*)\}', line)
+            data["teachers"] = sorted({indexed[i - 1][0] for i in numbers(links[1])}) if links else []
+        group["ranks"].append(data)
+    assert len(groups) == 31 and sum(len(group["ranks"]) for group in groups.values()) == 153
+
+    labels = {}
+    for npc, _, recorded in indexed:
+        labels.setdefault(npc, set()).update(part.strip() for part in re.split(r"[,;]", recorded))
+    for name, group in groups.items():
+        group["ranks"].sort(key=lambda rank: rank["rank"])
+        if group["source"] != "tame":
+            continue
+        primary = {}
+        for rank in group["ranks"]:
+            for npc in rank["teachers"]:
+                primary.setdefault(npc, set()).add(rank["rank"])
+        legacy = {rank["rank"]: rank for rank in names.get(name, {}).get("ranks", [])}
+        for rank in group["ranks"]:
+            number = rank["rank"]
+            # Split out ambiguous modern links. Retain the explicit rank only when the beast record resolves it.
+            teachers = {npc for npc in rank["teachers"] if len(primary[npc]) == 1 or f"{name} {number}" in labels[npc]}
+            for npc in legacy.get(number, {}).get("teachers", []):
+                beast = current.get(npc)
+                if (npc not in primary and beast and 0 < beast["level"] <= 60
+                        and (not group["families"] or beast["family"] in group["families"])):
+                    # Positive rank links from the newer reference take precedence over the older table.
+                    teachers.add(npc)
+            rank["teachers"] = sorted(teachers)
+
+    # Individually checked observations fill gaps in the versioned addon data.
+    if confirmed:
+        for observation in confirmed:
+            npc = observation["npc"]
+            group = groups[observation["ability"]]
+            if "beast" in observation:
+                current[npc] = observation["beast"]
+            assert npc in current
+            for rank in group["ranks"]:
+                teachers = set(rank["teachers"]) - {npc}
+                if rank["rank"] == observation["rank"]:
+                    teachers.add(npc)
+                rank["teachers"] = sorted(teachers)
+    return list(groups.values()), current
+
+
 def gear(text):
     projectiles, bags = [], []
     for line in block(text, "local DATA = {", "local PROJECTILE_SUB").splitlines():
@@ -97,6 +202,7 @@ def gear(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inputs", type=Path)
+    parser.add_argument("--hankspets", required=True, type=Path, help="Original HanksPets 0.5.24 release ZIP")
     args = parser.parse_args()
     source_files = {"PetData.lua": "Data/PetData.lua", "PetDex.lua": "Modules/PetDex.lua",
                     "AmmoList.lua": "Modules/AmmoList.lua", "NOTICE.txt": "Data/NOTICE.txt", "LICENSE": "LICENSE"}
@@ -106,10 +212,31 @@ def main():
         raise SystemExit("The upstream revision must be a full commit SHA.")
     dex = inputs["PetDex.lua"].decode()
     pet = inputs["PetData.lua"].decode()
-    groups = abilities(pet, dex)
-    beasts = teachers(pet, groups)
+    base_groups = abilities(pet, dex)
+    base_beasts = teachers(pet, base_groups)
+    if hashlib.sha256(args.hankspets.read_bytes()).hexdigest() != HANKS_SHA256:
+        raise SystemExit("HanksPets ZIP must match the pinned 0.5.24 release.")
+    with ZipFile(args.hankspets) as archive:
+        hanks = archive.read("HanksPets/Data_Generated.lua")
+        hanks_license = archive.read("HanksPets/LICENSE")
+    facts_path = ROOT / "tools/forever_taming_facts.json"
+    facts = json.loads(facts_path.read_text(encoding="utf-8"))
+    groups, modern_beasts = forever_abilities(hanks.decode(), base_groups, facts)
+    referenced = {npc for group in groups for rank in group["ranks"] for npc in rank.get("teachers", [])}
+    groups_by_name = {group["name"]: group for group in groups}
+    disputed = {}
+    for fact in facts:
+        if fact["rank"] is None:
+            group = groups_by_name[fact["ability"]]
+            disputed.setdefault(fact["npc"], []).append({"name": group["name"], "spell": group["ranks"][0]["spell"]})
+    beasts = {npc: beast for npc, beast in modern_beasts.items()
+              if npc in referenced or (beast["family"] in ROLE_FAMILIES and beast["spots"])}
+    for npc, beast in beasts.items():
+        if not beast["spots"] and npc in base_beasts and base_beasts[npc]["family"] == beast["family"]:
+            beast["spots"] = base_beasts[npc]["spots"]
     ammo, bags = gear(inputs["AmmoList.lua"].decode())
     aliases = dict(re.findall(r'(\w+) = "([^"]+)"', block(dex, "local FAMILY_DE = {", "}")))
+    aliases["krabbe"] = "Crab"
     assert len(groups) >= 15 and len(beasts) >= 50 and len(ammo) >= 20 and len(bags) >= 15 and aliases
     out = ["-- Generated reference. See DATA_SOURCES.md and ThirdParty/NOTICE.txt.",
            "-- SPDX-License-Identifier: GPL-3.0-or-later",
@@ -118,15 +245,23 @@ def main():
     for field, rows in (("abilities", groups), ("ammo", ammo), ("bags", bags)):
         out.extend([f"HP.Reference.{field} = {{", *(f"    {lua(row)}," for row in rows), "}"])
     out.extend(["HP.Reference.teachers = {", *(f"    [{key}] = {lua(value)}," for key, value in sorted(beasts.items())), "}"])
+    out.append(f"HP.Reference.disputed = {lua(disputed)}")
     (ROOT / "HunterPilot/Data").mkdir(parents=True, exist_ok=True)
     (ROOT / "HunterPilot/Data/Reference.lua").write_text("\n".join(out)+"\n", encoding="utf-8", newline="\n")
     manifest = {"repository": SOURCE, "commit": commit,
                 "files": {source_files[file]: hashlib.sha256(data).hexdigest() for file, data in inputs.items()},
-                "generated": {"ability_groups": len(groups), "teaching_and_role_beasts": len(beasts),
+                "hankspets": {"release": HANKS_RELEASE, "version": "0.5.24", "client_build": "1.60.1.70425",
+                              "archive_sha256": HANKS_SHA256, "license": "MIT", "copyright": "Copyright (c) 2026 Hank",
+                              "files": {"Data_Generated.lua": hashlib.sha256(hanks).hexdigest(),
+                                        "LICENSE": hashlib.sha256(hanks_license).hexdigest()}},
+                "field_observations": [{k: value for k, value in fact.items() if k != "beast"} for fact in facts],
+                "generated": {"ability_groups": len(groups), "ability_ranks": sum(len(group["ranks"]) for group in groups),
+                              "teaching_beasts": len(referenced), "teaching_and_role_beasts": len(beasts),
                               "ammo_reference_rows": len(ammo), "ammo_bags": len(bags)}}
     (ROOT / "ThirdParty").mkdir(exist_ok=True)
     (ROOT / "ThirdParty/SOURCES.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8", newline="\n")
     (ROOT / "ThirdParty/NOTICE.txt").write_bytes(inputs["NOTICE.txt"])
+    (ROOT / "ThirdParty/HanksPets-LICENSE.txt").write_bytes(hanks_license)
     (ROOT / "LICENSE").write_bytes(inputs["LICENSE"])
     print(manifest["generated"])
 

@@ -8,9 +8,178 @@
     "Data/NOTICE.txt": "b897418ccc58f19aa4c8dee55bd869ca9c2fae0a117da69b9dd04e705c7b0baf",
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
   },
+  "hankspets": {
+    "release": "https://www.curseforge.com/wow/addons/hankspets/files/9668515",
+    "version": "0.5.24",
+    "client_build": "1.60.1.70425",
+    "archive_sha256": "8b683692c69506037ed3bb9c017801745aa51acc810e92da5826eb26038ce241",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2026 Hank",
+    "files": {
+      "Data_Generated.lua": "7d13f0cde81d3216e4752508bacc33941bb66e61f7332c69e107956f58798e6f",
+      "LICENSE": "75f335fbae8e697e27cae57420d4eb8e00f65982a307ac9ede1fe7d81cd53f68"
+    }
+  },
+  "field_observations": [
+    {
+      "npc": 685,
+      "ability": "Savage Rend",
+      "rank": 2,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#savagerend2",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 687,
+      "ability": "Savage Rend",
+      "rank": null,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#savagerend2",
+      "conflicting_source": "https://www.curseforge.com/wow/addons/hankspets/files/9668515",
+      "reported_ranks": [
+        2,
+        3
+      ],
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 854,
+      "ability": "Savage Rend",
+      "rank": null,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#savagerend2",
+      "conflicting_source": "https://www.curseforge.com/wow/addons/hankspets/files/9668515",
+      "reported_ranks": [
+        2,
+        3
+      ],
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 856,
+      "ability": "Savage Rend",
+      "rank": 2,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#savagerend2",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 4861,
+      "ability": "Demoralizing Screech",
+      "rank": 2,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech2",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 7097,
+      "ability": "Demoralizing Screech",
+      "rank": 3,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech3",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 7456,
+      "ability": "Demoralizing Screech",
+      "rank": 4,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech4",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 8602,
+      "ability": "Demoralizing Screech",
+      "rank": 4,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech4",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 8927,
+      "ability": "Demoralizing Screech",
+      "rank": 3,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#demoralizingscreech3",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 10357,
+      "ability": "Sonic Blast",
+      "rank": 2,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#sonicblast2",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 249474,
+      "ability": "Trickster's Dance",
+      "rank": 1,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#trickstersdance1",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 250619,
+      "ability": "Dash",
+      "rank": 3,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#dash3",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 258522,
+      "ability": "Bite",
+      "rank": 5,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#bite5",
+      "checked": "2026-11-21",
+      "location_source": "https://thewowdb.com/wow-forever/npc/sootfur-258522/"
+    },
+    {
+      "npc": 258818,
+      "ability": "Claw",
+      "rank": 5,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#claw5",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 258818,
+      "ability": "Pinch",
+      "rank": 3,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#pinch3",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 258922,
+      "ability": "Dismember",
+      "rank": 3,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#dismember3",
+      "checked": "2026-11-21"
+    },
+    {
+      "npc": 263615,
+      "ability": "Bite",
+      "rank": 6,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#bite6",
+      "checked": "2026-11-21",
+      "location_source": "https://www.wowhead.com/forever/npc=263615/krek-the-noxious"
+    },
+    {
+      "npc": 263615,
+      "ability": "Shell Shield",
+      "rank": 1,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#shellshield1",
+      "checked": "2026-11-21",
+      "location_source": "https://www.wowhead.com/forever/npc=263615/krek-the-noxious"
+    },
+    {
+      "npc": 272377,
+      "ability": "Pinch",
+      "rank": 5,
+      "source": "https://forums.wow-petopia.com/viewtopic.php?p=642352#p642352",
+      "observed": "2026-11-21"
+    },
+    {
+      "npc": 272384,
+      "ability": "Dismember",
+      "rank": 4,
+      "source": "https://www.wow-petopia.com/forever/abilities.php#dismember4",
+      "checked": "2026-11-21"
+    }
+  ],
   "generated": {
-    "ability_groups": 24,
-    "teaching_and_role_beasts": 483,
+    "ability_groups": 31,
+    "ability_ranks": 153,
+    "teaching_beasts": 459,
+    "teaching_and_role_beasts": 563,
     "ammo_reference_rows": 26,
     "ammo_bags": 23
   }

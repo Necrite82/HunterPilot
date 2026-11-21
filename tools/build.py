@@ -20,7 +20,8 @@ def main():
                for line in lines if line.strip() and not line.startswith("#")}
     modules[toc.name] = toc
     modules["Media/HunterPilot.tga"] = ADDON / "Media/HunterPilot.tga"
-    for name in ("LICENSE", "DATA_SOURCES.md", "ThirdParty/NOTICE.txt", "ThirdParty/SOURCES.json"):
+    for name in ("LICENSE", "DATA_SOURCES.md", "ThirdParty/NOTICE.txt", "ThirdParty/SOURCES.json", "ThirdParty/HanksPets-LICENSE.txt",
+                 "tools/forever_taming_facts.json"):
         modules[name] = ROOT / name
     entries = {}
     for name, path in modules.items():

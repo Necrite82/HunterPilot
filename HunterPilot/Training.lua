@@ -48,7 +48,8 @@ end
 local function hunterKnows(rank)
     -- A newly tamed pet may know its own spell before the hunter can teach it.
     return HP.db.training[rank.spell]==true or (rank.teach
-        and (Call(C_SpellBook and C_SpellBook.IsSpellKnown,rank.teach) or Call(IsPlayerSpell,rank.teach))==true)
+        and (HP.db.training[rank.teach]==true
+        or (Call(C_SpellBook and C_SpellBook.IsSpellKnown,rank.teach) or Call(IsPlayerSpell,rank.teach))==true))
 end
 
 -- Observe ranks the hunter can teach when the native Beast Training window is open.
@@ -91,6 +92,7 @@ function HP.WildRanks(creatureID)
     if not entries then return end
     local hasPet=Call(UnitExists,"pet")==true
     local family=hasPet and Text(Call(UnitCreatureFamily,"pet"))
+    local level=hasPet and Number(Call(UnitLevel,"pet"))
     local locale=Call(GetLocale)
     if family and (locale=="deDE" or locale=="enUS" or locale=="enGB") then
         family=HP.Fold(ref.families[HP.Fold(family)] or family)
@@ -104,15 +106,17 @@ function HP.WildRanks(creatureID)
     for _,entry in ipairs(entries) do
         local rank,group=entry.rank,entry.group
         local petRank=current and current[group.key]
+        local compatible=#group.families==0 or (family and validFamily(group,family))
         local status
         if not hasPet then status="absent"
-        elseif petRank and petRank>=rank.rank then status="known"
-        elseif petRank and complete then status="lower"
-        elseif family and not validFamily(group,family) then status="family"
-        elseif complete then status="missing"
+        elseif petRank and petRank>rank.rank then status="higher"
+        elseif petRank==rank.rank then status="known"
+        elseif compatible==false then status="family"
+        elseif compatible and level and level>0 and level<rank.level then status="later"
+        elseif compatible and level and level>=rank.level and complete then status=petRank and "lower" or "missing"
         else status="unknown" end
         result[#result+1]={name=HP.SpellName(rank.spell,group.name),rank=rank.rank,hunterKnown=hunterKnows(rank),
-            petStatus=status,petRank=petRank}
+            petStatus=status,petRank=petRank,level=rank.level}
     end
     return result
 end

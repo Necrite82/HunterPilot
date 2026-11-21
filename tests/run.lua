@@ -52,10 +52,11 @@ local hunter=false
 function UnitClass() return hunter and "Jäger" or "Krieger",hunter and "HUNTER" or "WARRIOR" end
 local xp, goal, petLevel, level, guid, stamp=100,500,12,25,"Pet-1",100
 local stablePetNumber=101
+local petFamily="Wolf"
 function GetTime() return stamp end
 function time() return 1795270000 end
 function UnitName(unit) return unit=="pet" and "Mithril" or "Händlerprobe" end
-function UnitCreatureFamily() return "Wolf" end
+function UnitCreatureFamily() return petFamily end
 function UnitExists(unit) return unit=="pet" and guid~=nil end
 function UnitLevel(unit) return unit=="pet" and petLevel or level end
 function UnitGUID() return guid end
@@ -78,6 +79,7 @@ C_SpellBook={
 C_Spell={GetSpellName=function(id)
     if id==5149 then return "Tierausbildung" end
     if id==17253 or id==17255 then return "Beißen" end
+    if id==1264739 or id==1264741 or id==1264742 then return "Zwicken" end
 end}
 local weapon, ammo = 1,2515
 local inventory={[20]=5439,[21]=5441}
@@ -161,7 +163,7 @@ for _,rank in ipairs(rows) do byID[rank.spell]=rank end
 assert(byID[17253].state==6 and byID[17255].state==1 and byID[17255].points==3)
 assert(not byID[17253].hunterKnown and byID[17255].hunterKnown,
     "A pet's own rank is not proof the hunter has learned it")
-assert(byID[17255].wildLevel==9 and HP.RankSourceText(byID[17255]):find("Bekanntes Lehrtier ab etwa Stufe 9",1,true))
+assert(byID[17255].wildLevel==8 and HP.RankSourceText(byID[17255]):find("Bekanntes Lehrtier ab etwa Stufe 8",1,true))
 assert(byID[17256].state==5)
 local function wildTooltip(id,kind)
     GameTooltip:SetOwner()
@@ -169,8 +171,8 @@ local function wildTooltip(id,kind)
     return table.concat(GameTooltip.lines,"\n")
 end
 local lower=wildTooltip(833)
-assert(lower:find("Beißen · Rang 2",1,true) and lower:find("Dein Jäger kennt den Rang | Begleiter kann erst Rang 1",1,true))
-assert(lower:find("Furious Howl · Rang 1",1,true) and lower:find("Begleiter kennt den Rang noch nicht",1,true))
+assert(lower:find("Beißen · Rang 2",1,true) and lower:find("Dein Jäger kennt den Rang | Upgrade · Begleiter kennt Rang 1",1,true))
+assert(lower:find("Furious Howl · Rang 1",1,true) and lower:find("Passt zum Begleiter · Rang fehlt",1,true))
 assert(wildTooltip(1131):find("Beim Jäger noch nicht bestätigt | Begleiter kennt den Rang",1,true))
 assert(wildTooltip(2408):find("Für die Begleiterfamilie ungeeignet",1,true))
 assert(wildTooltip(1)=="" and wildTooltip(833,"Pet")=="")
@@ -207,7 +209,7 @@ UnitGUID=nativeUnitGUID
 GameTooltip.GetUnit=nil
 local hasPetSpells=C_SpellBook.HasPetSpells
 C_SpellBook.HasPetSpells=function() return nil end
-assert(wildTooltip(833):find("Begleiter-Zauberbuch derzeit nicht lesbar",1,true))
+assert(wildTooltip(833):find("Für Begleiter noch nicht prüfbar",1,true))
 C_SpellBook.HasPetSpells=hasPetSpells
 local petGUID=guid
 guid=nil
@@ -216,6 +218,24 @@ guid=petGUID
 HP.db.beastTooltips=false
 assert(wildTooltip(833)=="")
 HP.db.beastTooltips=true
+local shore=wildTooltip(256807)
+assert(shore:find("Zwicken · Rang 4",1,true) and shore:find("Für die Begleiterfamilie ungeeignet",1,true))
+assert(HP.Reference.teachers[256807].spots[1][1]==2548,"Pinch 4 points to the Riverglades NPC, not its Westfall namesake")
+assert(wildTooltip(272377):find("Zwicken · Rang 5",1,true))
+assert(wildTooltip(687):find("Savage Rend · Rangangaben widersprüchlich",1,true))
+local originalLevel=petLevel
+local originalSpellInfo=C_SpellBook.GetSpellBookItemInfo
+petFamily,petLevel="Krebs",47
+assert(wildTooltip(256807):find("Passt ab Begleiterstufe 48",1,true))
+petLevel=48
+petFamily="Krabbe"
+C_SpellBook.GetSpellBookItemInfo=function() return {spellID=1264739} end
+assert(wildTooltip(256807):find("Upgrade · Begleiter kennt Rang 3",1,true))
+petLevel=60
+C_SpellBook.GetSpellBookItemInfo=function() return {spellID=1264742} end
+assert(wildTooltip(256807):find("Begleiter kennt schon Rang 5",1,true))
+C_SpellBook.GetSpellBookItemInfo=originalSpellInfo
+petFamily,petLevel="Wolf",originalLevel
 local spots=HP.TeachingSpots(byID[17255],level)
 assert(#spots>0 and spots[1].eligible and spots[1].here)
 assert(HP.Waypoint(spots[1],spots[1].name) and point[1]==1429)

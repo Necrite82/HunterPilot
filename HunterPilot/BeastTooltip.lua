@@ -2,30 +2,38 @@ local _, HP = ...
 local L, Call, Text = HP.L, HP.Call, HP.Text
 
 local petLabels={
-    known="Pet knows this rank",
-    missing="Pet lacks this rank",
-    family="Pet family cannot learn it",
-    absent="No active pet",
-    unknown="Pet spellbook unavailable",
+    known={"Pet knows this rank",.58,.72,.68},
+    higher={"Pet already knows rank %d",.58,.72,.68},
+    missing={"Matches your pet · rank missing",.55,.88,.65},
+    lower={"Upgrade · pet knows rank %d",.55,.88,.65},
+    later={"Matches at pet level %d",.96,.75,.42},
+    family={"Pet family cannot learn it",.62,.64,.68},
+    absent={"No active pet",.62,.64,.68},
+    unknown={"Pet compatibility unconfirmed",.62,.64,.68},
 }
 
 function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
     if not HP.db.beastTooltips then return end
     local ranks=HP.WildRanks(creatureID)
-    if not ranks and not showMissing and not HP.Reference.teachers[creatureID] then return end
+    local disputed=HP.Reference.disputed[creatureID]
+    if not ranks and not disputed and not showMissing and not HP.Reference.teachers[creatureID] then return end
     tooltip:AddLine(" ")
     tooltip:AddLine("HunterPilot · "..L("Skills from taming"),.94,.82,.54)
-    if not ranks then
+    if not ranks and not disputed then
         tooltip:AddLine(L("No taming abilities recorded for this beast"),.70,.73,.76,true)
         return
     end
-    for _,rank in ipairs(ranks) do
+    for _,rank in ipairs(ranks or {}) do
         tooltip:AddLine(rank.name.." · "..L("Rank %d"):format(rank.rank),1,1,1,true)
         local hunter=L(rank.hunterKnown and "Hunter knows this rank" or "Hunter knowledge not confirmed")
-        local pet=rank.petStatus=="lower" and L("Pet only knows rank %d"):format(rank.petRank) or L(petLabels[rank.petStatus])
+        local colors=petLabels[rank.petStatus]
+        local value=rank.petStatus=="later" and rank.level or rank.petRank
+        local pet=L(colors[1]):format(value)
         local hunterGreen=rank.hunterKnown and .85 or .71
-        local petGreen=rank.petStatus=="known" and .85 or .71
-        tooltip:AddDoubleLine(hunter,pet,.57,hunterGreen,.65,.57,petGreen,.65)
+        tooltip:AddDoubleLine(hunter,pet,.57,hunterGreen,.65,colors[2],colors[3],colors[4])
+    end
+    for _,ability in ipairs(disputed or {}) do
+        tooltip:AddLine(HP.SpellName(ability.spell,ability.name).." · "..L("Rank disputed"),.96,.75,.42,true)
     end
 end
 
