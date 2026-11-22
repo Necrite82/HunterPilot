@@ -15,6 +15,7 @@ local refreshEvents={
     "CRAFT_SHOW", "CRAFT_UPDATE", "MERCHANT_SHOW", "MERCHANT_UPDATE", "AUCTION_HOUSE_SHOW", "UNIT_RANGEDDAMAGE",
     "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
     "PLAYER_SWING", "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PLAYER_LEAVE_COMBAT",
+    "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING",
 }
 
 function HP.Now()
@@ -44,16 +45,17 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.5"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.6"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
     HP.db.ammoHUD,HP.db.ammoPosition=nil,nil
-    for _, key in ipairs({"hud","combatHUD","lockHUD","minimap","beastTooltips","autoPetFood"}) do
+    for _, key in ipairs({"hud","combatHUD","lockHUD","lockCombatHUD","minimap","beastTooltips","autoPetFood"}) do
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
+    HP.db.combatDetached=HP.db.combatDetached==true
     HP.CreateUI()
     HP.RegisterBeastTooltip()
     for _, event in ipairs(refreshEvents) do pcall(events.RegisterEvent,events,event) end
@@ -68,6 +70,10 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
     if event=="PLAYER_LOGIN" then initialize();return end
     if not active then return end
     if event=="PLAYER_SWING" then HP.RecordSwing(unit,...);return end
+    if event=="PLAYER_STARTED_MOVING" or event=="PLAYER_STOPPED_MOVING" then
+        HP.SetMoving(event=="PLAYER_STARTED_MOVING")
+        return
+    end
     if event=="START_AUTOREPEAT_SPELL" or event=="STOP_AUTOREPEAT_SPELL" then
         HP.SetAutoShot(event=="START_AUTOREPEAT_SPELL")
         return
@@ -75,6 +81,10 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
     if event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_LEAVE_COMBAT" or event=="PLAYER_ENTERING_WORLD" then
         HP.ResetSwingTimers()
         HP.SetAutoShot(false)
+        if event=="PLAYER_ENTERING_WORLD" then
+            local speed=Number(Call(GetUnitSpeed,"player"))
+            HP.SetMoving(speed and speed>0)
+        end
     elseif event=="PLAYER_EQUIPMENT_CHANGED" and (unit==nil or unit==16 or unit==17 or unit==18) then
         HP.ResetSwingTimers()
     end

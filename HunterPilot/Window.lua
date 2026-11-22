@@ -267,15 +267,58 @@ local function updateHUDAmmo(ammo)
     ammo.stock:SetText(text)
 end
 
+local function layoutCombatLine(hud)
+    local line=hud.combat
+    local detached=HP.db.combatDetached
+    local inCombat=HP.Call(InCombatLockdown)==true
+    local unlocked=detached and not HP.db.lockCombatHUD and not inCombat
+    if line.dragging and (not unlocked or line.detached~=detached) then
+        line:GetScript("OnDragStop")(line)
+    end
+    if line.detached~=detached then
+        if detached then
+            local x,y=line:GetCenter()
+            local screenX,screenY=UIParent:GetCenter()
+            position(line,"combatPosition","CENTER",x and screenX and x-screenX or 0,y and screenY and y-screenY or -140)
+        else
+            line:ClearAllPoints()
+            line:SetPoint("TOPLEFT",hud.ammo,"BOTTOMLEFT",0,-3)
+        end
+        line.detached=detached
+    end
+    if line.unlocked~=unlocked then
+        line.unlocked=unlocked
+        line:EnableMouse(unlocked)
+    end
+    return unlocked
+end
+
+local function rangeText(line,state,meters,lower,upper)
+    if not state then return "" end
+    local distance
+    if meters then
+        distance=fmt("%d m",math.floor(meters+.5))
+    elseif upper then
+        distance=lower and lower>0 and fmt("~%d–%d m",math.floor(lower),math.ceil(upper))
+            or fmt("~≤%d m",math.ceil(upper))
+    end
+    if distance then return L(line.rangeShortNames[state]).." · "..distance end
+    return L(line.rangeNames[state])
+end
+
 local function updateHUDCombat(hud, checkRange)
     local line=hud.combat
     if checkRange then
-        local range=HP.db.combatHUD and HP.CombatRange()
-        line:SetShown(range~=nil and range~=false)
-        line.range:SetText(range and L(line.rangeNames[range]) or "")
-        tint(line.range,range and line.rangeColors[range] or palette.muted)
+        local unlocked=layoutCombatLine(hud)
+        local enabled=HP.db.combatHUD and (line.detached or HP.db.hud)
+        local state,meters,lower,upper
+        if enabled then state,meters,lower,upper=HP.CombatRange() end
+        line.rangeState=state
+        line:SetShown(enabled and (state~=nil or unlocked))
+        line.range:SetText(rangeText(line,state,meters,lower,upper))
+        tint(line.range,line.rangeColors[state] or palette.muted)
         if hud.ammoY and HP.Call(InCombatLockdown)~=true then
-            local height=hud.ammoY+35+(range and 24 or 0)
+            local height=hud.ammoY+35+((state and not line.detached) and 24 or 0)
             if hud.layoutHeight~=height then
                 hud.layoutHeight=height
                 hud:SetHeight(height)
@@ -283,12 +326,23 @@ local function updateHUDCombat(hud, checkRange)
         end
     end
     if not line:IsShown() then return end
-    local mode,remaining,duration=HP.SwingTiming()
-    local caption=L(line.timerNames[mode or "idle"])
-    line.time:SetText(remaining and fmt("%s · %.1f s",caption,remaining) or caption)
-    line.track:SetValue(remaining and (1-remaining/duration) or 0)
-    local color=mode=="melee" and palette.green or palette.gold
+    local mode,remaining,duration,phase,stop=HP.SwingTiming()
+    if line.rangeState~="shot" then phase,stop=nil,nil end
+    if not line.rangeState then mode,remaining=nil,nil end
+    local caption=L(line.rangeState and (line.phaseNames[phase] or line.timerNames[mode or "idle"]) or "Drag combat bar")
+    local shownTime=phase=="move" and remaining-stop or remaining
+    local color=line.phaseColors[phase] or (mode=="melee" and palette.green or palette.gold)
+    line.time:SetText(shownTime and fmt("%s · %.1f s",caption,shownTime) or caption)
+    tint(line.time,phase and color or (line.rangeState and palette.gold or palette.muted))
+    line.track:SetValue(remaining and (1-remaining/duration) or (stop and 1 or 0))
     line.track:SetStatusBarColor(color[1],color[2],color[3],1)
+    line.travel:SetShown(stop~=nil)
+    line.zone:SetShown(stop~=nil)
+    if stop then
+        local zoneColor=phase=="stop" and palette.red or palette.gold
+        line.zone:SetColorTexture(zoneColor[1],zoneColor[2],zoneColor[3],.55)
+        line.zone:SetWidth(math.max(1,260*stop/duration))
+    end
 end
 
 local function hudVital(hud,y,height,label,color)
@@ -471,14 +525,6 @@ function HP.CreateUI()
     hud.food:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-129)
     hud.food:Hide()
     hud:SetScript("OnUpdate",function(self,elapsed)
-        self.combatElapsed=(self.combatElapsed or 0)+elapsed
-        self.rangeElapsed=(self.rangeElapsed or 0)+elapsed
-        if self.combatElapsed>=.05 then
-            local checkRange=self.rangeElapsed>=.2
-            if checkRange then self.rangeElapsed=0 end
-            self.combatElapsed=0
-            updateHUDCombat(self,checkRange)
-        end
         self.predictionElapsed=(self.predictionElapsed or 0)+elapsed
         if self.predictionElapsed<10 then return end
         self.predictionElapsed=0
@@ -514,20 +560,52 @@ function HP.CreateUI()
     end)
     ammo.vendor:SetPoint("TOPRIGHT",ammo,"TOPRIGHT",-6,-2)
 
-    local combat=surface("Frame",hud)
+    local combat=surface("Frame",UIParent,"HunterPilotCombatHUD")
     hud.combat=combat
     shade(combat,palette.side)
-    combat:SetSize(276,22);combat:SetPoint("TOPLEFT",ammo,"BOTTOMLEFT",0,-3)
+    combat:SetFrameStrata("MEDIUM")
+    combat:SetFrameLevel(hud:GetFrameLevel()+1)
+    combat:SetSize(276,22)
+    draggable(combat,"combatPosition",function()
+        return not HP.db.combatDetached or HP.db.lockCombatHUD or HP.Call(InCombatLockdown)==true
+    end)
+    combat:SetScript("OnHide",function(self)
+        if self.dragging then self:GetScript("OnDragStop")(self) end
+    end)
     combat.time=font(combat,"GameFontHighlightSmall",8,4,132)
     combat.range=font(combat,"GameFontHighlightSmall",140,4,128)
+    combat.time:SetWordWrap(false)
+    combat.range:SetWordWrap(false)
     combat.range:SetJustifyH("RIGHT")
     combat.track=bar(combat,260)
-    combat.track:SetHeight(3);combat.track:SetPoint("BOTTOMLEFT",combat,"BOTTOMLEFT",8,2)
+    combat.track:SetHeight(4);combat.track:SetPoint("BOTTOMLEFT",combat,"BOTTOMLEFT",8,2)
     combat.track:SetMinMaxValues(0,1)
+    combat.travel=combat.track:CreateTexture(nil,"BACKGROUND",nil,1)
+    combat.travel:SetAllPoints()
+    combat.travel:SetColorTexture(.16,.29,.24,1)
+    combat.zone=combat.track:CreateTexture(nil,"OVERLAY")
+    combat.zone:SetPoint("TOPRIGHT",combat.track,"TOPRIGHT")
+    combat.zone:SetPoint("BOTTOMRIGHT",combat.track,"BOTTOMRIGHT")
     combat.rangeNames={shot="In shot range",melee="In melee range",out="Outside shot range",unknown="Range unknown"}
+    combat.rangeShortNames={shot="Shot range",melee="Melee range",out="Out of range",unknown="Distance"}
     combat.rangeColors={shot=palette.green,melee=palette.gold,out=palette.red,unknown=palette.muted}
     combat.timerNames={shot="Auto Shot",melee="Melee swing",waiting="Waiting for shot",idle="Ranged"}
+    combat.phaseNames={move="Move",hold="Stand still",stop="Stop moving"}
+    combat.phaseColors={move=palette.green,hold=palette.gold,stop=palette.red}
     combat:Hide()
+
+    local driver=CreateFrame("Frame",nil,UIParent)
+    local animationElapsed,rangeElapsed=0,0
+    driver:SetScript("OnUpdate",function(_,elapsed)
+        if not HP.db.combatHUD or (not HP.db.combatDetached and not HP.db.hud) then return end
+        animationElapsed=animationElapsed+elapsed
+        rangeElapsed=rangeElapsed+elapsed
+        if animationElapsed<.05 then return end
+        local checkRange=rangeElapsed>=.2
+        if checkRange then rangeElapsed=0 end
+        animationElapsed=0
+        updateHUDCombat(hud,checkRange)
+    end)
 
     if Minimap then
         local mini=CreateFrame("Button","HunterPilotMinimap",Minimap)
@@ -1192,19 +1270,45 @@ local function settingsPage()
             HP.db.petFood=nil;HP.Render()
         end}) end
     end
-    for _, item in ipairs({{"hud","Show hunter info"},{"combatHUD","Show combat info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
+    for _, item in ipairs({{"hud","Show hunter info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
         {"beastTooltips","Show taming abilities in tooltips"}}) do
         local key=item[1]
         row((HP.db[key] and "[x] " or "[ ] ")..L(item[2]),nil,{
             selected=HP.db[key],action=function() HP.db[key]=not HP.db[key];HP.Render() end,
         })
     end
+    section(L("Combat bar"),L("Move on green. Stand still on amber. Stop moving if the bar turns red."))
+    row((HP.db.combatHUD and "[x] " or "[ ] ")..L("Show combat info"),nil,{
+        selected=HP.db.combatHUD,action=function() HP.db.combatHUD=not HP.db.combatHUD;HP.Render() end,
+    })
+    if HP.db.combatHUD then
+        row(L(HP.db.combatDetached and "Combat bar detached" or "Combat bar docked"),nil,{
+            button=L(HP.db.combatDetached and "Dock combat bar" or "Detach combat bar"),
+            action=function()
+                if HP.Call(InCombatLockdown)==true then return end
+                HP.db.combatDetached=not HP.db.combatDetached
+                if HP.db.combatDetached and not HP.db.combatPosition then HP.db.lockCombatHUD=false end
+                HP.Render()
+            end,
+        })
+        if HP.db.combatDetached then
+            row(L(HP.db.lockCombatHUD and "Combat bar locked" or "Drag combat bar"),nil,{
+                button=L(HP.db.lockCombatHUD and "Unlock" or "Lock"),
+                action=function()
+                    if HP.Call(InCombatLockdown)==true then return end
+                    HP.db.lockCombatHUD=not HP.db.lockCombatHUD
+                    HP.Render()
+                end,
+            })
+        end
+    end
     row(L("Reset window positions"),nil,{action=function()
         if HP.Call(InCombatLockdown)==true then return end
-        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition=nil,nil,nil
+        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition,HP.db.combatPosition=nil,nil,nil,nil
         position(U.window,"windowPosition","CENTER",0,0)
         position(U.hud,"hudPosition","BOTTOM",0,178)
         if U.map then position(U.map,"mapPosition","CENTER",32,16) end
+        if HP.db.combatDetached then position(U.hud.combat,"combatPosition","CENTER",0,-140) end
     end})
 end
 

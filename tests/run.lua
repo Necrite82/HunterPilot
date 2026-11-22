@@ -1,5 +1,6 @@
 -- Simulated client. Load the real TOC and exercise the public entry points.
 local frames, methods = {}, {}
+local unpackValues=table.unpack or unpack
 local function noop() end
 local metatable={__index=function(_,key)
     return methods[key] or (key:match("^[A-Z]") and noop or nil)
@@ -13,6 +14,7 @@ end
 function methods:CreateFontString() return CreateFrame(nil,nil,self) end
 methods.CreateTexture=methods.CreateFontString
 function methods:SetScript(event,fn) self.scripts[event]=fn end
+function methods:GetScript(event) return self.scripts[event] end
 function methods:SetText(text) self.text=text end
 function methods:GetText() return self.text end
 function methods:SetTextColor(r,g,b) self.textColor={r,g,b} end
@@ -22,6 +24,10 @@ function methods:SetMinMaxValues(minimum,maximum) self.range={minimum,maximum} e
 function methods:SetFontString(label) self.fontString=label end
 function methods:GetFontString() return self.fontString end
 function methods:SetFrameStrata(strata) self.strata=strata end
+function methods:GetFrameLevel() return 1 end
+function methods:EnableMouse(on) self.mouseEnabled=on end
+function methods:StartMoving() self.moving=true end
+function methods:StopMovingOrSizing() self.moving=false end
 function methods:Raise() self.raised=true end
 function methods:SetShown(on) self.shown=on end
 function methods:IsShown() return self.shown end
@@ -35,7 +41,9 @@ end
 function methods:GetStringHeight() return 14 end
 function methods:SetValue(value) self.value=value end
 function methods:SetPoint(...) self.anchor={...} end
+function methods:GetPoint() return unpackValues(self.anchor) end
 function methods:SetSize(w,h) self.width=w;self.height=h end
+function methods:SetWidth(w) self.width=w end
 function methods:SetHeight(h) self.height=h end
 function methods:SetTexture(file) self.file=file end
 function methods:SetTexCoord(...) self.coords={...} end
@@ -220,10 +228,17 @@ assert(HP.Money(10203):find("GoldIcon",1,true) and HP.Money(10203):find("SilverI
 do
     local hud=HunterPilotHUD
     local combat=hud.combat
+    local function tick(elapsed)
+        for _,frame in ipairs(frames) do
+            if frame:IsVisible() and frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame,elapsed) end
+        end
+    end
     local height=hud.height
     local originalExists,originalCanAttack,originalDead=UnitExists,UnitCanAttack,UnitIsDeadOrGhost
     local target,dead=true,false
     local near,far=false,true
+    local inspect,trade=false,false
+    local squared,checked
     local savedStamp=stamp
     function UnitExists(unit) return (unit=="target" and target) or originalExists(unit) end
     function UnitCanAttack(_,unit) return unit=="target" and target end
@@ -233,29 +248,71 @@ do
         assert(unit=="target" and id==75)
         return far
     end
+    local oldSpellInfo=C_Spell.GetSpellInfo
+    C_Spell.GetSpellInfo=function(id)
+        if id==75 then return {minRange=8,maxRange=35} end
+        if oldSpellInfo then return oldSpellInfo(id) end
+    end
+    function UnitDistanceSquared(unit)
+        assert(unit=="target")
+        return squared,checked
+    end
+    function CheckInteractDistance(unit,index)
+        assert(unit=="target")
+        if index==1 then return inspect end
+        if index==2 then return trade end
+    end
+    function GetNetStats() return 0,0,500,200 end
     handler(nil,"PLAYER_TARGET_CHANGED")
-    assert(combat:IsVisible() and combat.range.text=="Schussreichweite" and hud.height==height+24)
+    assert(combat:IsVisible() and combat.range.text=="Fern · ~7–33 m" and hud.height==height+24
+        and combat.anchor[2]==hud.ammo and not combat.mouseEnabled)
+    inspect=true
+    tick(.2)
+    assert(combat.range.text=="Fern · ~7–26 m")
+    checked,squared=true,900
+    tick(.2)
+    assert(combat.range.text=="Fern · 27 m")
+    checked,inspect=false,false
 
     handler(nil,"START_AUTOREPEAT_SPELL")
-    hud.scripts.OnUpdate(hud,.05)
-    assert(combat.time.text=="Wartet auf Schuss" and combat.track.value==0)
+    tick(.05)
+    assert(combat.time.text=="Stillstehen" and combat.track.value==0 and not combat.zone:IsShown())
     handler(nil,"PLAYER_SWING",2.4,2)
-    stamp=stamp+1.2;hud.scripts.OnUpdate(hud,.1)
-    assert(combat.time.text=="Autoschuss · 1.2 s" and math.abs(combat.track.value-.5)<.001)
+    stamp=stamp+1.2;tick(.1)
+    assert(combat.time.text=="Bewegen · 0.6 s" and math.abs(combat.track.value-.5)<.001
+        and combat.zone:IsShown() and math.abs(combat.zone.width-65)<.001)
+    handler(nil,"PLAYER_STARTED_MOVING")
+    stamp=stamp+.7;tick(.05)
+    assert(combat.time.text=="Anhalten · 0.5 s" and combat.track.barColor[1]==.96)
+    handler(nil,"PLAYER_STOPPED_MOVING")
+    tick(.05)
+    assert(combat.time.text=="Stillstehen · 0.5 s")
+    stamp=stamp+.6;tick(.05)
+    assert(combat.time.text=="Stillstehen" and combat.zone:IsShown() and combat.track.value==1)
     handler(nil,"STOP_AUTOREPEAT_SPELL")
     far,near=false,true
     handler(nil,"PLAYER_SWING",2,0)
-    stamp=stamp+1;hud.scripts.OnUpdate(hud,.2)
+    stamp=stamp+1;tick(.2)
     assert(combat.time.text=="Nahkampfschwung · 1.0 s" and combat.range.text=="Nahkampfreichweite")
 
-    near=false;hud.scripts.OnUpdate(hud,.2)
+    trade=true;tick(.2)
+    assert(combat.range.text=="Nah · ~≤8 m")
+    trade=false
+    near=false;tick(.2)
     assert(combat.range.text=="Außer Schussreichweite")
-    far=nil;hud.scripts.OnUpdate(hud,.2)
+    far=nil;tick(.2)
     assert(combat.range.text=="Reichweite offen")
     handler(nil,"PLAYER_SWING",{},0)
-    hud.scripts.OnUpdate(hud,.05)
+    tick(.05)
     assert(combat.track.value==0 and combat.time.text=="Fernkampf")
 
+    HP.db.combatDetached=true;HP.db.hud=false;HP.Render()
+    assert(combat:IsVisible() and combat.anchor[2]==UIParent and not hud:IsShown())
+    far=true;tick(.2)
+    assert(combat.range.text=="Fern · ~7–33 m","Detached range updates independently of the pet HUD")
+    HP.db.combatDetached=false;HP.Render()
+    assert(not combat:IsShown())
+    HP.db.hud=true;HP.Render()
     HP.db.combatHUD=false;HP.Render()
     assert(not combat:IsShown() and hud.height==height)
     HP.db.combatHUD=true
@@ -263,6 +320,8 @@ do
     assert(not combat:IsShown(),"Hide timing for a dead target")
     UnitExists,UnitCanAttack,UnitIsDeadOrGhost=originalExists,originalCanAttack,originalDead
     C_SwingTimer,C_Spell.IsSpellInRange=nil,nil
+    C_Spell.GetSpellInfo=oldSpellInfo
+    GetNetStats,UnitDistanceSquared,CheckInteractDistance=nil,nil,nil
     stamp=savedStamp
     handler(nil,"PLAYER_TARGET_CHANGED")
 end
@@ -551,6 +610,26 @@ local function buttonByText(text)
         if f.text==text and f:IsVisible() and f.scripts.OnClick then return f end
     end
 end
+HP.Open("settings")
+local combatLine=HunterPilotCombatHUD
+click(buttonByText("Lösen"),"Lösen")
+assert(HP.db.combatDetached and not HP.db.lockCombatHUD and combatLine:IsShown()
+    and combatLine.time.text=="Kampfzeile hier ziehen")
+combatLine.scripts.OnDragStart(combatLine)
+assert(combatLine.moving and combatLine.mouseEnabled)
+combatLine:SetPoint("TOP",UIParent,"TOP",12,-60)
+combatLine.scripts.OnDragStop(combatLine)
+assert(HP.db.combatPosition[3]==12 and HP.db.combatPosition[4]==-60)
+click(buttonByText("Fixieren"),"Fixieren")
+combatLine.scripts.OnDragStart(combatLine)
+assert(HP.db.lockCombatHUD and not combatLine.moving and not combatLine:IsShown())
+click(buttonByText("Andocken"),"Andocken")
+assert(not HP.db.combatDetached and combatLine.anchor[2]==ammoPanel)
+click(buttonByText("Lösen"),"Lösen")
+assert(HP.db.lockCombatHUD and combatLine.anchor[4]==12 and combatLine.anchor[5]==-60)
+click(buttonByText("Andocken"),"Andocken")
+HP.db.combatPosition=nil
+HP.Open("training")
 click(buttonByText("Alle Ränge"),"Alle Ränge")
 assert(rowByTitle("Beißen · Rang 1"),"All ranks includes ranks the pet already knows")
 click(buttonByText("Nächste Ränge"),"Nächste Ränge")

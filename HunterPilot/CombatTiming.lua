@@ -4,6 +4,14 @@ local swingType=Enum and Enum.PlayerSwingType
 local mainHand,ranged=swingType and swingType.MainHand or 0,swingType and swingType.Ranged or 2
 local timers={}
 local autoShot=false
+local moving
+local metersPerYard=.9144
+
+local function stopWindow()
+    local _,_,_,world=Call(GetNetStats)
+    -- Allow for one leg of the averaged round trip, with a bounded safety margin.
+    return .5+math.min(.25,math.max(0,Number(world) or 0)/2000)
+end
 
 function HP.RecordSwing(duration,kind)
     kind=Number(kind)
@@ -11,7 +19,8 @@ function HP.RecordSwing(duration,kind)
     if kind~=ranged and kind~=mainHand then return end
     duration=Number(duration)
     if duration and duration>0 then
-        timers[kind]={duration=duration,ends=HP.Now()+duration}
+        timers[kind]={duration=duration,ends=HP.Now()+duration,
+            stop=kind==ranged and math.min(duration,stopWindow()) or nil}
     else
         timers[kind]=nil
     end
@@ -26,12 +35,22 @@ function HP.ResetSwingTimers()
     timers={}
 end
 
+function HP.SetMoving(state)
+    moving=state
+end
+
 function HP.SwingTiming()
     local now=HP.Now()
     local shot,melee=timers[ranged],timers[mainHand]
-    if shot and shot.ends>now then return "shot",shot.ends-now,shot.duration end
+    if shot and shot.ends>now then
+        local remaining=shot.ends-now
+        local phase=remaining>shot.stop and "move" or moving and "stop" or "hold"
+        return "shot",remaining,shot.duration,phase,shot.stop
+    end
     if melee and melee.ends>now then return "melee",melee.ends-now,melee.duration end
-    if autoShot then return "waiting" end
+    if autoShot then
+        return "waiting",nil,shot and shot.duration,moving and "stop" or "hold",shot and shot.stop
+    end
 end
 
 local function inRange(kind,spell)
@@ -48,8 +67,38 @@ function HP.CombatRange()
     if Call(UnitExists,"target")~=true or Call(UnitCanAttack,"player","target")~=true
         or Call(UnitIsDeadOrGhost,"target")==true then return end
     local shot=HP.AmmoStock() and inRange(ranged,75)
-    if shot==true then return "shot" end
-    if inRange(mainHand,2973)==true then return "melee" end
-    if shot==false then return "out" end
-    return "unknown"
+    local state=shot==true and "shot" or inRange(mainHand,2974)==true and "melee"
+        or shot==false and "out" or "unknown"
+
+    local squared,checked=Call(UnitDistanceSquared,"target")
+    squared=Number(squared)
+    if checked==true and squared and squared>=0 then
+        return state,math.sqrt(squared)*metersPerYard
+    end
+
+    -- Successful interaction checks narrow the estimate. A failed check may
+    -- reflect client restrictions, so it does not establish a lower bound.
+    local upper
+    if Call(InCombatLockdown)~=true then
+        if Call(CheckInteractDistance,"target",2)==true then
+            upper=8
+        elseif Call(CheckInteractDistance,"target",1)==true then
+            upper=28
+        end
+    end
+    local lower
+    if state=="shot" then
+        local info=Call(C_Spell and C_Spell.GetSpellInfo,75)
+        if type(info)=="table" then
+            local minRange,maxRange=Number(info.minRange),Number(info.maxRange)
+            if minRange and maxRange and maxRange>minRange and minRange>=0 then
+                lower=minRange
+                upper=math.min(upper or maxRange,maxRange)
+            end
+        end
+    end
+    if upper and (not lower or lower<upper) then
+        return state,nil,lower and lower*metersPerYard,upper*metersPerYard
+    end
+    return state
 end
