@@ -74,18 +74,34 @@ local function priceFor(id)
     if ah and ah>0 then return ah,{name=L("Auctionator snapshot")} end
 end
 
-function HP.RangedSetup()
+local function rangedWeapon()
     local weapon = inventory(Number(Call(GetInventorySlotInfo,"RangedSlot")) or 18)
     local class, sub = classOf(weapon)
-    local kind = HP.WeaponAmmo(class,sub)
+    return weapon,HP.WeaponAmmo(class,sub),class
+end
+
+local function equippedAmmo(kind)
+    local ammo = inventory(Number(Call(GetInventorySlotInfo,"AmmoSlot")) or 0)
+    if ammoKind(ammo)==kind then return ammo end
+end
+
+function HP.AmmoStock()
+    local weapon,kind=rangedWeapon()
+    if not kind then return end
+    local ammo=equippedAmmo(kind)
+    return kind,ammo,ammo and count(ammo),weapon
+end
+
+function HP.RangedSetup()
+    local weapon,kind,class=rangedWeapon()
     local result = {weapon=weapon,kind=kind,loading=weapon~=nil and class==nil}
     if not kind then return result end
     local level = Number(Call(UnitLevel,"player"))
     local faction = Text(Call(UnitFactionGroup,"player"))
-    local ammo = inventory(Number(Call(GetInventorySlotInfo,"AmmoSlot")) or 0)
-    if ammoKind(ammo)==kind then result.equipped=itemView(ammo,byAmmo[kind][ammo],kind) end
+    local ammo = equippedAmmo(kind)
+    if ammo then result.equipped=itemView(ammo,byAmmo[kind][ammo],kind) end
     local seen, future = {}, {}
-    result.crafted={}
+    result.crafted,result.vendorOptions={},{}
     for _, item in ipairs(reference.ammo) do
         if item.kind==kind then
             for _, id in ipairs(item.ids) do
@@ -94,6 +110,7 @@ function HP.RangedSetup()
                     local view=itemView(id,item,kind)
                     if view.crafting then result.crafted[#result.crafted+1]=view end
                     if level and view.level<=level then
+                        result.vendorOptions[#result.vendorOptions+1]=view
                         if bestDPS(view,result.best) then result.best=view end
                         if view.count>0 and bestDPS(view,result.owned) then result.owned=view end
                         local floor=result.equipped and result.equipped.dps or 0
@@ -110,6 +127,11 @@ function HP.RangedSetup()
             end
         end
     end
+    table.sort(result.vendorOptions,function(a,b)
+        if a.dps~=b.dps then return a.dps>b.dps end
+        if a.level~=b.level then return a.level<b.level end
+        return a.id<b.id
+    end)
     table.sort(result.crafted,function(a,b)
         if a.level~=b.level then return a.level<b.level end
         return a.id<b.id
@@ -171,8 +193,15 @@ function HP.RecordMerchant()
             if price and price>0 and quantity and quantity>0 and available~=0 and not extended then
                 local unit=price/quantity
                 local old=HP.db.vendors[id]
+                local offer={unit=unit,name=name,map=map,x=x,y=y,at=now}
                 if not old or type(old.unit)~="number" or unit<=old.unit or (old.name==name and old.map==map) then
-                    HP.db.vendors[id]={unit=unit,name=name,map=map,x=x,y=y,at=now}
+                    HP.db.vendors[id]=offer
+                end
+                if HP.HasLocation(offer) then
+                    local spots=HP.db.ammoVendorSpots[id] or {}
+                    HP.db.ammoVendorSpots[id]=spots
+                    local key=map..":"..(HP.CreatureID(Call(UnitGUID,"npc")) or name)
+                    spots[key]=offer
                 end
             end
         end

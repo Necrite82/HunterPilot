@@ -14,6 +14,9 @@ function methods:CreateFontString() return CreateFrame(nil,nil,self) end
 methods.CreateTexture=methods.CreateFontString
 function methods:SetScript(event,fn) self.scripts[event]=fn end
 function methods:SetText(text) self.text=text end
+function methods:SetFormattedText(format,...) self.text=format:format(...) end
+function methods:SetStatusBarColor(r,g,b) self.barColor={r,g,b} end
+function methods:SetMinMaxValues(minimum,maximum) self.range={minimum,maximum} end
 function methods:SetFontString(label) self.fontString=label end
 function methods:GetFontString() return self.fontString end
 function methods:SetFrameStrata(strata) self.strata=strata end
@@ -67,11 +70,13 @@ function UnitExists(unit) return unit=="pet" and guid~=nil end
 function UnitLevel(unit) return unit=="pet" and petLevel or level end
 function UnitGUID() return guid end
 function GetPetExperience() return xp,goal end
-function UnitHealth() return 450 end
+local health=450
+function UnitHealth() return health end
 function UnitHealthMax() return 600 end
 function UnitPowerType() return 2,"FOCUS" end
 function UnitPower() return 32 end
 function UnitPowerMax() return 100 end
+function UnitRangedDamage() return 2.5 end
 function UnitFactionGroup() return "Alliance" end
 C_PetInfo={
     GetPetLoyalty=function() return "Verlässlich" end,
@@ -135,6 +140,8 @@ hunter=true
 handler(nil,"PLAYER_LOGIN")
 assert(HunterPilotWindow and HunterPilotHUD:IsShown() and HunterPilotMinimap:IsShown())
 assert(HP.pet.rank==4 and HP.pet.points==18 and HP.pet.mood==3)
+assert(HunterPilotAmmoHUD:IsShown() and HunterPilotAmmoHUD.stock.text:find("41 Pfeile",1,true))
+assert(HunterPilotAmmoHUD.eta.text=="Ca. 2 Min. bei Dauerfeuer")
 assert(HP.HappinessLabel(3)=="Glücklich (höchste Stufe)" and HP.HappinessLabel(2)=="Zufrieden")
 assert(HP.HappinessLabel(1)=="Unglücklich" and HP.HappinessLabel(nil)=="Stufe derzeit nicht lesbar")
 assert(HP.Money(1):find("^1|T") and HP.Money(1):find("CopperIcon",1,true))
@@ -148,8 +155,24 @@ handler(nil,"UNIT_PET_EXPERIENCE","pet")
 assert(HP.session.last==75 and HP.session.total==75 and HP.XPRate(HP.session,160)==4500)
 assert(HunterPilotHUD.bar.value==175)
 assert(HunterPilotHUD.eta:IsVisible() and HunterPilotHUD.eta.text=="Ca. 5 Min. bis zum Levelaufstieg")
-assert(HunterPilotHUD.health.value==450 and HunterPilotHUD.health.label.text=="Leben 75%")
-assert(HunterPilotHUD.power.value==32 and HunterPilotHUD.power.label.text=="Fokus 32%")
+assert(HunterPilotHUD.health.value==450 and HunterPilotHUD.health.label.text=="Leben 450 / 600")
+assert(HunterPilotHUD.power.value==32 and HunterPilotHUD.power.label.text=="Fokus 32 / 100")
+assert(HunterPilotHUD.health.barColor[1]==.35)
+health=300;handler(nil,"UNIT_HEALTH","pet")
+assert(HunterPilotHUD.health.barColor[1]==.88)
+health=120;handler(nil,"UNIT_HEALTH","pet")
+assert(HunterPilotHUD.health.barColor[1]==.86)
+local hiddenValue=setmetatable({},{
+    __div=function() error("Protected health must not be calculated in Lua") end,
+})
+function issecretvalue(v) return rawequal(v,hiddenValue) end
+function HunterPilotHUD.health.label:SetFormattedText(_,name,value,max)
+    assert(name=="Leben" and max==600)
+    self.rawValue=value
+end
+health=hiddenValue;handler(nil,"UNIT_HEALTH","pet")
+assert(rawequal(HunterPilotHUD.health.value,hiddenValue) and rawequal(HunterPilotHUD.health.label.rawValue,hiddenValue))
+health=450;HunterPilotHUD.health.label.SetFormattedText=nil;issecretvalue=nil
 stamp=280
 HunterPilotHUD.scripts.OnUpdate(HunterPilotHUD,10)
 assert(HunterPilotHUD.eta.text=="EP-Messung pausiert")
@@ -164,6 +187,7 @@ guid="Pet-2";handler(nil,"UNIT_PET","player")
 assert(HP.session.total==0 and HP.session.last==nil)
 guid=nil;handler(nil,"UNIT_PET","player")
 assert(not HP.pet and not HP.session and not HunterPilotHUD:IsShown())
+assert(HunterPilotAmmoHUD:IsShown(),"Ammo display does not require an active pet")
 guid="Pet-2";handler(nil,"UNIT_PET","player")
 
 function GetCraftDisplaySkillLine() return "Verzauberkunst" end
@@ -220,7 +244,7 @@ assert(table.concat(customTooltip.lines,"\n")==lower,"Use mouseover for native w
 function UnitCreatureType() return "Wildtier" end
 customTooltip:SetOwner()
 unitPostCall(customTooltip,{guid="Creature-0-1-2-3-1-ABC"})
-assert(table.concat(customTooltip.lines,"\n"):find("keine Zähmfähigkeiten erfasst",1,true))
+assert(table.concat(customTooltip.lines,"\n"):find("Startfähigkeiten für dieses Wildtier noch nicht belegt",1,true))
 UnitCreatureType=nil
 UnitGUID=nativeUnitGUID
 GameTooltip.GetUnit=nil
@@ -240,6 +264,10 @@ assert(shore:find("Zwicken · Rang 4",1,true) and shore:find("Für die Begleiter
 assert(HP.Reference.teachers[256807].spots[1][1]==2548,"Pinch 4 points to the Riverglades NPC, not its Westfall namesake")
 assert(wildTooltip(272377):find("Zwicken · Rang 5",1,true))
 assert(wildTooltip(687):find("Savage Rend · Rangangaben widersprüchlich",1,true))
+assert(wildTooltip(213):find("Bei bestätigter Zähmung ohne lehrbare Startfähigkeit",1,true))
+assert(wildTooltip(681):find("Cower · Rang 3",1,true))
+assert(wildTooltip(682):find("Dash · Rang 1",1,true))
+assert(wildTooltip(3939)=="","Explicitly untameable NPCs are excluded")
 local originalLevel=petLevel
 local originalSpellInfo=C_SpellBook.GetSpellBookItemInfo
 petFamily,petLevel="Krebs",47
@@ -260,6 +288,25 @@ assert(HP.Waypoint(spots[1],spots[1].name) and point[1]==1429)
 local setup=HP.RangedSetup()
 assert(setup.kind=="arrow" and setup.owned.id==3030 and setup.next.id==11285)
 assert(setup.bag.id==5439 and setup.ownedBag.id==11362,"Arrow pouch cannot be the best quiver")
+local generic,unverified=HP.FindAmmoVendor(setup)
+assert(generic.name=="Brog Hamfist" and not unverified,"Generic NPCs do not imply an exact shop offer")
+LibQuestieDB={
+    RequireContract=function(n) return n==1 end,
+    ModeIndicator={GetStatus=function() return {mode="baked",contractVersion=4} end},
+    Support={Get=function() return {private={areaIdToUiMapId="[12] = 1429"}} end},
+    Item={Get=function(id,key) if id==3030 and key=="vendors" then return {401,402,403} end end},
+    Npc={Get=function(id,key)
+        if key=="friendlyToFaction" then return id==402 and "H" or "AH" end
+        if key=="spawns" then return {[12]={{40,({[401]=55,[402]=60,[403]=59})[id]}}} end
+        return "Munitionshändler "..id
+    end},
+}
+C_AddOns={GetAddOnMetadata=function(_,tag) if tag=="X-Flavor" then return "Forever" end end}
+local exact,tier=HP.FindAmmoVendor(setup)
+assert(exact.name=="Munitionshändler 403" and tier.id==3030,"Select highest usable tier and closest friendly seller")
+HunterPilotAmmoHUD.vendor.scripts.OnClick()
+assert(HunterPilotMap:IsShown() and HunterPilotMap.spot.name==exact.name)
+LibQuestieDB,C_AddOns=nil,nil
 weapon=3;assert(HP.RangedSetup().kind=="arrow")
 weapon,ammo=2,2519
 setup=HP.RangedSetup()
@@ -281,6 +328,20 @@ assert(HP.RangedSetup().refill.id==3033,"A cheaper downgrade is not selected for
 
 local skill, learned, combat, linked, opened=50,false,false,false,nil
 function InCombatLockdown() return combat end
+local savedStamp, rounds = stamp, carried[3033]
+ammo,combat=3033,true
+handler(nil,"PLAYER_REGEN_DISABLED")
+for i=1,4 do
+    stamp,carried[3033]=savedStamp+i*2,rounds-i
+    handler(nil,"BAG_UPDATE_DELAYED")
+end
+local estimate,measured=HP.AmmoRunTime(3033,76)
+assert(estimate==152 and measured and HunterPilotAmmoHUD.eta.text=="Ca. 3 Min. beim letzten Schusstempo")
+stamp=stamp+17
+estimate,measured=HP.AmmoRunTime(3033,76)
+assert(estimate==190 and not measured)
+stamp,carried[3033],combat=savedStamp,rounds,false
+handler(nil,"PLAYER_REGEN_ENABLED")
 C_TradeSkillUI={
     GetProfessionInfoBySkillLineID=function(id) return {professionID=id,skillLevel=skill,maxSkillLevel=150} end,
     GetBaseProfessionInfo=function() return {professionID=202} end,
@@ -496,15 +557,23 @@ local care=HunterPilotHUD.care
 assert(care.template:find("SecureActionButtonTemplate",1,true) and care:GetAttribute("type1")==nil)
 assert(care:GetAttribute("macrotext2")=="/cast [@pet,exists,nodead] Tier heilen")
 C_Container.GetContainerNumSlots=function(bag) return bag==0 and 2 or 0 end
-C_Container.GetContainerItemID=function(_,slot) return slot==1 and 117 or 118 end
-C_Item.GetItemNameByID=function(id) if id==117 then return "Dörrfleisch" end end
+C_Container.GetContainerItemID=function(_,slot)
+    local id=slot==1 and 117 or 118
+    if (carried[id] or 0)>0 then return id end
+end
+C_Item.GetItemNameByID=function(id) return ({[117]="Dörrfleisch",[118]="Testfutter",[2672]="Wildfleisch"})[id] end
 carried[117]=5
-C_PetInfo.CanPetEatItem=function(id) return id==117 end
+C_PetInfo.CanPetEatItem=function(id) return id==117 or id==118 or id==2672 end
+handler(nil,"BAG_UPDATE_DELAYED")
+local cheap=HP.SelectPetFood({{id=117,ah=8},{id=118,ah=4}},nil,true)
+assert(cheap.id==118)
+local fallback,market=HP.SelectPetFood({{id=117,sell=4},{id=118,sell=8}},nil,true)
+assert(fallback.id==117 and market=="sell")
 HP.Open("settings")
 click(rowByTitle("Futter für die Mini-Anzeige").control,"Futter wählen")
 assert(#HP.PetFoods()==1)
 click(rowByTitle("Dörrfleisch").control,"Auswählen")
-assert(HP.db.petFood==117 and care:GetAttribute("type1")=="spell" and care:GetAttribute("spell1")==6991)
+assert(HP.db.petFood==117 and not HP.db.autoPetFood and care:GetAttribute("type1")=="spell" and care:GetAttribute("spell1")==6991)
 assert(care:GetAttribute("target-item1")=="item:117")
 local loadSnippet=loadstring or load
 local feedState=assert(loadSnippet("return function(self,newstate) "..care:GetAttribute("_onstate-feeding").." end"))()
@@ -518,6 +587,21 @@ assert(care:GetAttribute("target-item1")=="item:117","Refresh must leave protect
 combat=false
 handler(nil,"PLAYER_REGEN_ENABLED")
 assert(care:GetAttribute("type1")==nil and care:GetAttribute("target-item1")==nil)
+assert(HP.NearestFoodVendor(HP.pet).name=="Toddrick")
+LibQuestieDB={
+    RequireContract=function(n) return n==1 end,
+    ModeIndicator={GetStatus=function() return {mode="baked",expansion="Forever",contractVersion=4} end},
+    Support={Get=function() return {private={areaIdToUiMapId="[12] = 1429"}} end},
+    Item={Get=function(id) if id==2672 then return {30} end end},
+    Npc={Get=function(_,key) if key=="spawns" then return {[12]={{41,60}}} end;return "Fundortprobe" end},
+}
+assert(HP.NearbyFoodDrop(HP.pet).name=="Fundortprobe")
+click(HunterPilotHUD.food,"Futter finden")
+local vendorRow=rowByTitle("Nächster bekannter Futterhändler")
+assert(vendorRow and vendorRow.detail.text:find("Toddrick",1,true))
+click(vendorRow.control,"Wegpunkt setzen")
+assert(point[1]==1429 and point[2]==.442)
+LibQuestieDB=nil
 
 local wishSpot=HP.BeastSpots({833},level)[1]
 assert(HP.ShowMap(wishSpot,wishSpot.name))

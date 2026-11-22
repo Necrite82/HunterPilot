@@ -12,7 +12,8 @@ function HP.WishCandidate(id)
         if not targetID or Call(UnitPlayerControlled,"target")==true or Call(UnitIsDeadOrGhost,"target")==true then return end
         id=targetID
     end
-    local beast=HP.Reference.teachers[id]
+    if HP.Reference.excludedBeasts[id] then return end
+    local beast=HP.Reference.teachers[id] or HP.Reference.wildlife[id]
     local targeted=id==targetID
     local family=(targeted and Text(Call(UnitCreatureFamily,"target"))) or (beast and beast.family)
     local name=(targeted and Text(Call(UnitName,"target"))) or (beast and beast.name)

@@ -239,6 +239,17 @@ local function hudBar(hud, y, label, color)
     return track
 end
 
+local function hudVital(hud,y,height,label,color)
+    local track=bar(hud,230)
+    track:SetHeight(height)
+    track:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-y)
+    track:SetStatusBarColor(color[1],color[2],color[3],1)
+    track.label=track:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    track.label:SetPoint("CENTER",track,"CENTER")
+    track.label:SetText(label)
+    return track
+end
+
 local function paintHUDBar(track, current, maximum, label)
     local available=current~=nil and maximum and maximum>0
     local value=available and math.max(0,math.min(current,maximum)) or 0
@@ -305,23 +316,29 @@ function HP.CreateUI()
 
     local hud=surface("Button",UIParent,"HunterPilotHUD")
     U.hud=hud
-    hud:SetSize(294,109);hud:SetFrameStrata("MEDIUM")
+    hud:SetSize(294,140);hud:SetFrameStrata("MEDIUM")
     draggable(hud,"hudPosition",function() return HP.db.lockHUD or HP.Call(InCombatLockdown)==true end)
     position(hud,"hudPosition","BOTTOM",0,178)
     hud:SetScript("OnClick",function() HP.Toggle() end)
     hud.label=font(hud,"GameFontHighlightSmall",9,7,236);hud.label:SetWordWrap(false)
-    hud.sub=font(hud,"GameFontDisableSmall",9,73,276);hud.sub:SetWordWrap(false)
-    hud.eta=font(hud,"GameFontHighlightSmall",9,89,226);hud.eta:SetWordWrap(false)
+    hud.sub=font(hud,"GameFontDisableSmall",9,84,276);hud.sub:SetWordWrap(false)
+    hud.eta=font(hud,"GameFontHighlightSmall",9,100,226);hud.eta:SetWordWrap(false)
     tint(hud.eta,palette.gold);hud.eta:Hide()
-    hud.health=hudBar(hud,28,L("Health"),palette.green)
-    hud.power=hudBar(hud,43,L("Focus"),{.92,.55,.26})
-    hud.bar=hudBar(hud,58,L("XP"),palette.gold)
+    hud.health=hudVital(hud,25,19,L("Health"),palette.green)
+    hud.power=hudVital(hud,49,13,L("Focus"),{.92,.55,.26})
+    hud.bar=hudBar(hud,72,L("XP"),palette.gold)
     hud.wish=button(hud,46,20,L("Goal"),function()
         local project=HP.db.wishPet
         local spot=project and not project.guid and not project.petNumber and HP.WishSpot(project)
         if spot then HP.ShowMap(spot,project.name) else HP.Open(hud.wishPage or "wish") end
     end)
     hud.wish:SetPoint("BOTTOMRIGHT",hud,"BOTTOMRIGHT",-7,5)
+    hud.food=button(hud,124,21,L("Find pet food"),function()
+        U.foodSources=true
+        HP.Open("pet")
+    end)
+    hud.food:SetPoint("BOTTOMLEFT",hud,"BOTTOMLEFT",8,5)
+    hud.food:Hide()
     hud:SetScript("OnUpdate",function(self,elapsed)
         self.predictionElapsed=(self.predictionElapsed or 0)+elapsed
         if self.predictionElapsed<10 then return end
@@ -333,6 +350,28 @@ function HP.CreateUI()
     end)
     hud:SetScript("OnLeave",hideTooltip)
     hud:Hide()
+
+    local ammo=surface("Button",UIParent,"HunterPilotAmmoHUD")
+    U.ammoHUD=ammo
+    ammo:SetSize(294,51);ammo:SetFrameStrata("MEDIUM")
+    position(ammo,"ammoPosition","BOTTOM",0,119)
+    draggable(ammo,"ammoPosition",function() return HP.db.lockHUD or HP.Call(InCombatLockdown)==true end)
+    ammo:SetScript("OnClick",function() HP.Open("ranged") end)
+    ammo.stock=font(ammo,"GameFontHighlightSmall",9,8,211);ammo.stock:SetWordWrap(false)
+    ammo.eta=font(ammo,"GameFontHighlightSmall",9,29,276);ammo.eta:SetWordWrap(false)
+    tint(ammo.eta,palette.muted)
+    ammo:SetScript("OnEnter",function(owner)
+        local _,id=HP.AmmoStock()
+        tooltip(owner,{title=L("Ammo"),item=id,detail=owner.stock:GetText().."\n"..owner.eta:GetText()})
+    end)
+    ammo:SetScript("OnLeave",hideTooltip)
+    ammo.vendor=button(ammo,68,19,L("Vendor"),function()
+        local spot,item=HP.FindAmmoVendor(HP.RangedSetup())
+        if spot then HP.ShowMap(spot,spot.name..(item and (" · "..item.name) or ""))
+        else HP.Open("ranged") end
+    end)
+    ammo.vendor:SetPoint("TOPRIGHT",ammo,"TOPRIGHT",-7,-5)
+    ammo:Hide()
 
     if Minimap then
         local mini=CreateFrame("Button","HunterPilotMinimap",Minimap)
@@ -451,10 +490,38 @@ local function locationRow(spot, training)
     })
 end
 
+local function foodSourceRows(pet)
+    if not U.foodSources then return end
+    local spot=HP.NearestFoodVendor(pet)
+    if spot then
+        row(L("Nearest known food vendor"),spot.name.." · "..HP.MapName(spot.map),{
+            button=L("Set waypoint"),action=function() HP.Waypoint(spot,spot.name);HP.ShowMap(spot,spot.name) end,
+        })
+    else row(L("No confirmed food vendor within range")) end
+    local map=HP.MapPosition()
+    local cache=U.foodDrops
+    if not cache or cache.guid~=pet.guid or cache.map~=map or HP.Now()>=cache.expires then
+        cache={guid=pet.guid,map=map,expires=HP.Now()+15,spot=HP.NearbyFoodDrop(pet)}
+        U.foodDrops=cache
+    end
+    local drop=cache.spot
+    if drop then
+        local text=HP.ItemName(drop.item,tostring(drop.item)).." · "..drop.name.."\n"..HP.MapName(drop.map)
+        row(L("Food dropped nearby"),text,{button=L("Show on map"),action=function() HP.ShowMap(drop,drop.name) end})
+    else row(L("No matching local food drop recorded"),L("Local drop hints use QuestieDB Forever.")) end
+end
+
 local function petPage(pet)
     if not pet then
         row(L("No active pet"),nil,{button=L("Find a pet"),action=function() HP.Open("roles") end})
         return
+    end
+    if U.hud.care and U.hud.care.noFood then
+        row(L("No compatible pet food"),nil,{
+            button=L(U.foodSources and "Hide food sources" or "Find pet food"),
+            action=function() U.foodSources=not U.foodSources;HP.Render() end,
+        })
+        foodSourceRows(pet)
     end
     local session=HP.session
     local rate=HP.XPRate(session,HP.Now())
@@ -611,7 +678,7 @@ local function wishPage(pet)
             })
         end
         local initial,ready,future=HP.WishSkills(project)
-        row(L("Skills from taming"),#initial>0 and rankList(initial) or L("No taming abilities recorded for this beast"))
+        row(L("Skills from taming"),#initial>0 and rankList(initial) or HP.TamingStatus(project.creatureID))
         row(L("Known ranks for your dream pet"),L("Check training points after taming."),{values={
             {L("On this pet level"),rankList(ready)},{L("At later pet levels"),rankList(future)},
         }})
@@ -909,6 +976,21 @@ local function rangedPage()
     local absent=setup.kind=="arrow" and L("No matching quiver equipped") or L("No matching ammo pouch equipped")
     gearLine(L("Equipped setup"),setup.equipped,L("No compatible ammo equipped"))
     gearLine(L("Best from your bags"),setup.owned,L("No matching ammo in bags"))
+    local map=HP.MapPosition()
+    local last=U.ammoVendor
+    local level=HP.Number(HP.Call(UnitLevel,"player"))
+    if not last or last.map~=map or last.kind~=setup.kind or last.level~=level or HP.Now()>=last.expires then
+        local spot,item=HP.FindAmmoVendor(setup)
+        last={map=map,kind=setup.kind,level=level,expires=HP.Now()+3,spot=spot,item=item}
+        U.ammoVendor=last
+    end
+    local spot,merchantAmmo=last.spot,last.item
+    if spot then
+        local title=L(merchantAmmo and "Nearest vendor for the best known shop ammo" or "Nearest known ammo vendor")
+        local offer=spot.name.." · "..HP.MapName(spot.map).."\n"
+            ..(merchantAmmo and merchantAmmo.name or L("Check the exact ammo tier at the vendor"))
+        row(title,offer,{button=L("Show on map"),action=function() HP.ShowMap(spot,spot.name) end})
+    end
     showRefill(setup.refill or setup.equipped or setup.owned)
     gearLine(L("Equipped bag"),setup.bag,absent,true)
     if setup.ownedBag and (not setup.bag or setup.ownedBag.id~=setup.bag.id) then
@@ -928,6 +1010,15 @@ end
 
 local function settingsPage()
     local food=HP.db.petFood and HP.ItemName(HP.db.petFood)
+    local care=U.hud.care
+    local current=care and care.food
+    local choice=HP.db.autoPetFood and L("Automatic food choice") or L("Manual food choice")
+    row(choice,current or L("No food selected"),{
+        button=L(HP.db.autoPetFood and "Use manual food" or "Use cheapest food"),action=function()
+            if HP.Call(InCombatLockdown)==true then return end
+            HP.db.autoPetFood=not HP.db.autoPetFood;HP.Render()
+        end,
+    })
     row(L("Pet food for the mini display"),food or L("No food selected"),{
         button=L(U.showFood and "Hide food choices" or "Choose food"),action=function() U.showFood=not U.showFood;HP.Render() end,
     })
@@ -937,7 +1028,7 @@ local function settingsPage()
         for _,item in ipairs(options) do
             row(item.name,nil,{button=L("Select food"),tip={item=item.id},action=function()
                 if HP.Call(InCombatLockdown)==true then return end
-                HP.db.petFood=item.id;U.showFood=nil;HP.Render()
+                HP.db.petFood=item.id;HP.db.autoPetFood=false;U.showFood=nil;HP.Render()
             end})
         end
         if HP.db.petFood then row(L("Clear food selection"),nil,{action=function()
@@ -945,7 +1036,7 @@ local function settingsPage()
             HP.db.petFood=nil;HP.Render()
         end}) end
     end
-    for _, item in ipairs({{"hud","Show pet HUD"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
+    for _, item in ipairs({{"hud","Show pet HUD"},{"ammoHUD","Show ammo HUD"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
         {"beastTooltips","Show taming abilities in tooltips"}}) do
         local key=item[1]
         row((HP.db[key] and "[x] " or "[ ] ")..L(item[2]),nil,{
@@ -954,9 +1045,10 @@ local function settingsPage()
     end
     row(L("Reset window positions"),nil,{action=function()
         if HP.Call(InCombatLockdown)==true then return end
-        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition=nil,nil,nil
+        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition,HP.db.ammoPosition=nil,nil,nil,nil
         position(U.window,"windowPosition","CENTER",0,0)
         position(U.hud,"hudPosition","BOTTOM",0,178)
+        position(U.ammoHUD,"ammoPosition","BOTTOM",0,119)
         if U.map then position(U.map,"mapPosition","CENTER",32,16) end
     end})
 end
@@ -977,7 +1069,9 @@ local function renderHUD(pet)
             care.label:SetText(L("Care"))
             care:SetScript("OnEnter",function(self)
                 local food=self.food or L("Select compatible food in Settings")
-                tooltip(self,{title=L("Pet care"),detail=fmt(L("Left click · Feed (%s)"),food).."\n"..L("Right click · Mend Pet")})
+                local pricing=self.foodPrice and ("\n"..L(self.foodMarket=="ah" and "Known AH price" or "Vendor sell value").." · "..HP.Money(self.foodPrice))
+                    or (self.food and self.foodMarket=="unknown" and ("\n"..L("Price unavailable"))) or ""
+                tooltip(self,{title=L("Pet care"),detail=fmt(L("Left click · Feed (%s)"),food)..pricing.."\n"..L("Right click · Mend Pet")})
             end)
             care:SetScript("OnLeave",hideTooltip)
         end
@@ -999,11 +1093,31 @@ local function renderHUD(pet)
         local hungry=pet and not pet.dead and pet.mood and pet.mood<3 and hud.care.food
         hud.care.label:SetText(L(wounded and "Mend" or hungry and "Feed" or "Care"))
         tint(hud.care.label,(wounded or hungry) and palette.gold or palette.muted)
+        hud.food:SetShown(hud.care.noFood and HP.Call(InCombatLockdown)~=true)
     end
-    paintHUDBar(hud.health,pet and pet.health,pet and pet.maxHealth,L("Health"))
-    paintHUDBar(hud.power,pet and pet.power,pet and pet.maxPower,power)
+    HP.PaintPetVital(hud.health,pet,L("Health"),true)
+    HP.PaintPetVital(hud.power,pet,power,false)
     paintHUDBar(hud.bar,pet and pet.xp,pet and pet.goal,L("XP"))
     updateHUDPrediction(hud)
+end
+
+local function renderAmmoHUD()
+    local ammo=U.ammoHUD
+    if not HP.db.ammoHUD then ammo:Hide();return end
+    local kind,id,count=HP.AmmoStock()
+    ammo:SetShown(kind~=nil)
+    if not kind then return end
+    local rounds=L(kind=="arrow" and "Arrows" or "Bullets")
+    ammo.stock:SetText(id and (num(count).." "..rounds.." · "..HP.ItemName(id,rounds)) or L("No compatible ammo equipped"))
+    local seconds,measured=HP.AmmoRunTime(id,count)
+    local text
+    if count==0 then text=L("Out of ammo")
+    elseif seconds then
+        local duration=seconds<60 and fmt(L("%d sec"),math.max(1,math.ceil(seconds)))
+            or fmt(L("%d min"),math.ceil(seconds/60))
+        text=fmt(L(measured and "Approx. %s at recent pace" or "Approx. %s of continuous shooting"),duration)
+    elseif id then text=L("Duration not available yet") end
+    ammo.eta:SetText(text or "")
 end
 
 function HP.Render()
@@ -1012,6 +1126,7 @@ function HP.Render()
     U.pet=pet
     if U.mini then U.mini:SetShown(HP.db.minimap) end
     renderHUD(pet)
+    renderAmmoHUD()
     if not U.window:IsShown() then return end
     if U.lastPage~=U.page then
         U.scroll:SetVerticalScroll(0);U.lastPage=U.page

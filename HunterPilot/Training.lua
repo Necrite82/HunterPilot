@@ -215,7 +215,7 @@ function HP.BeastSpots(ids, playerLevel, outdoor)
     local map, x, y = HP.MapPosition()
     local spots = {}
     for _, id in ipairs(ids or {}) do
-        local teacher = ref.teachers[id]
+        local teacher = ref.wildlife[id] or ref.teachers[id]
         if teacher then
             local closest
             for _, point in ipairs(teacher.spots) do
