@@ -11,6 +11,7 @@ local petLabels={
     absent={"No active pet",.62,.64,.68},
     unknown={"Pet compatibility unconfirmed",.62,.64,.68},
 }
+local relevance={lower=1,missing=1,later=2}
 
 function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
     if not HP.db.beastTooltips then return end
@@ -23,14 +24,23 @@ function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
         tooltip:AddLine(L("No taming abilities recorded for this beast"),.70,.73,.76,true)
         return
     end
+    if ranks then
+        table.sort(ranks,function(a,b)
+            local first,second=relevance[a.petStatus] or 3,relevance[b.petStatus] or 3
+            if first~=second then return first<second end
+            if a.name~=b.name then return a.name<b.name end
+            return a.rank<b.rank
+        end)
+    end
     for _,rank in ipairs(ranks or {}) do
-        tooltip:AddLine(rank.name.." · "..L("Rank %d"):format(rank.rank),1,1,1,true)
+        local title=rank.name.." · "..L("Rank %d"):format(rank.rank)
         local hunter=L(rank.hunterKnown and "Hunter knows this rank" or "Hunter knowledge not confirmed")
         local colors=petLabels[rank.petStatus]
         local value=rank.petStatus=="later" and rank.level or rank.petRank
         local pet=L(colors[1]):format(value)
         local hunterGreen=rank.hunterKnown and .85 or .71
-        tooltip:AddDoubleLine(hunter,pet,.57,hunterGreen,.65,colors[2],colors[3],colors[4])
+        tooltip:AddDoubleLine(title,pet,1,1,1,colors[2],colors[3],colors[4])
+        tooltip:AddLine(hunter,.57,hunterGreen,.65,true)
     end
     for _,ability in ipairs(disputed or {}) do
         tooltip:AddLine(HP.SpellName(ability.spell,ability.name).." · "..L("Rank disputed"),.96,.75,.42,true)
@@ -54,7 +64,7 @@ local function addUnit(tooltip,data)
     end
     if not guid and unit then guid=Text(Call(UnitGUID,unit)) end
     -- A creature GUID carries the NPC ID. Pet and player GUIDs use other formats.
-    local id=guid and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+    local id=HP.CreatureID(guid)
     if not id then return end
     if not unit then unit=Text(Call(UnitTokenFromGUID,guid)) end
     if unit and Call(UnitPlayerControlled,unit)==true then return end

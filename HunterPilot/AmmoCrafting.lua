@@ -112,3 +112,25 @@ function HP.GoLearnAmmo(itemID)
     if Call(InCombatLockdown)==true or not target or target.kind~="ah" then return false end
     return CraftPilotPro:GoLearn("engineering",recipes[itemID].spell)==true
 end
+
+function HP.AmmoMaterialPrice(item)
+    local cp=CraftPilotPro
+    local crafting=item.crafting
+    if not (cp and cp.db and crafting and type(crafting.skill)=="number") then return end
+    local entries=Call(cp.RecipesMaking,cp,item.id,"engineering",crafting.skill)
+    for _,entry in ipairs(type(entries)=="table" and entries or {}) do
+        if entry.key=="engineering" and entry.id==crafting.spell then
+            local recipe=entry.recipe
+            local output=recipe and Number(recipe.yield)
+            if not (output and output>0 and type(recipe.mats)=="table" and next(recipe.mats)) then return end
+            local total, oldest=0,0
+            for id,quantity in pairs(recipe.mats) do
+                local price,age=HP.AuctionPrice(id)
+                if not (price and Number(quantity) and quantity>0) then return end
+                total=total+price*quantity
+                oldest=oldest and age and math.max(oldest,age) or nil
+            end
+            return total/output,oldest
+        end
+    end
+end

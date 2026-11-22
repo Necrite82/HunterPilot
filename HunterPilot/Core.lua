@@ -4,11 +4,12 @@ local events=CreateFrame("Frame")
 local preparing, active
 local petEvents={
     UNIT_PET="player",UNIT_LEVEL="pet",UNIT_HAPPINESS="pet",
-    UNIT_NAME_UPDATE="pet",UNIT_POWER_UPDATE="pet",UNIT_FLAGS="pet",
+    UNIT_NAME_UPDATE="pet",UNIT_POWER_UPDATE="pet",UNIT_FLAGS="pet",UNIT_HEALTH="pet",UNIT_MAXHEALTH="pet",UNIT_MAXPOWER="pet",
 }
 local refreshEvents={
     "UNIT_PET", "UNIT_PET_EXPERIENCE", "UNIT_LEVEL", "UNIT_HAPPINESS", "UNIT_NAME_UPDATE",
     "UNIT_POWER_UPDATE", "UNIT_FLAGS", "PET_UI_UPDATE", "PET_BAR_UPDATE", "SPELLS_CHANGED", "PET_SPELL_POWER_UPDATE",
+    "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_MAXPOWER", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "PLAYER_LEVEL_UP", "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
     "CRAFT_SHOW", "CRAFT_UPDATE", "MERCHANT_SHOW", "MERCHANT_UPDATE", "AUCTION_HOUSE_SHOW",
     "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
@@ -40,7 +41,7 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.2.7"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.0"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}

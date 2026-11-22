@@ -9,7 +9,7 @@ local palette = {
 local white = "Interface\\Buttons\\WHITE8X8"
 local icon = "Interface\\AddOns\\HunterPilot\\Media\\HunterPilot"
 local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
-local pages = {{"pet","Pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
+local pages = {{"pet","Pet"},{"wish","My dream pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
     {"ranged","Ranged"},{"settings","Settings"}}
 local U = {rows={},nav={}}
 
@@ -161,6 +161,11 @@ local function mapWindow()
     world:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",12,8)
     local waypoint=button(frame,150,24,L("Set waypoint"),setPoint)
     waypoint:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-12,8)
+    frame.wish=button(frame,145,24,L("Save as dream pet"),function()
+        local project=HP.WishCandidate(frame.spot.creatureID)
+        if project then HP.SaveWish(project);frame:Hide();HP.Open("wish") end
+    end)
+    frame.wish:SetPoint("BOTTOM",frame,"BOTTOM",-4,8)
     frame.pin=button(frame.canvas,24,24,"+",setPoint)
     frame.pin:SetScript("OnEnter",function(owner)
         tooltip(owner,{title=frame.targetName,detail=L("Set waypoint"),creatureID=frame.spot.creatureID})
@@ -177,6 +182,7 @@ function HP.ShowMap(spot,title)
     local frame=U.map
     hideTooltip()
     frame.spot=spot
+    frame.wish:SetShown(spot.creatureID~=nil)
     frame.targetName=title or spot.name or L("Learning location")
     frame.heading:SetText(frame.targetName)
     frame.zone:SetText(HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100))
@@ -216,10 +222,29 @@ local function barValue(track, pet)
 end
 
 local function updateHUDPrediction(hud)
-    local minutes=HP.XPMinutes(U.pet,HP.XPRate(HP.session,HP.Now()))
-    hud.eta:SetShown(minutes~=nil)
-    if minutes then hud.eta:SetText(fmt(L("Approx. %d min to level"),minutes)) end
-    hud:SetHeight(minutes and 67 or 53)
+    local now=HP.Now()
+    local minutes=HP.XPMinutes(U.pet,HP.RecentXPRate(HP.session,now))
+    local paused=HP.session and HP.session.lastAt and now-HP.session.lastAt>=120
+    local message=minutes and fmt(L("Approx. %d min to level"),minutes) or paused and L("XP measurement paused") or ""
+    hud.eta:SetText(message)
+    hud.eta:SetShown(message~="")
+end
+
+local function hudBar(hud, y, label, color)
+    local track=bar(hud,170)
+    track:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-y)
+    track:SetStatusBarColor(color[1],color[2],color[3],1)
+    track.label=font(hud,"GameFontHighlightSmall",186,y-4,61)
+    track.label:SetText(label)
+    return track
+end
+
+local function paintHUDBar(track, current, maximum, label)
+    local available=current~=nil and maximum and maximum>0
+    local value=available and math.max(0,math.min(current,maximum)) or 0
+    track:SetMinMaxValues(0,available and maximum or 1)
+    track:SetValue(value)
+    track.label:SetText(label..(available and (" "..math.floor(value*100/maximum).."%") or " —"))
 end
 
 function HP.Open(page)
@@ -280,15 +305,23 @@ function HP.CreateUI()
 
     local hud=surface("Button",UIParent,"HunterPilotHUD")
     U.hud=hud
-    hud:SetSize(246,53);hud:SetFrameStrata("MEDIUM")
-    draggable(hud,"hudPosition",function() return HP.db.lockHUD end)
+    hud:SetSize(294,109);hud:SetFrameStrata("MEDIUM")
+    draggable(hud,"hudPosition",function() return HP.db.lockHUD or HP.Call(InCombatLockdown)==true end)
     position(hud,"hudPosition","BOTTOM",0,178)
     hud:SetScript("OnClick",function() HP.Toggle() end)
-    hud.label=font(hud,"GameFontHighlightSmall",9,7,229);hud.label:SetWordWrap(false)
-    hud.sub=font(hud,"GameFontDisableSmall",9,24,229);hud.sub:SetWordWrap(false)
-    hud.eta=font(hud,"GameFontHighlightSmall",9,38,229);hud.eta:SetWordWrap(false)
+    hud.label=font(hud,"GameFontHighlightSmall",9,7,236);hud.label:SetWordWrap(false)
+    hud.sub=font(hud,"GameFontDisableSmall",9,73,276);hud.sub:SetWordWrap(false)
+    hud.eta=font(hud,"GameFontHighlightSmall",9,89,226);hud.eta:SetWordWrap(false)
     tint(hud.eta,palette.gold);hud.eta:Hide()
-    hud.bar=bar(hud,228);hud.bar:SetPoint("BOTTOMLEFT",hud,"BOTTOMLEFT",9,7)
+    hud.health=hudBar(hud,28,L("Health"),palette.green)
+    hud.power=hudBar(hud,43,L("Focus"),{.92,.55,.26})
+    hud.bar=hudBar(hud,58,L("XP"),palette.gold)
+    hud.wish=button(hud,46,20,L("Goal"),function()
+        local project=HP.db.wishPet
+        local spot=project and not project.guid and not project.petNumber and HP.WishSpot(project)
+        if spot then HP.ShowMap(spot,project.name) else HP.Open(hud.wishPage or "wish") end
+    end)
+    hud.wish:SetPoint("BOTTOMRIGHT",hud,"BOTTOMRIGHT",-7,5)
     hud:SetScript("OnUpdate",function(self,elapsed)
         self.predictionElapsed=(self.predictionElapsed or 0)+elapsed
         if self.predictionElapsed<10 then return end
@@ -427,7 +460,7 @@ local function petPage(pet)
     local rate=HP.XPRate(session,HP.Now())
     local remaining=pet.xp and pet.goal and pet.goal>0 and pet.xp<=pet.goal and pet.goal-pet.xp
     local nextLevel=pet.level and remaining and fmt(L("%s XP to level %d"),num(remaining),pet.level+1)
-    local minutes=HP.XPMinutes(pet,rate)
+    local minutes=HP.XPMinutes(pet,HP.RecentXPRate(session,HP.Now()))
     if nextLevel and minutes then
         nextLevel=nextLevel.."\n"..fmt(L("Approx. %d min to level"),minutes)
     end
@@ -455,7 +488,7 @@ local function petPage(pet)
         {L("Loyalty"),loyalty},
     }})
     row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—",{
-        button=L("Missing skills"),action=function() U.trainingPlan=true;HP.Open("training") end,
+        button=L("Missing skills"),action=function() U.trainingPlan=true;U.useActivePlan=nil;HP.Open("training") end,
     })
 end
 
@@ -486,18 +519,24 @@ local function catchupPage(pet)
     row(L("Fighting with a low-level pet"),L("Start with green, non-elite outdoor enemies. Keep your pet alive and close, and attack the enemies yourself. Pull one at a time while the level gap is large."))
 
     local rate=HP.XPRate(HP.session,HP.Now())
+    local map=HP.MapPosition()
+    local zone=map and HP.MapName(map) or L("Unknown area")
     local previous=U.catchupPrevious
     if previous and previous.guid~=pet.guid then previous=nil;U.catchupPrevious=nil end
     row(L("Compare training spots"),L("Fight for about three minutes per spot. Keep the spot with higher pet XP per minute."),{
         button=L("Restart XP test"),action=function()
             local measured=HP.XPRate(HP.session,HP.Now())
-            if measured then U.catchupPrevious={guid=pet.guid,rate=measured} end
+            if measured then
+                U.catchupPrevious={guid=pet.guid,rate=measured,zone=HP.session.testZone or zone,elapsed=HP.Now()-HP.session.at}
+            end
             HP.session=nil
             HP.Refresh()
+            if HP.session then HP.session.testZone=zone end
         end,
         values={
-            {L("Current test"),rate and fmt(L("%s XP/min"),num(rate/60)) or L("Waiting for XP measurement")},
-            {L("Previous test"),previous and fmt(L("%s XP/min"),num(previous.rate/60)) or "—"},
+            {L("Current test"),rate and fmt(L("%s XP/min"),num(rate/60)).."\n"..fmt(L("%s · %d sec"),HP.session.testZone or zone,HP.Now()-HP.session.at)
+                or L("Waiting for XP measurement")},
+            {L("Previous test"),previous and fmt(L("%s XP/min"),num(previous.rate/60)).."\n"..fmt(L("%s · %d sec"),previous.zone,previous.elapsed) or "—"},
         },
     })
 end
@@ -506,20 +545,106 @@ local function rankTitle(rank)
     return rank.name.." · "..fmt(L("Rank %d"),rank.rank)
 end
 
+local function openActivePlan()
+    U.trainingPlan=true
+    U.useActivePlan=true
+    HP.Open("training")
+end
+
+local roleKeys={tank="Tank",damage="Damage",pvp="PvP"}
+local function roleDetail(family, role)
+    local name,strength=HP.RoleStrength(family,role)
+    return name and (L(roleKeys[strength]).." · "..name) or (family or "—")
+end
+
+local function rankList(ranks)
+    local names={}
+    for _,rank in pairs(ranks) do names[#names+1]=rankTitle(rank) end
+    table.sort(names)
+    return #names>0 and table.concat(names,"\n") or "—"
+end
+
+local function wishPage(pet)
+    local project=HP.db.wishPet
+    local candidate=HP.WishCandidate()
+    if candidate and (not project or candidate.creatureID~=project.creatureID) then
+        row(candidate.name,L("Save the targeted beast to compare it with your active pet."),{
+            button=L("Save as dream pet"),action=function() HP.SaveWish(candidate);HP.Render() end,
+        })
+    end
+    if not project then
+        if not candidate then row(L("Save a beast from its map or target it in the world.")) end
+        return
+    end
+    local role=roleKeys[project.role] and project.role or "tank"
+    row(project.name,(project.family or "—")..(project.level and (" · "..fmt(L("Level %d"),project.level)) or ""),{
+        button=fmt(L("Role · %s"),L(roleKeys[role])),action=function()
+            project.role=role=="tank" and "damage" or role=="damage" and "pvp" or "tank"
+            HP.db.wishRole=project.role;HP.Render()
+        end,
+        values={{L("Dream pet"),roleDetail(project.family,role)},{L("Current pet"),roleDetail(pet and pet.family,role)}},
+    })
+    local matches=HP.WishMatches(project,pet)
+    if matches then
+        local plan=HP.TrainingPlan(pet,pet.ownerLevel,true)
+        local ready
+        for _,rank in ipairs(plan and plan.known or {}) do if rank.state==1 then ready=rank;break end end
+        if ready then
+            row(fmt(L("Teach %s now"),rankTitle(ready)),ready.label,{button=L("Training plan"),action=openActivePlan})
+        elseif pet.level and pet.ownerLevel and pet.level<pet.ownerLevel then
+            local eta=HP.XPMinutes(pet,HP.RecentXPRate(HP.session,HP.Now()))
+            row(L("Catch up to your hunter"),eta and fmt(L("Approx. %d min to level"),eta) or xpText(pet),{
+                button=L("Catch-up guide"),action=function() HP.Open("catchup") end,
+            })
+        elseif plan and plan.beasts[1] then
+            locationRow(plan.beasts[1].spot,rankList(plan.beasts[1].ranks))
+        end
+        row(L("Skills for this pet"),nil,{button=L("Training plan"),action=openActivePlan})
+    elseif project.guid or project.petNumber then
+        row(L("Call your dream pet to continue"))
+    else
+        local spot=HP.WishSpot(project)
+        if spot then locationRow(spot) else row(L("No confirmed location in the reference")) end
+        if HP.CanLinkWish(project,pet) then
+            row(L("Already tamed?"),fmt(L("Active pet · %s"),pet.name),{
+                button=L("Link active pet"),action=function() HP.LinkWish(project,HP.pet);HP.Render() end,
+            })
+        end
+        local initial,ready,future=HP.WishSkills(project)
+        row(L("Skills from taming"),#initial>0 and rankList(initial) or L("No taming abilities recorded for this beast"))
+        row(L("Known ranks for your dream pet"),L("Check training points after taming."),{values={
+            {L("On this pet level"),rankList(ready)},{L("At later pet levels"),rankList(future)},
+        }})
+    end
+    row(L("Remove dream pet"),nil,{button=L("Remove"),action=function() HP.db.wishPet=nil;HP.Render() end})
+end
+
 local function planPage(pet)
-    local plan=HP.TrainingPlan(pet,HP.Number(HP.Call(UnitLevel,"player")))
+    local hunterLevel=HP.Number(HP.Call(UnitLevel,"player"))
+    local plan=HP.TrainingPlan(pet,hunterLevel,U.useActivePlan)
     if not plan then
         row(L("Training plan"),pet and L("Pet spellbook unavailable") or L("No active pet"))
         return
     end
     row(fmt(L("Missing skills for %s"),plan.pet.name),plan.live and fmt(L("Pet level %d"),plan.pet.level)
         or fmt(L("Saved pet spellbook at level %d"),plan.pet.level),{
-        button=L(plan.pinned and "Release training plan" or "Keep this pet"),
+        button=not U.useActivePlan and L(plan.pinned and "Release training plan" or "Keep this pet"),
         action=function()
+            if U.useActivePlan then return end
             if plan.pinned then HP.db.trainingPet=nil else HP.db.trainingPet=plan.pet end
             HP.Render()
         end,
     })
+    local nextRank
+    for _,rank in ipairs(plan.known) do if rank.state==1 then nextRank=rank;break end end
+    if nextRank then row(L("Next action"),fmt(L("Teach %s now"),rankTitle(nextRank)))
+    elseif plan.practice[1] then row(L("Next action"),L("Use your active teaching pet").." · "..rankTitle(plan.practice[1]))
+    elseif plan.beasts[1] then
+        local beast=plan.beasts[1]
+        row(L("Next action"),fmt(L("Tame %s"),beast.spot.name),{
+            button=L("Show on map"),action=function() HP.ShowMap(beast.spot,beast.spot.name) end,
+        })
+    elseif plan.trainer[1] then row(L("Next action"),L("Learn at the pet trainer").." · "..rankTitle(plan.trainer[1])) end
     if #plan.beasts>0 or #plan.practice>0 then
         section(L("Learn from wild beasts"),L(plan.pinned and "Use the teaching pet's abilities, then check Beast Training."
             or "Check Beast Training first. Keep this pet in the plan before stabling it."))
@@ -528,14 +653,37 @@ local function planPage(pet)
             local names={}
             for _,rank in ipairs(beast.ranks) do names[#names+1]=rankTitle(rank) end
             locationRow(beast.spot,table.concat(names,"\n"))
+            if not beast.spot.here then
+                for _,rank in ipairs(beast.ranks) do
+                    local alt=HP.TeachingSpots(rank,hunterLevel)[1]
+                    if alt and alt.here and alt.eligible then
+                        locationRow(alt,L("Local alternative").." · "..rankTitle(rank))
+                        break
+                    end
+                end
+            end
         end
     end
     if #plan.known>0 then
         section(L("Already learned by your hunter"))
+        local identity=plan.pet.petNumber or plan.pet.guid or plan.pet.name
+        if U.planPet~=identity then U.planPet=identity;U.planSelected={} end
+        local selected,total,unknown=0,0,false
         for _,rank in ipairs(plan.known) do
+            if U.planSelected[rank.spell] then
+                selected=selected+1;total=total+(rank.points or 0);unknown=unknown or rank.points==nil
+            end
             local detail=rank.label
             if rank.state==1 then detail=detail.." · "..fmt(L("%d training points"),rank.points) end
-            row(rankTitle(rank),detail,{detailColor=rank.state==1 and palette.green})
+            row(rankTitle(rank),detail,{detailColor=rank.state==1 and palette.green,selected=U.planSelected[rank.spell],
+                button=L(U.planSelected[rank.spell] and "Remove from selection" or "Add to selection"),action=function()
+                    U.planSelected[rank.spell]=not U.planSelected[rank.spell];HP.Render()
+                end})
+        end
+        if selected>0 then
+            local price=unknown and L("Training points incomplete") or fmt(L("%d needed · %s free"),total,plan.pet.points or "—")
+            if not unknown and plan.pet.points and total>plan.pet.points then price=price.."\n"..fmt(L("%d more training points needed"),total-plan.pet.points) end
+            row(L("Selected training costs"),price)
         end
     end
     if #plan.trainer>0 then
@@ -563,6 +711,7 @@ local function skillsPage(pet)
                 elseif i==4 then U.showBook=not U.showBook
                 elseif i~=5 then U.allRanks=i==2;U.skill=nil end
                 U.trainingPlan=i==5 and not U.trainingPlan
+                U.useActivePlan=nil
                 U.scroll:SetVerticalScroll(0)
                 HP.Render()
             end)
@@ -637,7 +786,7 @@ local function rolesPage(pet)
     local level=HP.Number(HP.Call(UnitLevel,"player"))
     local picks,active=HP.RoleRecommendations(mode,pet,level)
     local current=pet and (pet.name..(pet.family and (" · "..pet.family) or "")) or L("No active pet")
-    row(L("Current pet"),current..(active and ("\n"..L("Fits this role")) or ""),
+    row(L("Current pet"),current..(pet and ("\n"..roleDetail(pet.family,mode)) or ""),
         {detailColor=active and palette.green,selected=active~=nil})
     for _, pick in ipairs(picks) do
         local expanded=U.moreSpots==pick.family
@@ -719,6 +868,35 @@ local function gearLine(label, item, missing, isBag)
     row(label.." · "..item.name,stats,{tip={item=item.id,title=item.name,detail=stats}})
 end
 
+local function showRefill(item)
+    if not item then row(L("Cheapest observed refill"),L("Open an ammo merchant to record actual stack prices."));return end
+    local vendor=HP.db.vendors[item.id]
+    local ah,age=HP.AuctionPrice(item.id)
+    local craft,craftAge=HP.AmmoMaterialPrice(item)
+    local best=item.unit and fmt(L("%s / 1,000 shots"),HP.Money(math.ceil(item.unit*1000))) or nil
+    row(L("Cheapest observed refill").." · "..item.name,best,{tip={item=item.id,title=item.name}})
+    local function price(value)
+        return value and fmt(L("%s / 1,000 shots"),HP.Money(math.ceil(value*1000))) or L("Price unavailable")
+    end
+    local function scanAge(days)
+        return days and (" · "..fmt(L("Scan age: %d d"),math.floor(days))) or ""
+    end
+    local seen=vendor and vendor.at and date and date("%d.%m.",vendor.at)
+    local location=HP.HasLocation(vendor)
+    row(L("Vendor"),price(vendor and vendor.unit)..(vendor and ("\n"..vendor.name) or "")..(seen and (" · "..fmt(L("last seen %s"),seen)) or ""),{
+        button=location and L("Show on map"),action=location and function() HP.ShowMap(vendor,vendor.name) end,
+    })
+    row(L("Auctionator snapshot"),price(ah)..scanAge(age))
+    if item.crafting then
+        local canOpen=item.crafting.canOpen
+        local source=not canOpen and HP.AmmoLearningLocation(item.id,HP.AmmoLearningTarget(item.id))
+        row(L("Crafting materials"),price(craft)..scanAge(craftAge),{
+            button=canOpen and L("Open recipe") or source and L("Show on map"),
+            action=canOpen and function() HP.OpenAmmoRecipe(item.id) end or source and function() HP.ShowMap(source,source.name or item.name) end,
+        })
+    end
+end
+
 local function rangedPage()
     local setup=HP.RangedSetup()
     if not setup.kind then
@@ -730,8 +908,9 @@ local function rangedPage()
         {tip={item=setup.weapon,title=weapon}})
     local absent=setup.kind=="arrow" and L("No matching quiver equipped") or L("No matching ammo pouch equipped")
     gearLine(L("Equipped setup"),setup.equipped,L("No compatible ammo equipped"))
-    gearLine(L("Equipped bag"),setup.bag,absent,true)
     gearLine(L("Best from your bags"),setup.owned,L("No matching ammo in bags"))
+    showRefill(setup.refill or setup.equipped or setup.owned)
+    gearLine(L("Equipped bag"),setup.bag,absent,true)
     if setup.ownedBag and (not setup.bag or setup.ownedBag.id~=setup.bag.id) then
         gearLine(L("Better bag in your bags"),setup.ownedBag,nil,true)
     end
@@ -744,23 +923,28 @@ local function rangedPage()
         if not U.hideCrafted then for _, item in ipairs(setup.crafted) do craftingLine(item) end end
     end
     gearLine(L(setup.kind=="arrow" and "Quiver upgrade" or "Ammo pouch upgrade"),setup.bagUpgrade,L("No known upgrade"),true)
-    local refill=setup.refill
-    if refill then
-        local source=refill.priceSource
-        local detail=fmt(L("%s / 1,000 shots"),HP.Money(math.ceil(refill.unit*1000))).." · "..source.name
-        local last=source.at and date and date("%d.%m.",source.at)
-        if last then detail=detail.." · "..fmt(L("last seen %s"),last) end
-        local location=HP.HasLocation(source)
-        row(L("Cheapest observed refill").." · "..refill.name,detail,{
-            tip={item=refill.id,title=refill.name,detail=detail},
-            button=location and L("Show on map"),
-            action=location and function() HP.ShowMap(source,source.name) end,
-        })
-    else row(L("Cheapest observed refill"),L("Open an ammo merchant to record actual stack prices.")) end
     row(L("Ammo damage and bag speed are shown separately. Item requirements can still depend on the source."))
 end
 
 local function settingsPage()
+    local food=HP.db.petFood and HP.ItemName(HP.db.petFood)
+    row(L("Pet food for the mini display"),food or L("No food selected"),{
+        button=L(U.showFood and "Hide food choices" or "Choose food"),action=function() U.showFood=not U.showFood;HP.Render() end,
+    })
+    if U.showFood then
+        local options=HP.PetFoods()
+        if #options==0 then section(L("No confirmed food available in bags")) end
+        for _,item in ipairs(options) do
+            row(item.name,nil,{button=L("Select food"),tip={item=item.id},action=function()
+                if HP.Call(InCombatLockdown)==true then return end
+                HP.db.petFood=item.id;U.showFood=nil;HP.Render()
+            end})
+        end
+        if HP.db.petFood then row(L("Clear food selection"),nil,{action=function()
+            if HP.Call(InCombatLockdown)==true then return end
+            HP.db.petFood=nil;HP.Render()
+        end}) end
+    end
     for _, item in ipairs({{"hud","Show pet HUD"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
         {"beastTooltips","Show taming abilities in tooltips"}}) do
         local key=item[1]
@@ -769,6 +953,7 @@ local function settingsPage()
         })
     end
     row(L("Reset window positions"),nil,{action=function()
+        if HP.Call(InCombatLockdown)==true then return end
         HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition=nil,nil,nil
         position(U.window,"windowPosition","CENTER",0,0)
         position(U.hud,"hudPosition","BOTTOM",0,178)
@@ -776,19 +961,57 @@ local function settingsPage()
     end})
 end
 
+local function renderHUD(pet)
+    local hud=U.hud
+    local project=HP.db.wishPet
+    if HP.Call(InCombatLockdown)~=true then
+        hud:SetShown((pet~=nil or project~=nil) and HP.db.hud)
+        if not hud.care then
+            local care=HP.NewPetCare(hud)
+            hud.care=care
+            care:SetSize(37,37);care:SetPoint("TOPRIGHT",hud,"TOPRIGHT",-7,-9)
+            care:SetNormalTexture(icon)
+            care:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square","ADD")
+            care.label=font(care,"GameFontHighlightSmall",0,39,37)
+            care.label:SetJustifyH("CENTER")
+            care.label:SetText(L("Care"))
+            care:SetScript("OnEnter",function(self)
+                local food=self.food or L("Select compatible food in Settings")
+                tooltip(self,{title=L("Pet care"),detail=fmt(L("Left click · Feed (%s)"),food).."\n"..L("Right click · Mend Pet")})
+            end)
+            care:SetScript("OnLeave",hideTooltip)
+        end
+        HP.UpdatePetCare(hud.care,pet)
+    end
+    hud.wish:SetShown(project~=nil)
+    local catchingUp=HP.WishMatches(project,pet) and pet.level and pet.ownerLevel and pet.level<pet.ownerLevel
+    hud.wishPage=catchingUp and "catchup" or "wish"
+    hud.wish:SetText(catchingUp and L("XP") or project and not project.petNumber and not project.guid and L("Map") or L("Goal"))
+    hud.label:SetText(pet and (pet.name.." · "..xpText(pet)) or L("No active pet"))
+    local extra=pet and HP.session and HP.session.last and fmt(L("+%s XP"),num(HP.session.last))
+    local detail=project and fmt(L("Dream pet · %s"),project.name) or pet and pet.loyalty or ""
+    hud.sub:SetText(detail..(extra and (" · "..extra) or ""))
+    local power=pet and (pet.powerToken=="FOCUS" and L("Focus") or pet.powerToken=="MANA" and L("Mana")) or L("Resource")
+    if pet and pet.powerToken=="MANA" then hud.power:SetStatusBarColor(.32,.66,.98,1)
+    else hud.power:SetStatusBarColor(.92,.55,.26,1) end
+    if hud.care then
+        local wounded=pet and not pet.dead and pet.health and pet.maxHealth and pet.health<pet.maxHealth*.6
+        local hungry=pet and not pet.dead and pet.mood and pet.mood<3 and hud.care.food
+        hud.care.label:SetText(L(wounded and "Mend" or hungry and "Feed" or "Care"))
+        tint(hud.care.label,(wounded or hungry) and palette.gold or palette.muted)
+    end
+    paintHUDBar(hud.health,pet and pet.health,pet and pet.maxHealth,L("Health"))
+    paintHUDBar(hud.power,pet and pet.power,pet and pet.maxPower,power)
+    paintHUDBar(hud.bar,pet and pet.xp,pet and pet.goal,L("XP"))
+    updateHUDPrediction(hud)
+end
+
 function HP.Render()
     if not U.window then return end
     local pet=HP.pet
     U.pet=pet
     if U.mini then U.mini:SetShown(HP.db.minimap) end
-    U.hud:SetShown(pet~=nil and HP.db.hud)
-    if pet then
-        U.hud.label:SetText(pet.name.." · "..xpText(pet))
-        local extra=HP.session and HP.session.last and fmt(L("+%s XP"),num(HP.session.last))
-        U.hud.sub:SetText((pet.loyalty or "—")..(extra and (" · "..extra) or ""))
-        barValue(U.hud.bar,pet)
-        updateHUDPrediction(U.hud)
-    end
+    renderHUD(pet)
     if not U.window:IsShown() then return end
     if U.lastPage~=U.page then
         U.scroll:SetVerticalScroll(0);U.lastPage=U.page
@@ -805,7 +1028,8 @@ function HP.Render()
     if U.skillButtons and U.page~="training" then
         for _, b in ipairs(U.skillButtons) do b:Hide() end
     end
-    if U.page=="catchup" then catchupPage(pet)
+    if U.page=="wish" then wishPage(pet)
+    elseif U.page=="catchup" then catchupPage(pet)
     elseif U.page=="training" then skillsPage(pet)
     elseif U.page=="roles" then rolesPage(pet)
     elseif U.page=="ranged" then rangedPage()

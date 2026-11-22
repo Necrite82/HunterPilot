@@ -23,12 +23,28 @@ local localized={
     Spider="Spinne",Crocolisk="Krokilisk",Bat="Fledermaus",
 }
 local german=GetLocale and GetLocale()=="deDE"
+local roles={"tank","damage","pvp"}
 for id, beast in pairs(HP.Reference.teachers) do
     local family=beast.family
     if localized[family] and #beast.spots>0 then
         families[family]=families[family] or {}
         families[family][#families[family]+1]=id
     end
+end
+
+function HP.RoleStrength(family, preferred)
+    local key=HP.Fold(family)
+    key=HP.Fold(HP.Reference.families[key] or key)
+    for _,profile in ipairs(profiles[preferred] or {}) do
+        if HP.Fold(profile[1])==key then return L(profile[2]),preferred end
+    end
+    for _,role in ipairs(roles) do
+        for _,profile in ipairs(profiles[role]) do
+            if HP.Fold(profile[1])==key then return L(profile[2]),role end
+        end
+    end
+    if key=="wolf" then return L("Group support with Furious Howl"),"damage" end
+    if key=="crab" then return L("Slows enemy movement with Pinch"),"pvp" end
 end
 
 function HP.RoleRecommendations(role, pet, playerLevel)

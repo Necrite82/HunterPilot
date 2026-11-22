@@ -21,6 +21,11 @@ function HP.Text(value)
     if type(value) == "string" and value ~= "" then return value end
 end
 
+function HP.CreatureID(guid)
+    guid=HP.Text(guid)
+    return guid and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+end
+
 function HP.Fold(text)
     text = HP.Text(text) or ""
     return text:gsub("Ä","ae"):gsub("Ö","oe"):gsub("Ü","ue"):gsub("ä","ae"):gsub("ö","oe"):gsub("ü","ue"):gsub("ß","ss"):lower()

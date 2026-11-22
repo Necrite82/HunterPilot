@@ -53,8 +53,8 @@ local function chooseBeasts(candidates)
     return beasts
 end
 
-function HP.TrainingPlan(active, hunterLevel)
-    local saved=HP.db.trainingPet
+function HP.TrainingPlan(active, hunterLevel, useActive)
+    local saved=not useActive and HP.db.trainingPet or nil
     local snapshot=HP.CaptureTrainingPet(active)
     local live=(not saved or samePet(saved,active)) and snapshot
     if saved and live then HP.db.trainingPet=live end

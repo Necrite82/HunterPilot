@@ -115,7 +115,7 @@ function HP.WildRanks(creatureID)
         elseif compatible and level and level>0 and level<rank.level then status="later"
         elseif compatible and level and level>=rank.level and complete then status=petRank and "lower" or "missing"
         else status="unknown" end
-        result[#result+1]={name=HP.SpellName(rank.spell,group.name),rank=rank.rank,hunterKnown=hunterKnows(rank),
+        result[#result+1]={key=group.key,name=HP.SpellName(rank.spell,group.name),rank=rank.rank,hunterKnown=hunterKnows(rank),
             petStatus=status,petRank=petRank,level=rank.level}
     end
     return result

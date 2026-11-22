@@ -4,8 +4,8 @@ local function noop() end
 local metatable={__index=function(_,key)
     return methods[key] or (key:match("^[A-Z]") and noop or nil)
 end}
-function CreateFrame(_,name,parent)
-    local frame=setmetatable({parent=parent,scripts={},shown=true},metatable)
+function CreateFrame(_,name,parent,template)
+    local frame=setmetatable({parent=parent,scripts={},shown=true,attributes={},template=template},metatable)
     frames[#frames+1]=frame
     if name then _G[name]=frame end
     return frame
@@ -33,6 +33,11 @@ function methods:SetPoint(...) self.anchor={...} end
 function methods:SetSize(w,h) self.width=w;self.height=h end
 function methods:SetHeight(h) self.height=h end
 function methods:SetTexture(file) self.file=file end
+function methods:SetAttribute(key,value) self.attributes[key]=value end
+function methods:GetAttribute(key) return self.attributes[key] end
+function RegisterStateDriver(frame, id)
+    frame.attributes["state-"..id]="ready"
+end
 
 tinsert=table.insert
 UIParent=CreateFrame("Frame")
@@ -52,6 +57,7 @@ local hunter=false
 function UnitClass() return hunter and "Jäger" or "Krieger",hunter and "HUNTER" or "WARRIOR" end
 local xp, goal, petLevel, level, guid, stamp=100,500,12,25,"Pet-1",100
 local stablePetNumber=101
+local stableCreatureID
 local petFamily="Wolf"
 function GetTime() return stamp end
 function time() return 1795270000 end
@@ -61,6 +67,11 @@ function UnitExists(unit) return unit=="pet" and guid~=nil end
 function UnitLevel(unit) return unit=="pet" and petLevel or level end
 function UnitGUID() return guid end
 function GetPetExperience() return xp,goal end
+function UnitHealth() return 450 end
+function UnitHealthMax() return 600 end
+function UnitPowerType() return 2,"FOCUS" end
+function UnitPower() return 32 end
+function UnitPowerMax() return 100 end
 function UnitFactionGroup() return "Alliance" end
 C_PetInfo={
     GetPetLoyalty=function() return "Verlässlich" end,
@@ -68,7 +79,7 @@ C_PetInfo={
     GetPetHappiness=function() return 3,125,1 end,
 }
 C_StableInfo={GetActivePetList=function()
-    return {{name="Mithril",familyName="Wolf",level=petLevel,loyaltyLevel=4,petNumber=stablePetNumber}}
+    return {{name="Mithril",familyName="Wolf",level=petLevel,loyaltyLevel=4,petNumber=stablePetNumber,creatureID=stableCreatureID}}
 end}
 Enum={SpellBookSpellBank={Pet=1},TooltipDataType={Unit=2}}
 C_SpellBook={
@@ -78,6 +89,7 @@ C_SpellBook={
 }
 C_Spell={GetSpellName=function(id)
     if id==5149 then return "Tierausbildung" end
+    if id==136 then return "Tier heilen" end
     if id==17253 or id==17255 then return "Beißen" end
     if id==1264739 or id==1264741 or id==1264742 then return "Zwicken" end
 end}
@@ -136,7 +148,12 @@ handler(nil,"UNIT_PET_EXPERIENCE","pet")
 assert(HP.session.last==75 and HP.session.total==75 and HP.XPRate(HP.session,160)==4500)
 assert(HunterPilotHUD.bar.value==175)
 assert(HunterPilotHUD.eta:IsVisible() and HunterPilotHUD.eta.text=="Ca. 5 Min. bis zum Levelaufstieg")
-assert(HunterPilotHUD.height==67)
+assert(HunterPilotHUD.health.value==450 and HunterPilotHUD.health.label.text=="Leben 75%")
+assert(HunterPilotHUD.power.value==32 and HunterPilotHUD.power.label.text=="Fokus 32%")
+stamp=280
+HunterPilotHUD.scripts.OnUpdate(HunterPilotHUD,10)
+assert(HunterPilotHUD.eta.text=="EP-Messung pausiert")
+stamp=160
 xp,goal,petLevel=15,700,13
 handler(nil,"UNIT_PET_EXPERIENCE","pet")
 assert(HP.session.last==340 and HP.session.total==415,"Count the tail of the old level once")
@@ -171,9 +188,9 @@ local function wildTooltip(id,kind)
     return table.concat(GameTooltip.lines,"\n")
 end
 local lower=wildTooltip(833)
-assert(lower:find("Beißen · Rang 2",1,true) and lower:find("Dein Jäger kennt den Rang | Upgrade · Begleiter kennt Rang 1",1,true))
+assert(lower:find("Beißen · Rang 2 | Upgrade · Begleiter kennt Rang 1",1,true) and lower:find("Dein Jäger kennt den Rang",1,true))
 assert(lower:find("Furious Howl · Rang 1",1,true) and lower:find("Passt zum Begleiter · Rang fehlt",1,true))
-assert(wildTooltip(1131):find("Beim Jäger noch nicht bestätigt | Begleiter kennt den Rang",1,true))
+assert(wildTooltip(1131):find("Begleiter kennt den Rang\nBeim Jäger noch nicht bestätigt",1,true))
 assert(wildTooltip(2408):find("Für die Begleiterfamilie ungeeignet",1,true))
 assert(wildTooltip(1)=="" and wildTooltip(833,"Pet")=="")
 local nativeUnitGUID=UnitGUID
@@ -408,6 +425,8 @@ HP.Toggle();assert(not HunterPilotWindow:IsShown() and not HunterPilotMap:IsShow
 HP.Open("pet")
 click(rowByTitle("Trainingspunkte").control,"Fehlende Fähigkeiten")
 assert(rowByTitle("Fehlende Fähigkeiten für Mithril") and rowByTitle("Dein Jäger kennt diese Ränge bereits"))
+click(rowByTitle("Beißen · Rang 2").control,"Auswählen")
+assert(rowByTitle("Trainingspunkte für die Auswahl").detail.text=="3 benötigt · 18 frei")
 HP.db.training[17255]=nil
 HP.Render()
 local plan=HP.TrainingPlan(HP.pet,level)
@@ -468,8 +487,58 @@ assert(rowByTitle("Gegner prüfen").detail.text:find("Kandidat für EP",1,true))
 click(rowByTitle("Farmplätze vergleichen").control,"EP-Messung neu starten")
 stamp,xp=stamp+120,xp+100
 handler(nil,"UNIT_PET_EXPERIENCE","pet")
-assert(rowByTitle("Farmplätze vergleichen").values[1].value.text=="50 EP/Min.")
+assert(rowByTitle("Farmplätze vergleichen").values[1].value.text=="50 EP/Min.\nElwynn · 120 Sek.")
 click(rowByTitle("Farmplätze vergleichen").control,"EP-Messung neu starten")
-assert(rowByTitle("Farmplätze vergleichen").values[2].value.text=="50 EP/Min.")
-assert(not HunterPilotHUD.eta:IsShown() and HunterPilotHUD.height==53)
-print("PASS: TOC, pet XP and HUD forecast, catch-up guide, training plan, wild beast tooltips, maps, recipes and UI")
+assert(rowByTitle("Farmplätze vergleichen").values[2].value.text=="50 EP/Min.\nElwynn · 120 Sek.")
+assert(not HunterPilotHUD.eta:IsShown())
+
+local care=HunterPilotHUD.care
+assert(care.template:find("SecureActionButtonTemplate",1,true) and care:GetAttribute("type1")==nil)
+assert(care:GetAttribute("macrotext2")=="/cast [@pet,exists,nodead] Tier heilen")
+C_Container.GetContainerNumSlots=function(bag) return bag==0 and 2 or 0 end
+C_Container.GetContainerItemID=function(_,slot) return slot==1 and 117 or 118 end
+C_Item.GetItemNameByID=function(id) if id==117 then return "Dörrfleisch" end end
+carried[117]=5
+C_PetInfo.CanPetEatItem=function(id) return id==117 end
+HP.Open("settings")
+click(rowByTitle("Futter für die Mini-Anzeige").control,"Futter wählen")
+assert(#HP.PetFoods()==1)
+click(rowByTitle("Dörrfleisch").control,"Auswählen")
+assert(HP.db.petFood==117 and care:GetAttribute("type1")=="spell" and care:GetAttribute("spell1")==6991)
+assert(care:GetAttribute("target-item1")=="item:117")
+local loadSnippet=loadstring or load
+local feedState=assert(loadSnippet("return function(self,newstate) "..care:GetAttribute("_onstate-feeding").." end"))()
+feedState(care,"off")
+assert(care:GetAttribute("target-item1")==nil and care:GetAttribute("type1")==nil and care:GetAttribute("type2")=="macro")
+feedState(care,"ready")
+combat=true
+carried[117]=0
+HP.Render()
+assert(care:GetAttribute("target-item1")=="item:117","Refresh must leave protected attributes alone in combat")
+combat=false
+handler(nil,"PLAYER_REGEN_ENABLED")
+assert(care:GetAttribute("type1")==nil and care:GetAttribute("target-item1")==nil)
+
+local wishSpot=HP.BeastSpots({833},level)[1]
+assert(HP.ShowMap(wishSpot,wishSpot.name))
+click(HunterPilotMap.wish,"Als Wunschbegleiter merken")
+assert(HP.db.wishPet.creatureID==833 and rowByTitle(wishSpot.name))
+assert(rowByTitle("Zähmfähigkeiten").detail.text:find("Beißen · Rang 2",1,true))
+assert(HunterPilotHUD.wish.text=="Karte")
+stableCreatureID=833
+HP.Refresh()
+click(rowByTitle("Schon gezähmt?").control,"Begleiter zuordnen")
+assert(HP.db.wishPet.petNumber==stablePetNumber and HunterPilotHUD.wish.text=="EP")
+assert(rowByTitle("Zur Jägerstufe aufholen"))
+guid,stablePetNumber="Pet-Other",104
+handler(nil,"UNIT_PET","player")
+assert(rowByTitle("Rufe deinen Wunschbegleiter, um weiterzumachen."))
+
+CraftPilotPro.RecipesMaking=function(_,id,key,skill)
+    assert(id==8068 and key=="engineering" and skill==75)
+    return {{key=key,id=3930,recipe={yield=200,mats={[2840]=2,[4364]=1}}}}
+end
+Auctionator.API.v1.GetAuctionPriceByItemID=function(_,id) return ({[2840]=425,[4364]=150})[id] end
+local perShot,priceAge=HP.AmmoMaterialPrice({id=8068,crafting={skill=75,spell=3930}})
+assert(perShot==5 and priceAge==2)
+print("PASS: TOC, wish pet lifecycle, protected HUD actions, farming, training, tooltips, maps and recipes")
