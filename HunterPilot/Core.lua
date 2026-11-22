@@ -15,7 +15,8 @@ local refreshEvents={
     "CRAFT_SHOW", "CRAFT_UPDATE", "MERCHANT_SHOW", "MERCHANT_UPDATE", "AUCTION_HOUSE_SHOW", "UNIT_RANGEDDAMAGE",
     "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
     "PLAYER_SWING", "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PLAYER_LEAVE_COMBAT",
-    "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING",
+    "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_AURA",
+    "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED", "MERCHANT_CLOSED", "PLAYER_MONEY", "SPELL_UPDATE_COOLDOWN",
 }
 
 function HP.Now()
@@ -24,6 +25,7 @@ end
 
 function HP.Refresh()
     if not active then return end
+    if event=="SPELL_UPDATE_COOLDOWN" then HP.InvalidateUtilityCooldowns();return end
     HP.pet=HP.PetSnapshot()
     HP.SampleAmmo()
     HP.session=HP.ObserveXP(HP.session,HP.pet,HP.Now())
@@ -45,7 +47,7 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.6"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.7"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
@@ -56,6 +58,20 @@ local function initialize()
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
     HP.db.combatDetached=HP.db.combatDetached==true
+    HP.db.advisoriesDetached=HP.db.advisoriesDetached==true
+    if type(HP.db.showAdvisories)~="boolean" then HP.db.showAdvisories=true end
+    if type(HP.db.lockAdvisories)~="boolean" then HP.db.lockAdvisories=true end
+    if type(HP.db.foodProtection)~="boolean" then HP.db.foodProtection=true end
+    HP.db.protectedFood=type(HP.db.protectedFood)=="table" and HP.db.protectedFood or {}
+    local goal=Number(HP.db.ammoRefillGoal) or 1200
+    HP.db.ammoRefillGoal=math.max(1,math.min(9999,math.floor(goal)))
+    HP.db.cooldownSpells=type(HP.db.cooldownSpells)=="table" and HP.db.cooldownSpells or {}
+    for _, entry in ipairs(HP.UtilitySpells) do
+        if type(HP.db.cooldownSpells[entry[1]])~="boolean" then HP.db.cooldownSpells[entry[1]]=true end
+    end
+    for _, option in ipairs(HP.AdvisoryOptions) do
+        if type(HP.db[option[1]])~="boolean" then HP.db[option[1]]=true end
+    end
     HP.CreateUI()
     HP.RegisterBeastTooltip()
     for _, event in ipairs(refreshEvents) do pcall(events.RegisterEvent,events,event) end
@@ -69,6 +85,13 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent",function(_, event, unit, ...)
     if event=="PLAYER_LOGIN" then initialize();return end
     if not active then return end
+    if event=="UNIT_SPELLCAST_SUCCEEDED" then
+        if unit=="player" then HP.AdvisoryCast(select(2,...)) end
+        return
+    end
+    if event=="UNIT_AURA" or event=="NAME_PLATE_UNIT_ADDED" then HP.ObserveFreezingTrap(unit,...);return end
+    if event=="PLAYER_FOCUS_CHANGED" then HP.ObserveFreezingTrap("focus");return end
+    if event=="PLAYER_TARGET_CHANGED" then HP.ObserveFreezingTrap("target") end
     if event=="PLAYER_SWING" then HP.RecordSwing(unit,...);return end
     if event=="PLAYER_STARTED_MOVING" or event=="PLAYER_STOPPED_MOVING" then
         HP.SetMoving(event=="PLAYER_STARTED_MOVING")
@@ -82,6 +105,8 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         HP.ResetSwingTimers()
         HP.SetAutoShot(false)
         if event=="PLAYER_ENTERING_WORLD" then
+            HP.ResetAdvisories()
+            HP.SetAmmoMerchant(false)
             local speed=Number(Call(GetUnitSpeed,"player"))
             HP.SetMoving(speed and speed>0)
         end
@@ -94,6 +119,11 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         HP.InvalidatePetFood()
     end
     if event=="CRAFT_SHOW" or event=="CRAFT_UPDATE" then HP.RecordTraining() end
+    if event=="MERCHANT_SHOW" then HP.SetAmmoMerchant(true) end
+    if event=="MERCHANT_CLOSED" then HP.SetAmmoMerchant(false) end
     if event=="MERCHANT_SHOW" or event=="MERCHANT_UPDATE" then HP.RecordMerchant() end
+    if event=="MERCHANT_SHOW" or event=="MERCHANT_UPDATE" or event=="PLAYER_MONEY"
+        or event=="BAG_UPDATE_DELAYED" or event=="PLAYER_EQUIPMENT_CHANGED" or event=="ITEM_DATA_LOAD_RESULT"
+        or event=="PLAYER_REGEN_ENABLED" then HP.RefreshAmmoRefill() end
     queueRefresh()
 end)

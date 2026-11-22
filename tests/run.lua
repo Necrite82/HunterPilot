@@ -289,6 +289,8 @@ do
     assert(combat.time.text=="Stillstehen · 0.5 s")
     stamp=stamp+.6;tick(.05)
     assert(combat.time.text=="Stillstehen" and combat.zone:IsShown() and combat.track.value==1)
+    handler(nil,"PLAYER_SWING",2.4,2)
+    assert(math.abs(HP.ShotFeedback()-.1)<.001)
     handler(nil,"STOP_AUTOREPEAT_SPELL")
     far,near=false,true
     handler(nil,"PLAYER_SWING",2,0)
@@ -323,6 +325,100 @@ do
     C_Spell.GetSpellInfo=oldSpellInfo
     GetNetStats,UnitDistanceSquared,CheckInteractDistance=nil,nil,nil
     stamp=savedStamp
+    handler(nil,"PLAYER_TARGET_CHANGED")
+end
+
+do
+    local strip=HunterPilotAdvisoryHUD
+    local savedStamp=stamp
+    local beforeExists,beforeCanAttack,beforeGUID,beforeName=UnitExists,UnitCanAttack,UnitGUID,UnitName
+    local hasPet=true
+    local selected,petTarget="Enemy-1","Enemy-2"
+    local activeAuras={}
+    function UnitExists(unit) if unit=="pet" then return hasPet end;return beforeExists(unit) end
+    function UnitCanAttack(_,unit) return unit=="target" or unit=="pettarget" or unit=="nameplate1" end
+    function UnitGUID(unit)
+        if unit=="target" then return selected end
+        if unit=="pettarget" or unit=="nameplate1" then return petTarget end
+        return beforeGUID(unit)
+    end
+    function UnitName(unit)
+        if unit=="nameplate1" or unit=="pettarget" then return "Räuber" end
+        return beforeName(unit)
+    end
+    function IsInInstance() return true,"party" end
+    function IsPlayerSpell(id) return id==883 end
+    function GetPetActionInfo(slot)
+        if slot==1 then return "Knurren",nil,false,false,true,true,2649 end
+    end
+    local oldAuras=C_UnitAuras
+    C_UnitAuras={GetUnitAuras=function(unit,filter)
+        assert(filter=="HARMFUL|PLAYER")
+        return unit=="nameplate1" and activeAuras or {}
+    end}
+    handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","cast1",14310)
+    HP.Render()
+    assert(strip.tiles.trap.mark.text=="…" and strip.tiles.growl:IsVisible() and strip.tiles.target:IsVisible())
+    activeAuras={{spellId=14308,expirationTime=stamp+10,auraInstanceID=19,sourceUnit="other"}}
+    handler(nil,"UNIT_AURA","nameplate1",{})
+    assert(HP.TrapAdvisory(stamp).guid==nil,"Another hunter's trap does not start a countdown")
+    activeAuras[1].sourceUnit="player"
+    handler(nil,"UNIT_AURA","nameplate1",{})
+    selected=petTarget
+    stamp=stamp+8
+    handler(nil,"PLAYER_TARGET_CHANGED")
+    assert(strip.tiles.trap.mark.text=="2s" and strip.tiles.trap.mark.textColor[1]==.96
+        and not strip.tiles.target:IsVisible())
+    activeAuras={}
+    handler(nil,"UNIT_AURA","nameplate1",{removedAuraInstanceIDs={19}})
+    HP.Render()
+    assert(not strip.tiles.trap:IsShown())
+    local trapDuration={}
+    C_UnitAuras.GetAuraDuration=function(_,instance)
+        if instance==20 then return trapDuration end
+    end
+    activeAuras={{spellId=14308,auraInstanceID=20,sourceUnit="player"}}
+    handler(nil,"NAME_PLATE_UNIT_ADDED","nameplate1")
+    HP.Render()
+    assert(strip.tiles.trap:IsVisible() and strip.tiles.trap.duration==trapDuration)
+    local trapCooldown=strip.tiles.trap.cooldown
+    trapCooldown.scripts.OnCooldownDone(trapCooldown)
+    HP.Render()
+    assert(not strip.tiles.trap:IsShown())
+    hasPet=false;HP.Render()
+    assert(strip.tiles.pet:IsVisible() and not strip.tiles.growl:IsVisible())
+    HP.db.petMissing=false;HP.Render()
+    assert(not strip.tiles.pet:IsVisible())
+    HP.db.petMissing=true
+    local ready=false
+    C_Spell.GetSpellCooldown=function(id)
+        if id==5384 and not ready then return {startTime=stamp-10,duration=30,modRate=1,isActive=true,isOnGCD=false} end
+        if id==3045 then return {startTime=stamp,duration=1,isActive=true,isOnGCD=true} end
+    end
+    HP.Render()
+    assert(strip.tiles[5384]:IsVisible() and strip.tiles[5384].mark.text=="20s" and not strip.tiles[3045]:IsVisible())
+    HP.db.cooldownSpells[5384]=false;HP.Render()
+    assert(not strip.tiles[5384]:IsVisible())
+    HP.db.cooldownSpells[5384]=true
+    ready=true;HP.Render()
+    assert(not strip.tiles[5384]:IsVisible())
+    local duration={}
+    C_Spell.GetSpellCooldownDuration=function(id,ignoreGCD)
+        if id==5384 and ignoreGCD then return duration end
+    end
+    handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","cast2",5384)
+    HP.Render()
+    assert(strip.tiles[5384]:IsVisible() and strip.tiles[5384].duration==duration)
+    local cooldown=strip.tiles[5384].cooldown
+    cooldown.scripts.OnCooldownDone(cooldown)
+    HP.Render()
+    assert(not strip.tiles[5384]:IsVisible())
+    C_Spell.GetSpellCooldown,C_Spell.GetSpellCooldownDuration=nil,nil
+    UnitExists,UnitCanAttack,UnitGUID,UnitName=beforeExists,beforeCanAttack,beforeGUID,beforeName
+    C_UnitAuras=oldAuras
+    IsInInstance,IsPlayerSpell,GetPetActionInfo=nil,nil,nil
+    stamp=savedStamp
+    HP.ResetAdvisories()
     handler(nil,"PLAYER_TARGET_CHANGED")
 end
 
@@ -502,6 +598,44 @@ function GetMerchantItemInfo(i)
 end
 handler(nil,"MERCHANT_SHOW")
 assert(HP.db.vendors[2519].unit==2.25)
+do
+    local bought={}
+    local price=450
+    local vendorOffer=GetMerchantItemInfo
+    local money=10000
+    function GetMoney() return money end
+    function GetMerchantItemMaxStack() return 200 end
+    function GetMerchantItemInfo(i)
+        return "Test",nil,i==1 and price or 800,200,-1,true,false
+    end
+    function BuyMerchantItem(index,units)
+        assert(index==1 and units==200)
+        bought[#bought+1]=units
+        carried[2519]=carried[2519]+units
+    end
+    MerchantFrame=CreateFrame("Frame",nil,UIParent)
+    carried[2519]=720
+    handler(nil,"MERCHANT_SHOW")
+    local strip=HunterPilotAdvisoryHUD
+    assert(strip.refill:IsVisible() and strip.refill.text:find("600 Schuss kaufen",1,true))
+    assert(HP.AmmoRefillOffer().total==1350)
+    price=500
+    strip.refill.scripts.OnClick(strip.refill)
+    assert(#bought==0 and HP.AmmoRefillOffer().total==1500,"Price changes must be reconfirmed")
+    money=900;handler(nil,"PLAYER_MONEY")
+    assert(not HP.AmmoRefillOffer().affordable)
+    strip.refill.scripts.OnClick(strip.refill)
+    assert(#bought==0)
+    money=10000;handler(nil,"PLAYER_MONEY")
+    strip.refill.scripts.OnClick(strip.refill)
+    assert(#bought==3 and not HP.AmmoRefillOffer() and carried[2519]==1320)
+    local stale={id=2519,amount=600,total=1500}
+    handler(nil,"MERCHANT_CLOSED")
+    HP.BuyAmmoRefill(stale)
+    assert(#bought==3 and not strip.refill:IsVisible())
+    GetMerchantItemInfo=vendorOffer
+    MerchantFrame,GetMoney,GetMerchantItemMaxStack,BuyMerchantItem,carried[2519]=nil,nil,nil,nil,nil
+end
 Auctionator={API={v1={GetAuctionPriceByItemID=function(_,id) return id==3033 and 2 or 3 end}}}
 setup=HP.RangedSetup()
 assert(setup.refill.id==3033 and setup.refill.priceSource.name=="Auctionator-Scan")
@@ -629,6 +763,26 @@ click(buttonByText("Lösen"),"Lösen")
 assert(HP.db.lockCombatHUD and combatLine.anchor[4]==12 and combatLine.anchor[5]==-60)
 click(buttonByText("Andocken"),"Andocken")
 HP.db.combatPosition=nil
+local alerts=HunterPilotAdvisoryHUD
+assert(alerts.anchor[2]==HunterPilotHUD)
+click(buttonByText("Leiste lösen"),"Leiste lösen")
+assert(alerts:IsVisible() and alerts.preview:IsShown() and alerts.mouseEnabled)
+alerts.scripts.OnDragStart(alerts)
+alerts:SetPoint("TOP",UIParent,"TOP",5,-100)
+alerts.scripts.OnDragStop(alerts)
+assert(HP.db.advisoriesPosition[4]==-100)
+click(buttonByText("Fixieren"),"Fixieren")
+assert(HP.db.lockAdvisories and not alerts.preview:IsShown() and not alerts.mouseEnabled)
+click(buttonByText("Leiste andocken"),"Leiste andocken")
+assert(alerts.anchor[2]==HunterPilotHUD)
+click(buttonByText("Konfigurieren"),"Konfigurieren")
+local trapOption=rowByTitle("[x] Eisfallenwache")
+assert(trapOption)
+trapOption.scripts.OnClick(trapOption)
+assert(not HP.db.freezeWatch and rowByTitle("[ ] Eisfallenwache"))
+rowByTitle("[ ] Eisfallenwache").scripts.OnClick(rowByTitle("[ ] Eisfallenwache"))
+assert(HP.db.freezeWatch and rowByTitle("[x] Totstellen"))
+click(buttonByText("Einklappen"),"Einklappen")
 HP.Open("training")
 click(buttonByText("Alle Ränge"),"Alle Ränge")
 assert(rowByTitle("Beißen · Rang 1"),"All ranks includes ranks the pet already knows")
@@ -656,6 +810,21 @@ assert(HunterPilotMap:IsShown() and HunterPilotMap.spot.name==spots[1].name)
 assert(HunterPilotMap.strata=="FULLSCREEN_DIALOG" and HunterPilotMap.raised)
 assert(rowByTitle(spots[1].name)==teacher and bite.control.text=="Lehrtiere ausblenden",
     "Opening a map keeps the rank expanded and the page in place")
+local learnedRanks=HP.db.training
+HP.db.training={}
+HP.Render()
+click(buttonByText("Rang merken"),"Rang merken")
+local goal=HP.db.tameRank
+assert(goal.spell==17255 and goal.pet=="Mithril")
+local teacherRanks=HP.WildRanks(spots[1].creatureID)
+assert(HP.PinnedTameRank(teacherRanks).spell==17255)
+GameTooltip.lines={}
+HP.AddBeastTooltip(GameTooltip,spots[1].creatureID)
+assert(table.concat(GameTooltip.lines,"\n"):find("Zähmziel · Beißen · Rang 2 · Mithril",1,true))
+click(buttonByText("Ziel lösen"),"Ziel lösen")
+assert(not HP.PinnedTameRank(teacherRanks))
+HP.db.training=learnedRanks
+HP.Render()
 local draw=HP.DrawZoneMap
 HP.DrawZoneMap=function() error("Simulated map texture failure") end
 click(teacher.control,"Auf Karte zeigen")
@@ -774,6 +943,12 @@ assert(fallback.id==117 and market=="sell")
 HP.Open("settings")
 click(rowByTitle("Futter für die Mini-Anzeige").control,"Futter wählen")
 assert(#HP.PetFoods()==1)
+local foodRow=rowByTitle("Dörrfleisch")
+foodRow.scripts.OnClick(foodRow,"RightButton")
+assert(HP.db.protectedFood[117] and not care:GetAttribute("target-item1"))
+foodRow=rowByTitle("Dörrfleisch")
+foodRow.scripts.OnClick(foodRow,"RightButton")
+assert(not HP.db.protectedFood[117] and care:GetAttribute("target-item1")=="item:117")
 click(rowByTitle("Dörrfleisch").control,"Auswählen")
 assert(HP.db.petFood==117 and not HP.db.autoPetFood and care:GetAttribute("type1")=="spell" and care:GetAttribute("spell1")==6991)
 assert(care:GetAttribute("target-item1")=="item:117")

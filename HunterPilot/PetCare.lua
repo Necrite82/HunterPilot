@@ -43,7 +43,7 @@ function HP.PetFoods()
     return foods
 end
 
-function HP.SelectPetFood(foods, manualID, auto)
+function HP.SelectPetFood(foods, manualID, auto,protected)
     if not auto then
         for _,item in ipairs(foods) do if item.id==manualID then return item,"manual" end end
         return
@@ -51,11 +51,13 @@ function HP.SelectPetFood(foods, manualID, auto)
     local best, market
     for _,key in ipairs({"ah","sell"}) do
         for _,item in ipairs(foods) do
-            if item[key] and (not best or item[key]<best[key]) then best=item;market=key end
+            if (not protected or not protected[item.id]) and item[key] and (not best or item[key]<best[key]) then
+                best=item;market=key
+            end
         end
         if best then return best,market end
     end
-    return foods[1],"unknown"
+    for _,item in ipairs(foods) do if not protected or not protected[item.id] then return item,"unknown" end end
 end
 
 function HP.NewPetCare(parent)
@@ -77,7 +79,8 @@ end
 function HP.UpdatePetCare(button, pet)
     if Call(InCombatLockdown)==true then return end
     local foods=pet and not pet.dead and HP.PetFoods() or {}
-    local choice,market=HP.SelectPetFood(foods,HP.db.petFood,HP.db.autoPetFood)
+    local choice,market=HP.SelectPetFood(foods,HP.db.petFood,HP.db.autoPetFood,
+        HP.db.foodProtection and HP.db.protectedFood)
     local item=choice and ("item:"..choice.id)
     local feed=button:GetAttribute("state-feeding")=="ready" and item or nil
     if button:GetAttribute("selected-food")~=item then button:SetAttribute("selected-food",item) end

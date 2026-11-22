@@ -185,28 +185,34 @@ function HP.RangedSetup()
     return result
 end
 
--- Record only offers actually visible in the merchant window, with the stack size and position.
+local function merchantItemID(index)
+    local id=Number(Call(GetMerchantItemID,index))
+    if id then return id end
+    local link=Text(Call(GetMerchantItemLink,index))
+    return link and tonumber(link:match("item:(%d+)"))
+end
+
+local function merchantItemOffer(index)
+    local name,_,price,quantity,available,usable,extended=Call(GetMerchantItemInfo,index)
+    local info=Call(C_MerchantFrame and C_MerchantFrame.GetItemInfo,index)
+    if type(info)=="table" then
+        return Number(info.price),Number(info.stackCount),Number(info.numAvailable),
+            HP.Read(info.hasExtendedCost),HP.Read(info.isPurchasable),Text(info.name)
+    end
+    return Number(price),Number(quantity),Number(available),extended,usable,Text(name)
+end
+
+-- Record offers from the visible merchant window with the stack size and position.
 function HP.RecordMerchant()
-    local items = Number(Call(GetMerchantNumItems))
-    if not items or items<1 then return end
+    local items = Number(Call(GetMerchantNumItems)) or 0
+    if items<1 then return end
     local map,x,y=HP.MapPosition()
     local name=Text(Call(UnitName,"npc")) or L("Vendor")
     local now=Number(Call(time)) or 0
     for i=1,math.min(items,400) do
-        local id=Number(Call(GetMerchantItemID,i))
-        if not id then
-            local link=Text(Call(GetMerchantItemLink,i))
-            id=link and tonumber(link:match("item:(%d+)"))
-        end
+        local id=merchantItemID(i)
         if ammoKind(id) then
-            local _,_,price,quantity,available,_,extended=Call(GetMerchantItemInfo,i)
-            if price==nil and C_MerchantFrame then
-                local info=Call(C_MerchantFrame.GetItemInfo,i)
-                if type(info)=="table" then
-                    price,quantity,available,extended=info.price,info.stackCount,info.numAvailable,info.hasExtendedCost
-                end
-            end
-            price,quantity,available=Number(price),Number(quantity),Number(available)
+            local price,quantity,available,extended=merchantItemOffer(i)
             if price and price>0 and quantity and quantity>0 and available~=0 and not extended then
                 local unit=price/quantity
                 local old=HP.db.vendors[id]
@@ -223,6 +229,73 @@ function HP.RecordMerchant()
             end
         end
     end
+end
+
+local merchantOpen,visit,quote,pending=false,0
+
+function HP.SetAmmoMerchant(open)
+    merchantOpen,visit,quote,pending=open,visit+1,nil,nil
+end
+
+local function refillQuote()
+    if not HP.db.ammoRefill or not merchantOpen or pending or Call(InCombatLockdown)==true
+        or type(BuyMerchantItem)~="function" or Call(MerchantFrame and MerchantFrame.IsShown,MerchantFrame)~=true then return end
+    local _,id,have=HP.AmmoStock()
+    local goal=HP.db.ammoRefillGoal
+    if not (id and have and have<goal) then return end
+    local items=Number(Call(GetMerchantNumItems)) or 0
+    for index=1,math.min(items,400) do
+        if merchantItemID(index)==id then
+            local price,stack,stock,extended,usable,name=merchantItemOffer(index)
+            local max=Number(Call(GetMerchantItemMaxStack,index))
+            local money=Number(Call(GetMoney))
+            if price and price>0 and stack and stack>0 and stock and stock~=0 and extended==false
+                and usable~=false and max and max>=stack and money then
+                local amount=math.ceil((goal-have)/stack)*stack
+                if stock>0 then amount=math.min(amount,math.floor(stock/stack)*stack) end
+                local limit=math.floor(max/stack)*stack
+                amount=math.min(amount,limit*20)
+                if amount<=0 then return end
+                local total=math.ceil(amount/stack*price)
+                return {index=index,id=id,visit=visit,amount=amount,total=total,have=have,
+                    limit=limit,stack=stack,price=price,affordable=money>=total,name=name or HP.ItemName(id)}
+            end
+        end
+    end
+end
+
+function HP.RefreshAmmoRefill()
+    quote=refillQuote()
+end
+
+function HP.AmmoRefillOffer()
+    return quote
+end
+
+function HP.BuyAmmoRefill(displayed)
+    if not displayed then return end
+    local current=refillQuote()
+    if not current or current.amount<=0 or not current.affordable or current.visit~=displayed.visit
+        or current.id~=displayed.id or current.amount~=displayed.amount or current.total~=displayed.total
+        or current.have~=displayed.have then
+        quote=current
+        return
+    end
+    pending,quote=true,nil
+    local left=current.amount
+    while left>0 and merchantOpen and visit==current.visit do
+        local amount=math.min(current.limit,left)
+        local price,stack,_,extended=merchantItemOffer(current.index)
+        if merchantItemID(current.index)~=current.id or price~=current.price or stack~=current.stack
+            or extended~=false or not pcall(BuyMerchantItem,current.index,amount) then break end
+        left=left-amount
+    end
+    local function unlock()
+        if visit~=current.visit then return end
+        pending=nil
+        HP.RefreshAmmoRefill()
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(1.2,unlock) else unlock() end
 end
 
 function HP.SourceText(source)

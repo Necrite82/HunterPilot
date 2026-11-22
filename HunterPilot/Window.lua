@@ -267,11 +267,11 @@ local function updateHUDAmmo(ammo)
     ammo.stock:SetText(text)
 end
 
-local function layoutCombatLine(hud)
-    local line=hud.combat
-    local detached=HP.db.combatDetached
+local function layoutDock(line)
+    local dock=line.dock
+    local detached=HP.db[dock.detached]
     local inCombat=HP.Call(InCombatLockdown)==true
-    local unlocked=detached and not HP.db.lockCombatHUD and not inCombat
+    local unlocked=detached and not HP.db[dock.locked] and not inCombat
     if line.dragging and (not unlocked or line.detached~=detached) then
         line:GetScript("OnDragStop")(line)
     end
@@ -279,10 +279,10 @@ local function layoutCombatLine(hud)
         if detached then
             local x,y=line:GetCenter()
             local screenX,screenY=UIParent:GetCenter()
-            position(line,"combatPosition","CENTER",x and screenX and x-screenX or 0,y and screenY and y-screenY or -140)
+            position(line,dock.position,"CENTER",x and screenX and x-screenX or 0,y and screenY and y-screenY or dock.fallback)
         else
             line:ClearAllPoints()
-            line:SetPoint("TOPLEFT",hud.ammo,"BOTTOMLEFT",0,-3)
+            line:SetPoint(dock.point,dock.anchor,dock.relative,dock.x,dock.y)
         end
         line.detached=detached
     end
@@ -291,6 +291,16 @@ local function layoutCombatLine(hud)
         line:EnableMouse(unlocked)
     end
     return unlocked
+end
+
+local function installDock(line,dock)
+    line.dock=dock
+    draggable(line,dock.position,function()
+        return not HP.db[dock.detached] or HP.db[dock.locked] or HP.Call(InCombatLockdown)==true
+    end)
+    line:SetScript("OnHide",function(self)
+        if self.dragging then self:GetScript("OnDragStop")(self) end
+    end)
 end
 
 local function rangeText(line,state,meters,lower,upper)
@@ -309,7 +319,7 @@ end
 local function updateHUDCombat(hud, checkRange)
     local line=hud.combat
     if checkRange then
-        local unlocked=layoutCombatLine(hud)
+        local unlocked=layoutDock(line)
         local enabled=HP.db.combatHUD and (line.detached or HP.db.hud)
         local state,meters,lower,upper
         if enabled then state,meters,lower,upper=HP.CombatRange() end
@@ -343,6 +353,149 @@ local function updateHUDCombat(hud, checkRange)
         line.zone:SetColorTexture(zoneColor[1],zoneColor[2],zoneColor[3],.55)
         line.zone:SetWidth(math.max(1,260*stop/duration))
     end
+end
+
+local function newAdvisoryStrip(hud)
+    local strip=surface("Frame",UIParent,"HunterPilotAdvisoryHUD")
+    strip:SetSize(276,32)
+    strip:SetFrameStrata("MEDIUM")
+    strip:SetFrameLevel(hud:GetFrameLevel()+2)
+    shade(strip,palette.side)
+    installDock(strip,{detached="advisoriesDetached",locked="lockAdvisories",position="advisoriesPosition",
+        point="BOTTOMLEFT",anchor=hud,relative="TOPLEFT",x=9,y=3,fallback=-80})
+    strip.preview=font(strip,"GameFontHighlightSmall",8,10,260)
+    strip.preview:SetText(L("Drag hunter alerts"))
+    strip.preview:SetJustifyH("CENTER")
+    strip.tiles={}
+    for _,key in ipairs({"trap","shot","pet","growl","target","tame",5384,19263,3045}) do
+        local tile=surface("Frame",strip)
+        tile:SetSize(27,26)
+        tile:EnableMouse(true)
+        tile.art=tile:CreateTexture(nil,"ARTWORK")
+        tile.art:SetPoint("TOPLEFT",1,-1);tile.art:SetPoint("BOTTOMRIGHT",-1,1)
+        if type(key)=="number" or key=="trap" then
+            tile.cooldown=CreateFrame("Cooldown",nil,tile,"CooldownFrameTemplate")
+            tile.cooldown:SetAllPoints(tile.art)
+            tile.cooldown:SetScript("OnCooldownDone",function()
+                if key=="trap" then HP.FinishTrapTimer(tile.trap) else HP.UtilityCooldownDone(key) end
+            end)
+        end
+        tile.mark=tile:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")
+        tile.mark:SetPoint("BOTTOM",tile,"BOTTOM",0,2)
+        tile:SetScript("OnEnter",function(self) tooltip(self,self.tip) end)
+        tile:SetScript("OnLeave",hideTooltip)
+        strip.tiles[key]=tile
+    end
+    strip.refill=button(strip,260,22,"",function(self)
+        HP.BuyAmmoRefill(self.quote)
+        HP.Render()
+    end)
+    strip.refill:HookScript("OnEnter",function(self)
+        if self.quote then tooltip(self,{item=self.quote.id,detail=L("Refills the ammunition you have equipped.")}) end
+    end)
+    strip.refill:HookScript("OnLeave",hideTooltip)
+    strip:Hide()
+    return strip
+end
+
+local function advisoryTile(strip,key,spell,title,info,label,alert,duration)
+    local tile=strip.tiles[key]
+    strip.used=strip.used+1
+    tile.tip={title=title,detail=info}
+    tile.art:SetTexture(spell and HP.Call(C_Spell and C_Spell.GetSpellTexture,spell) or icon)
+    tile.mark:SetText(label or "")
+    tint(tile.mark,alert and palette.red or palette.gold)
+    if tile.index~=strip.used then
+        tile.index=strip.used
+        tile:ClearAllPoints()
+        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",4+(strip.used-1)*30,-3)
+    end
+    if tile.cooldown then
+        if duration and tile.duration~=duration and tile.cooldown.SetCooldownFromDurationObject then
+            tile.cooldown:SetCooldownFromDurationObject(duration)
+        end
+        tile.duration=duration
+        tile.cooldown:SetShown(duration~=nil)
+    end
+    tile.active=true
+    tile:Show()
+end
+
+local function updateAdvisoryStrip(hud)
+    local strip=hud.advisories
+    local unlocked=layoutDock(strip)
+    local enabled=HP.db.showAdvisories and (strip.detached or HP.db.hud)
+    if not enabled then strip:Hide();return end
+    local now=HP.Now()
+    strip.used=0
+    for _,tile in pairs(strip.tiles) do tile.active=false end
+    if not unlocked then
+        if HP.db.freezeWatch then
+            local trap,remaining=HP.TrapAdvisory(now)
+            if trap then
+                strip.tiles.trap.trap=trap
+                advisoryTile(strip,"trap",trap.spell,L("Freezing Trap watch"),
+                    trap.guid and (trap.name or L("Frozen enemy")) or L("Trap placed. Waiting for a confirmed freeze."),
+                    remaining and fmt("%ds",math.ceil(remaining)) or (not trap.guid and "…" or nil),
+                    remaining and remaining<=3,not remaining and trap.timer or nil)
+            end
+        end
+        local delay=HP.db.shotPractice and HP.ShotFeedback()
+        if delay then
+            advisoryTile(strip,"shot",75,L("Shot timing feedback"),fmt(L("Shot arrived %.2f s after the prediction."),delay),
+                delay<.05 and "OK" or fmt("+%.1f",delay),delay>.2)
+        end
+        local pet=HP.db.petMissing and HP.PetAvailability()
+        if pet then advisoryTile(strip,"pet",pet=="dead" and 982 or 883,L(pet=="dead" and "Pet is dead" or "Pet is missing"),nil,"!",true) end
+        if HP.db.petGrowl and HP.DungeonGrowl() then
+            advisoryTile(strip,"growl",2649,L("Growl is on in this instance"),nil,"!",true)
+        end
+        local target=HP.db.petTarget and HP.PetOtherTarget()
+        if target then advisoryTile(strip,"target",75,L("Pet targeting a different enemy"),HP.Text(target),"!",true) end
+        if HP.db.tameTracking and HP.db.tameRank then
+            local creature=HP.CreatureID(HP.Call(UnitGUID,"target"))
+            if creature and HP.Call(UnitPlayerControlled,"target")~=true and HP.Call(UnitIsDeadOrGhost,"target")~=true then
+                local rank,petName=HP.PinnedTameRank(HP.WildRanks(creature))
+                if rank then
+                    advisoryTile(strip,"tame",rank.spell,L("Pinned taming rank"),
+                        rank.name.." · "..fmt(L("Rank %d"),rank.rank)..(petName and (" · "..petName) or ""),"+")
+                end
+            end
+        end
+        if HP.db.utilityCooldowns then
+            for _,entry in ipairs(HP.UtilitySpells) do
+                local id=entry[1]
+                if HP.db.cooldownSpells[id] then
+                    local spell,remaining,duration=HP.UtilityCooldown(id,now)
+                    if spell then
+                        local seconds=remaining and math.ceil(remaining)
+                        local label=seconds and (seconds>=60 and fmt("%dm",math.ceil(seconds/60)) or fmt("%ds",seconds))
+                        advisoryTile(strip,id,spell,HP.SpellName(spell,L(entry[2])),
+                            remaining and fmt(L("%d sec"),seconds) or nil,label,false,duration)
+                    end
+                end
+            end
+        end
+    end
+    for _,tile in pairs(strip.tiles) do
+        if not tile.active then tile:Hide() end
+    end
+    local offer=not unlocked and HP.db.ammoRefill and HP.Call(InCombatLockdown)~=true and HP.AmmoRefillOffer()
+    local newHeight=(strip.used>0 and 32 or 0)+(offer and 28 or 0)
+    strip.preview:SetShown(unlocked)
+    strip:SetWidth((unlocked or offer) and 276 or math.max(32,strip.used*30+5))
+    strip:SetHeight(unlocked and 32 or math.max(28,newHeight))
+    strip.refill.quote=offer or nil
+    strip.refill:SetShown(not not offer)
+    if offer then
+        local y=strip.used>0 and -32 or -3
+        strip.refill:ClearAllPoints()
+        strip.refill:SetPoint("TOPLEFT",strip,"TOPLEFT",8,y)
+        strip.refill:SetText(fmt(L(offer.affordable and "Buy %d rounds · %s" or "%d rounds · %s (not enough money)"),
+            offer.amount,HP.Money(offer.total)))
+        strip.refill:SetEnabled(offer.affordable)
+    end
+    strip:SetShown(unlocked or newHeight>0)
 end
 
 local function hudVital(hud,y,height,label,color)
@@ -566,12 +719,8 @@ function HP.CreateUI()
     combat:SetFrameStrata("MEDIUM")
     combat:SetFrameLevel(hud:GetFrameLevel()+1)
     combat:SetSize(276,22)
-    draggable(combat,"combatPosition",function()
-        return not HP.db.combatDetached or HP.db.lockCombatHUD or HP.Call(InCombatLockdown)==true
-    end)
-    combat:SetScript("OnHide",function(self)
-        if self.dragging then self:GetScript("OnDragStop")(self) end
-    end)
+    installDock(combat,{detached="combatDetached",locked="lockCombatHUD",position="combatPosition",
+        point="TOPLEFT",anchor=ammo,relative="BOTTOMLEFT",x=0,y=-3,fallback=-140})
     combat.time=font(combat,"GameFontHighlightSmall",8,4,132)
     combat.range=font(combat,"GameFontHighlightSmall",140,4,128)
     combat.time:SetWordWrap(false)
@@ -593,18 +742,22 @@ function HP.CreateUI()
     combat.phaseNames={move="Move",hold="Stand still",stop="Stop moving"}
     combat.phaseColors={move=palette.green,hold=palette.gold,stop=palette.red}
     combat:Hide()
+    hud.advisories=newAdvisoryStrip(hud)
 
     local driver=CreateFrame("Frame",nil,UIParent)
     local animationElapsed,rangeElapsed=0,0
     driver:SetScript("OnUpdate",function(_,elapsed)
-        if not HP.db.combatHUD or (not HP.db.combatDetached and not HP.db.hud) then return end
+        local combatEnabled=HP.db.combatHUD and (HP.db.combatDetached or HP.db.hud)
+        local advisoriesEnabled=HP.db.showAdvisories and (HP.db.advisoriesDetached or HP.db.hud)
+        if not combatEnabled and not advisoriesEnabled then return end
         animationElapsed=animationElapsed+elapsed
         rangeElapsed=rangeElapsed+elapsed
         if animationElapsed<.05 then return end
         local checkRange=rangeElapsed>=.2
         if checkRange then rangeElapsed=0 end
         animationElapsed=0
-        updateHUDCombat(hud,checkRange)
+        if combatEnabled then updateHUDCombat(hud,checkRange) end
+        if advisoriesEnabled and checkRange then updateAdvisoryStrip(hud) end
     end)
 
     if Minimap then
@@ -629,7 +782,12 @@ local function row(title,detail,options)
         btn.title=font(btn,"GameFontHighlight",10,8,U.contentWidth-20)
         btn.detail=font(btn,"GameFontHighlightSmall",10,27,U.contentWidth-20)
         tint(btn.detail,palette.muted)
-        btn:SetScript("OnClick",function(self) if self.action then self.action() end end)
+        btn:RegisterForClicks("LeftButtonUp","RightButtonUp")
+        btn:SetScript("OnClick",function(self,mouse)
+            if mouse=="RightButton" then
+                if self.rightAction then self.rightAction() end
+            elseif self.action then self.action() end
+        end)
         btn:SetScript("OnEnter",function(self) if self.tip then tooltip(self,self.tip) end end)
         btn:SetScript("OnLeave",hideTooltip)
         U.rows[U.used]=btn
@@ -698,7 +856,7 @@ local function row(title,detail,options)
         btn.control.action=nil
     end
     btn:SetSize(rowWidth,height)
-    btn.action,btn.tip=not options.button and options.action or nil,options.tip
+    btn.action,btn.tip,btn.rightAction=not options.button and options.action or nil,options.tip,options.rightAction
     shade(btn,options.selected and palette.raised or palette.panel)
     if options.section then
         btn:SetBackdropColor(0,0,0,0)
@@ -706,6 +864,7 @@ local function row(title,detail,options)
     end
     btn:Show()
     U.y=U.y+height+6
+    return btn
 end
 
 local function section(title, detail)
@@ -920,6 +1079,20 @@ local function wishPage(pet)
     row(L("Remove dream pet"),nil,{button=L("Remove"),action=function() HP.db.wishPet=nil;HP.Render() end})
 end
 
+local function tamingPinRow(rank,petName)
+    if not HP.db.tameTracking or rank.hunterKnown then return end
+    local goal=HP.db.tameRank
+    local pinned=type(goal)=="table" and goal.spell==rank.spell and goal.pet==petName
+    row(rankTitle(rank),petName,{
+        inset=10,selected=pinned,
+        button=L(pinned and "Unpin taming rank" or "Pin taming rank"),
+        action=function()
+            HP.db.tameRank=not pinned and {spell=rank.spell,title=rankTitle(rank),pet=petName} or nil
+            HP.Render()
+        end,
+    })
+end
+
 local function planPage(pet)
     local hunterLevel=HP.Number(HP.Call(UnitLevel,"player"))
     local plan=HP.TrainingPlan(pet,hunterLevel,U.useActivePlan)
@@ -945,6 +1118,7 @@ local function planPage(pet)
         row(L("Next action"),fmt(L("Tame %s"),beast.spot.name),{
             button=L("Show on map"),action=function() HP.ShowMap(beast.spot,beast.spot.name) end,
         })
+        tamingPinRow(beast.ranks[1],plan.pet.name)
     elseif plan.trainer[1] then row(L("Next action"),L("Learn at the pet trainer").." · "..rankTitle(plan.trainer[1])) end
     if #plan.beasts>0 or #plan.practice>0 then
         section(L("Learn from wild beasts"),L(plan.pinned and "Use the teaching pet's abilities, then check Beast Training."
@@ -1026,6 +1200,12 @@ local function skillsPage(pet)
         b:Show()
     end
     U.y=36
+    local tamingGoal=HP.db.tameRank
+    if HP.db.tameTracking and type(tamingGoal)=="table" then
+        row(L("Pinned taming rank"),HP.Text(tamingGoal.title),{
+            button=L("Unpin taming rank"),action=function() HP.db.tameRank=nil;HP.Render() end,
+        })
+    end
     if U.trainingPlan then planPage(pet);return end
     if not pet then row(L("No active pet"));return end
     if U.trainingHelp then
@@ -1060,6 +1240,7 @@ local function skillsPage(pet)
             action=tame and function() U.skill=not expanded and rank.spell or nil;HP.Render() end,
         })
         if expanded then
+            if not (type(tamingGoal)=="table" and tamingGoal.spell==rank.spell) then tamingPinRow(rank,pet.name) end
             local spots=HP.TeachingSpots(rank,pet.ownerLevel)
             if #spots==0 then section(L("No confirmed location in the reference")) end
             for i=1,math.min(3,#spots) do locationRow(spots[i]) end
@@ -1242,6 +1423,64 @@ local function rangedPage()
     row(L("Ammo damage and bag speed are shown separately. Item requirements can still depend on the source."))
 end
 
+local function settingToggle(key,label,detail,onChange)
+    row((HP.db[key] and "[x] " or "[ ] ")..L(label),detail,{
+        selected=HP.db[key],action=function()
+            HP.db[key]=not HP.db[key]
+            if onChange then onChange() end
+            HP.Render()
+        end,
+    })
+end
+
+local function dockSettings(frame,docked,detached,attachButton,detachButton,locked,drag)
+    local dock=frame.dock
+    row(L(HP.db[dock.detached] and detached or docked),nil,{
+        button=L(HP.db[dock.detached] and attachButton or detachButton),
+        action=function()
+            if HP.Call(InCombatLockdown)==true then return end
+            HP.db[dock.detached]=not HP.db[dock.detached]
+            if HP.db[dock.detached] and not HP.db[dock.position] then HP.db[dock.locked]=false end
+            HP.Render()
+        end,
+    })
+    if HP.db[dock.detached] then
+        row(L(HP.db[dock.locked] and locked or drag),nil,{
+            button=L(HP.db[dock.locked] and "Unlock" or "Lock"),
+            action=function()
+                if HP.Call(InCombatLockdown)==true then return end
+                HP.db[dock.locked]=not HP.db[dock.locked]
+                HP.Render()
+            end,
+        })
+    end
+end
+
+local function ammoGoalSetting()
+    local owner=row(L("Ammo reserve"),L("Enter the desired number of rounds and press Enter."))
+    local edit=U.ammoGoalInput
+    if not edit then
+        edit=CreateFrame("EditBox",nil,U.body,"InputBoxTemplate")
+        U.ammoGoalInput=edit
+        edit:SetSize(92,24)
+        edit:SetAutoFocus(false)
+        edit:SetNumeric(true)
+        edit:SetMaxLetters(4)
+        edit:SetScript("OnEnterPressed",function(self)
+            local amount=self:GetNumber()
+            if amount>=1 and amount<=9999 then HP.db.ammoRefillGoal=amount end
+            self:ClearFocus()
+            HP.RefreshAmmoRefill()
+            HP.Render()
+        end)
+        edit:SetScript("OnEscapePressed",function(self) self:ClearFocus();HP.Render() end)
+    end
+    edit:ClearAllPoints()
+    edit:SetPoint("RIGHT",owner,"RIGHT",-12,0)
+    if not edit:HasFocus() then edit:SetText(tostring(HP.db.ammoRefillGoal)) end
+    edit:Show()
+end
+
 local function settingsPage()
     local food=HP.db.petFood and HP.ItemName(HP.db.petFood)
     local care=U.hud.care
@@ -1256,11 +1495,19 @@ local function settingsPage()
     row(L("Pet food for the mini display"),food or L("No food selected"),{
         button=L(U.showFood and "Hide food choices" or "Choose food"),action=function() U.showFood=not U.showFood;HP.Render() end,
     })
+    settingToggle("foodProtection","Protect food from automatic feeding")
     if U.showFood then
         local options=HP.PetFoods()
         if #options==0 then section(L("No confirmed food available in bags")) end
         for _,item in ipairs(options) do
-            row(item.name,nil,{button=L("Select food"),tip={item=item.id},action=function()
+            local protected=HP.db.protectedFood[item.id]
+            row(item.name,L(protected and "Protected from automatic feeding" or "Right-click to protect from automatic feeding"),{
+                button=L("Select food"),tip={item=item.id},
+                rightAction=function()
+                    if HP.Call(InCombatLockdown)==true then return end
+                    HP.db.protectedFood[item.id]=not protected and true or nil
+                    HP.Render()
+                end,action=function()
                 if HP.Call(InCombatLockdown)==true then return end
                 HP.db.petFood=item.id;HP.db.autoPetFood=false;U.showFood=nil;HP.Render()
             end})
@@ -1272,43 +1519,50 @@ local function settingsPage()
     end
     for _, item in ipairs({{"hud","Show hunter info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
         {"beastTooltips","Show taming abilities in tooltips"}}) do
-        local key=item[1]
-        row((HP.db[key] and "[x] " or "[ ] ")..L(item[2]),nil,{
-            selected=HP.db[key],action=function() HP.db[key]=not HP.db[key];HP.Render() end,
-        })
+        settingToggle(item[1],item[2])
     end
     section(L("Combat bar"),L("Move on green. Stand still on amber. Stop moving if the bar turns red."))
-    row((HP.db.combatHUD and "[x] " or "[ ] ")..L("Show combat info"),nil,{
-        selected=HP.db.combatHUD,action=function() HP.db.combatHUD=not HP.db.combatHUD;HP.Render() end,
-    })
+    settingToggle("combatHUD","Show combat info")
     if HP.db.combatHUD then
-        row(L(HP.db.combatDetached and "Combat bar detached" or "Combat bar docked"),nil,{
-            button=L(HP.db.combatDetached and "Dock combat bar" or "Detach combat bar"),
-            action=function()
-                if HP.Call(InCombatLockdown)==true then return end
-                HP.db.combatDetached=not HP.db.combatDetached
-                if HP.db.combatDetached and not HP.db.combatPosition then HP.db.lockCombatHUD=false end
-                HP.Render()
-            end,
-        })
-        if HP.db.combatDetached then
-            row(L(HP.db.lockCombatHUD and "Combat bar locked" or "Drag combat bar"),nil,{
-                button=L(HP.db.lockCombatHUD and "Unlock" or "Lock"),
-                action=function()
-                    if HP.Call(InCombatLockdown)==true then return end
-                    HP.db.lockCombatHUD=not HP.db.lockCombatHUD
-                    HP.Render()
-                end,
-            })
+        dockSettings(U.hud.combat,"Combat bar docked","Combat bar detached","Dock combat bar","Detach combat bar",
+            "Combat bar locked","Drag combat bar")
+    end
+    section(L("Hunter alerts"))
+    settingToggle("showAdvisories","Show hunter alerts")
+    if HP.db.showAdvisories then
+        dockSettings(U.hud.advisories,"Hunter alerts docked","Hunter alerts detached","Dock alerts","Detach alerts",
+            "Hunter alerts locked","Drag hunter alerts")
+    end
+    row(L("Choose alerts"),nil,{
+        button=L(U.showAdvisoryOptions and "Collapse" or "Configure"),
+        action=function() U.showAdvisoryOptions=not U.showAdvisoryOptions;HP.Render() end,
+    })
+    if U.showAdvisoryOptions then
+        for _,entry in ipairs(HP.AdvisoryOptions) do
+            settingToggle(entry[1],entry[2],nil,entry[1]=="ammoRefill" and HP.RefreshAmmoRefill or nil)
+        end
+        if HP.db.ammoRefill then ammoGoalSetting() end
+        if HP.db.utilityCooldowns then
+            for _,entry in ipairs(HP.UtilitySpells) do
+                local id,name=entry[1],HP.SpellName(entry[1],L(entry[2]))
+                row((HP.db.cooldownSpells[id] and "[x] " or "[ ] ")..name,nil,{
+                    selected=HP.db.cooldownSpells[id],inset=10,
+                    action=function() HP.db.cooldownSpells[id]=not HP.db.cooldownSpells[id];HP.Render() end,
+                })
+            end
         end
     end
     row(L("Reset window positions"),nil,{action=function()
         if HP.Call(InCombatLockdown)==true then return end
-        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition,HP.db.combatPosition=nil,nil,nil,nil
+        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition=nil,nil,nil
         position(U.window,"windowPosition","CENTER",0,0)
         position(U.hud,"hudPosition","BOTTOM",0,178)
         if U.map then position(U.map,"mapPosition","CENTER",32,16) end
-        if HP.db.combatDetached then position(U.hud.combat,"combatPosition","CENTER",0,-140) end
+        for _,frame in ipairs({U.hud.combat,U.hud.advisories}) do
+            local dock=frame.dock
+            HP.db[dock.position]=nil
+            if frame.detached then position(frame,dock.position,"CENTER",0,dock.fallback) end
+        end
     end})
 end
 
@@ -1383,6 +1637,7 @@ local function renderHUD(pet)
     updateHUDPrediction(hud)
     updateHUDAmmo(hud.ammo)
     updateHUDCombat(hud,true)
+    updateAdvisoryStrip(hud)
 end
 
 function HP.Render()
@@ -1392,6 +1647,9 @@ function HP.Render()
     if U.mini then U.mini:SetShown(HP.db.minimap) end
     renderHUD(pet)
     if not U.window:IsShown() then return end
+    if U.ammoGoalInput and (U.page~="settings" or not U.showAdvisoryOptions or not HP.db.ammoRefill) then
+        U.ammoGoalInput:Hide()
+    end
     if U.lastPage~=U.page then
         U.scroll:SetVerticalScroll(0);U.lastPage=U.page
     end

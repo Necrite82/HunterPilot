@@ -5,6 +5,7 @@ local mainHand,ranged=swingType and swingType.MainHand or 0,swingType and swingT
 local timers={}
 local autoShot=false
 local moving
+local shotFeedback
 local metersPerYard=.9144
 
 local function stopWindow()
@@ -19,7 +20,14 @@ function HP.RecordSwing(duration,kind)
     if kind~=ranged and kind~=mainHand then return end
     duration=Number(duration)
     if duration and duration>0 then
-        timers[kind]={duration=duration,ends=HP.Now()+duration,
+        local now=HP.Now()
+        if kind==ranged and autoShot and HP.db.shotPractice then
+            local expected=timers[ranged]
+            local late=expected and now-expected.ends
+            shotFeedback=late and late<=expected.duration*2 and late>=-.25
+                and {seconds=math.max(0,late),ends=now+3} or nil
+        end
+        timers[kind]={duration=duration,ends=now+duration,
             stop=kind==ranged and math.min(duration,stopWindow()) or nil}
     else
         timers[kind]=nil
@@ -32,7 +40,11 @@ function HP.SetAutoShot(enabled)
 end
 
 function HP.ResetSwingTimers()
-    timers={}
+    timers,shotFeedback={},nil
+end
+
+function HP.ShotFeedback()
+    if shotFeedback and shotFeedback.ends>HP.Now() then return shotFeedback.seconds end
 end
 
 function HP.SetMoving(state)

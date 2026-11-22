@@ -52,6 +52,12 @@ function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
     if not ranks and not disputed and not showMissing and not beast and not HP.Reference.teachers[creatureID] then return end
     tooltip:AddLine(" ")
     tooltip:AddLine("HunterPilot · "..L("Skills from taming"),.94,.82,.54)
+    local pinned,petName=HP.PinnedTameRank(ranks)
+    if pinned then
+        local goal=L("Taming goal · %s"):format(pinned.name.." · "..L("Rank %d"):format(pinned.rank))
+        if petName then goal=goal.." · "..petName end
+        tooltip:AddLine(goal,.94,.82,.54,true)
+    end
     if not ranks and not disputed then
         tooltip:AddLine(HP.TamingStatus(creatureID),.70,.73,.76,true)
     end

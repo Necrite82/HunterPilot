@@ -115,10 +115,18 @@ function HP.WildRanks(creatureID)
         elseif compatible and level and level>0 and level<rank.level then status="later"
         elseif compatible and level and level>=rank.level and complete then status=petRank and "lower" or "missing"
         else status="unknown" end
-        result[#result+1]={key=group.key,name=HP.SpellName(rank.spell,group.name),rank=rank.rank,hunterKnown=hunterKnows(rank),
+        result[#result+1]={key=group.key,spell=rank.spell,name=HP.SpellName(rank.spell,group.name),rank=rank.rank,hunterKnown=hunterKnows(rank),
             petStatus=status,petRank=petRank,level=rank.level}
     end
     return result
+end
+
+function HP.PinnedTameRank(ranks)
+    local goal=HP.db.tameRank
+    if not HP.db.tameTracking or type(goal)~="table" then return end
+    for _,rank in ipairs(ranks or {}) do
+        if rank.spell==goal.spell and not rank.hunterKnown then return rank,HP.Text(goal.pet) end
+    end
 end
 
 local function trainingCost(rank, group, already, cost)
