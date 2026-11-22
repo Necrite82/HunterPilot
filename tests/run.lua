@@ -38,6 +38,7 @@ function methods:SetPoint(...) self.anchor={...} end
 function methods:SetSize(w,h) self.width=w;self.height=h end
 function methods:SetHeight(h) self.height=h end
 function methods:SetTexture(file) self.file=file end
+function methods:SetTexCoord(...) self.coords={...} end
 function methods:SetAttribute(key,value) self.attributes[key]=value end
 function methods:GetAttribute(key) return self.attributes[key] end
 function RegisterStateDriver(frame, id)
@@ -72,6 +73,10 @@ function UnitCreatureFamily() return petFamily end
 function UnitExists(unit) return unit=="pet" and guid~=nil end
 function UnitLevel(unit) return unit=="pet" and petLevel or level end
 function UnitGUID() return guid end
+function SetPortraitTexture(texture,unit)
+    assert(unit=="pet")
+    texture:SetTexture("portrait:"..guid)
+end
 function GetPetExperience() return xp,goal end
 local health=450
 function UnitHealth() return health end
@@ -81,10 +86,11 @@ function UnitPower() return 32 end
 function UnitPowerMax() return 100 end
 function UnitRangedDamage() return 2.5 end
 function UnitFactionGroup() return "Alliance" end
+local mood,damagePercentage,loyaltyRate=3,125,1
 C_PetInfo={
     GetPetLoyalty=function() return "Verlässlich" end,
     GetPetTrainingPoints=function() return 30,12 end,
-    GetPetHappiness=function() return 3,125,1 end,
+    GetPetHappiness=function() return mood,damagePercentage,loyaltyRate end,
 }
 C_StableInfo={GetActivePetList=function()
     return {{name="Mithril",familyName="Wolf",level=petLevel,loyaltyLevel=4,petNumber=stablePetNumber,creatureID=stableCreatureID}}
@@ -144,6 +150,21 @@ HunterPilotDB={ammoHUD=false,ammoPosition={"CENTER","CENTER",25,25}}
 handler(nil,"PLAYER_LOGIN")
 assert(HunterPilotWindow and HunterPilotHUD:IsShown() and HunterPilotMinimap:IsShown())
 assert(HP.pet.rank==4 and HP.pet.points==18 and HP.pet.mood==3)
+assert(HunterPilotHUD.label.text=="Mithril" and HunterPilotHUD.portrait.file=="portrait:Pet-1")
+assert(HunterPilotHUD.loyalty.track.value==4 and HunterPilotHUD.loyalty.track.range[2]==6)
+assert(HunterPilotHUD.loyalty.label.text=="Treue 4/6")
+HunterPilotHUD.loyalty.scripts.OnEnter(HunterPilotHUD.loyalty)
+assert(GameTooltip.lines[1]=="Verlässlich\nStufe 4 von 6")
+assert(HunterPilotHUD.happiness:IsVisible() and HunterPilotHUD.happiness.art.coords[1]==0)
+HunterPilotHUD.happiness.scripts.OnEnter(HunterPilotHUD.happiness)
+assert(GameTooltip.lines[1]=="Glücklich (höchste Stufe)\n125 % des normalen Schadens\nTreue steigt")
+mood,damagePercentage,loyaltyRate=2,100,0;handler(nil,"UNIT_HAPPINESS","pet")
+assert(HunterPilotHUD.happiness.art.coords[1]==.1875)
+mood,damagePercentage,loyaltyRate=1,75,-1;handler(nil,"UNIT_HAPPINESS","pet")
+assert(HunterPilotHUD.happiness.art.coords[1]==.375)
+HunterPilotHUD.happiness.scripts.OnEnter(HunterPilotHUD.happiness)
+assert(GameTooltip.lines[1]=="Unglücklich\n75 % des normalen Schadens\nTreue sinkt")
+mood,damagePercentage,loyaltyRate=3,125,1;handler(nil,"UNIT_HAPPINESS","pet")
 local ammoPanel=HunterPilotHUD.ammo
 assert(ammoPanel:IsVisible() and ammoPanel.parent==HunterPilotHUD and ammoPanel.stock.text=="Pfeile: 41 · ~2 Min.")
 assert(not HunterPilotAmmoHUD and HP.db.ammoHUD==nil and HP.db.ammoPosition==nil)
@@ -202,6 +223,7 @@ assert(HP.session.last==75 and HP.session.total==75 and HP.XPRate(HP.session,160
 assert(HunterPilotHUD.bar.value==175)
 assert(HunterPilotHUD.bar.label.parent==HunterPilotHUD.bar and HunterPilotHUD.bar.width==HunterPilotHUD.power.width)
 assert(HunterPilotHUD.bar.label.text=="175 / 500 EP · 35%")
+assert(HunterPilotHUD.label.text=="Mithril")
 assert(HunterPilotHUD.eta:IsVisible() and HunterPilotHUD.eta.text=="Ca. 5 Min. bis zum Levelaufstieg")
 assert(HunterPilotHUD.health.value==450 and HunterPilotHUD.health.label.text=="Leben 450 / 600")
 assert(HunterPilotHUD.power.value==32 and HunterPilotHUD.power.label.text=="Fokus 32 / 100")
@@ -235,9 +257,11 @@ guid="Pet-2";handler(nil,"UNIT_PET","player")
 assert(HP.session.total==0 and HP.session.last==nil)
 guid=nil;handler(nil,"UNIT_PET","player")
 assert(not HP.pet and not HP.session and HunterPilotHUD:IsShown())
-assert(ammoPanel:IsVisible() and not HunterPilotHUD.health:IsShown() and HunterPilotHUD.height==80)
+assert(ammoPanel:IsVisible() and not HunterPilotHUD.health:IsShown() and HunterPilotHUD.height==76)
+assert(not HunterPilotHUD.happiness:IsVisible() and not HunterPilotHUD.loyalty:IsVisible())
 guid="Pet-2";handler(nil,"UNIT_PET","player")
-assert(HunterPilotHUD.health:IsVisible() and ammoPanel:IsVisible() and HunterPilotHUD.height<=192)
+assert(HunterPilotHUD.health:IsVisible() and ammoPanel:IsVisible() and HunterPilotHUD.height<=188)
+assert(HunterPilotHUD.portrait.file=="portrait:Pet-2")
 
 function GetCraftDisplaySkillLine() return "Verzauberkunst" end
 function GetNumCrafts() return 1 end

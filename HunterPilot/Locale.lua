@@ -1,7 +1,10 @@
 local _, HP = ...
 local german = GetLocale and GetLocale() == "deDE"
 local de = {
-    Ammo="Munition", ["Hunter info"]="Jägerinfo", ["Show hunter info"]="Jägerinfo einblenden",
+    Ammo="Munition", ["Show hunter info"]="Jägerinfo einblenden", ["Pet loyalty"]="Treue",
+    ["Loyalty rank unavailable"]="Treuestufe derzeit nicht lesbar",
+    ["%d%% of normal damage"]="%d %% des normalen Schadens",
+    ["Loyalty increasing"]="Treue steigt", ["Loyalty decreasing"]="Treue sinkt",
     ["No compatible ranged weapon"]="Keine passende Fernkampfwaffe ausgerüstet",
     ["Ammo data unavailable"]="Munitionsdaten noch nicht verfügbar",
     ["Ammo count unavailable"]="Munitionsvorrat gerade nicht lesbar",

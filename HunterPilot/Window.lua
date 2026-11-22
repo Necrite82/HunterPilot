@@ -293,6 +293,30 @@ local function paintHUDXP(track, pet)
     end
 end
 
+local function updatePetPortrait(hud)
+    if U.pet then HP.Call(SetPortraitTexture,hud.portrait,"pet")
+    else hud.portrait:SetTexture(icon) end
+end
+
+local function updateHUDPetStatus(hud, pet)
+    local rank=pet and pet.rank
+    hud.loyalty:SetShown(pet~=nil)
+    hud.loyalty.track:SetValue(rank or 0)
+    hud.loyalty.label:SetText(L("Pet loyalty").." "..(rank and (rank.."/6") or "—"))
+
+    local mood=pet and pet.mood
+    local happiness=hud.happiness
+    happiness:SetShown(pet~=nil)
+    if mood==1 or mood==2 or mood==3 then
+        local left=(3-mood)*.1875
+        happiness.art:SetTexture("Interface\\PetPaperDollFrame\\UI-PetHappiness")
+        happiness.art:SetTexCoord(left,left+.1875,0,.359375)
+    else
+        happiness.art:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+        happiness.art:SetTexCoord(0,1,0,1)
+    end
+end
+
 function HP.Open(page)
     if not U.window then return end
     U.page=page or U.page
@@ -351,30 +375,76 @@ function HP.CreateUI()
 
     local hud=surface("Button",UIParent,"HunterPilotHUD")
     U.hud=hud
-    hud:SetSize(294,192);hud:SetFrameStrata("MEDIUM")
+    hud:SetSize(294,188);hud:SetFrameStrata("MEDIUM")
     draggable(hud,"hudPosition",function() return HP.db.lockHUD or HP.Call(InCombatLockdown)==true end)
     position(hud,"hudPosition","BOTTOM",0,178)
     hud:SetScript("OnClick",function() HP.Toggle() end)
-    local heading=font(hud,"GameFontNormal",9,7,236)
-    heading:SetText(L("Hunter info"));tint(heading,palette.gold)
-    hud.label=font(hud,"GameFontHighlightSmall",9,27,236);hud.label:SetWordWrap(false)
-    hud.sub=font(hud,"GameFontDisableSmall",9,102,276);hud.sub:SetWordWrap(false)
-    hud.eta=font(hud,"GameFontHighlightSmall",9,118,226);hud.eta:SetWordWrap(false)
+    hud.portrait=hud:CreateTexture(nil,"ARTWORK")
+    hud.portrait:SetSize(28,28);hud.portrait:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-7)
+    hud.portrait:SetTexture(icon)
+    hud:RegisterUnitEvent("UNIT_PORTRAIT_UPDATE","pet")
+    hud:SetScript("OnEvent",updatePetPortrait)
+    hud.label=font(hud,"GameFontNormalLarge",44,12,190);hud.label:SetWordWrap(false)
+    tint(hud.label,{.94,.95,.98})
+    hud.eta=font(hud,"GameFontHighlightSmall",9,114,226);hud.eta:SetWordWrap(false)
     tint(hud.eta,palette.gold);hud.eta:Hide()
-    hud.health=hudVital(hud,44,19,L("Health"),palette.green)
-    hud.power=hudVital(hud,68,13,L("Focus"),{.92,.55,.26})
-    hud.bar=hudVital(hud,86,13,L("XP"),palette.gold)
+    hud.health=hudVital(hud,40,19,L("Health"),palette.green)
+    hud.power=hudVital(hud,64,13,L("Focus"),{.92,.55,.26})
+    hud.bar=hudVital(hud,82,13,L("XP"),palette.gold)
+    local loyalty=CreateFrame("Frame",nil,hud)
+    hud.loyalty=loyalty
+    loyalty:SetSize(191,14);loyalty:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-99)
+    loyalty:EnableMouse(true)
+    loyalty.label=font(loyalty,"GameFontHighlightSmall",0,0,90)
+    tint(loyalty.label,palette.muted)
+    loyalty.track=bar(loyalty,96)
+    loyalty.track:SetHeight(5);loyalty.track:SetPoint("TOPLEFT",loyalty,"TOPLEFT",91,-3)
+    loyalty.track:SetMinMaxValues(0,6)
+    for rank=1,5 do
+        local mark=loyalty.track:CreateTexture(nil,"OVERLAY")
+        mark:SetSize(1,5);mark:SetPoint("LEFT",loyalty.track,"LEFT",rank*16,0)
+        mark:SetColorTexture(palette.panel[1],palette.panel[2],palette.panel[3],1)
+    end
+    loyalty:SetScript("OnEnter",function(self)
+        local pet=U.pet
+        if not pet then return end
+        local rank=pet.rank
+        local detail=rank and fmt(L("Rank %d of 6"),rank) or L("Loyalty rank unavailable")
+        local name=pet.loyalty or (rank and HP.LoyaltyName(rank))
+        if name then detail=name.."\n"..detail end
+        tooltip(self,{title=L("Pet loyalty"),detail=detail})
+    end)
+    loyalty:SetScript("OnLeave",hideTooltip)
+
+    local happiness=CreateFrame("Frame",nil,hud)
+    hud.happiness=happiness
+    happiness:SetSize(21,20);happiness:SetPoint("TOPRIGHT",hud,"TOPRIGHT",-15,-65)
+    happiness:EnableMouse(true)
+    happiness.art=happiness:CreateTexture(nil,"ARTWORK")
+    happiness.art:SetAllPoints()
+    happiness:SetScript("OnEnter",function(self)
+        local pet=U.pet
+        if not pet then return end
+        local detail=HP.HappinessLabel(pet.mood)
+        if pet.damagePercentage then detail=detail.."\n"..fmt(L("%d%% of normal damage"),pet.damagePercentage) end
+        if pet.loyaltyRate and pet.loyaltyRate~=0 then
+            detail=detail.."\n"..L(pet.loyaltyRate>0 and "Loyalty increasing" or "Loyalty decreasing")
+        end
+        tooltip(self,{title=L("Happiness"),detail=detail})
+    end)
+    happiness:SetScript("OnLeave",hideTooltip)
+
     hud.wish=button(hud,46,20,L("Goal"),function()
         local project=HP.db.wishPet
         local spot=project and not project.guid and not project.petNumber and HP.WishSpot(project)
         if spot then HP.ShowMap(spot,project.name) else HP.Open(hud.wishPage or "wish") end
     end)
-    hud.wish:SetPoint("TOPRIGHT",hud,"TOPRIGHT",-9,-133)
+    hud.wish:SetPoint("TOPRIGHT",hud,"TOPRIGHT",-9,-129)
     hud.food=button(hud,124,21,L("Find pet food"),function()
         U.foodSources=true
         HP.Open("pet")
     end)
-    hud.food:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-133)
+    hud.food:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-129)
     hud.food:Hide()
     hud:SetScript("OnUpdate",function(self,elapsed)
         self.predictionElapsed=(self.predictionElapsed or 0)+elapsed
@@ -384,7 +454,8 @@ function HP.CreateUI()
         updateHUDAmmo(self.ammo)
     end)
     hud:SetScript("OnEnter",function(self)
-        tooltip(self,{title=U.pet and U.pet.name,detail=xpText(U.pet).."\n"..L("Drag the HUD with the left mouse button when unlocked. Click to open HunterPilot.")})
+        local detail=self.detail and self.detail~="" and (self.detail.."\n") or ""
+        tooltip(self,{title=U.pet and U.pet.name,detail=detail..L("Drag the HUD with the left mouse button when unlocked. Click to open HunterPilot.")})
     end)
     hud:SetScript("OnLeave",hideTooltip)
     hud:Hide()
@@ -393,7 +464,7 @@ function HP.CreateUI()
     hud.ammo=ammo
     shade(ammo,palette.side)
     ammo:SetSize(276,27)
-    ammo:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-157)
+    ammo:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-153)
     ammo:SetScript("OnClick",function() HP.Open("ranged") end)
     ammo.stock=font(ammo,"GameFontHighlightSmall",8,5,260);ammo.stock:SetWordWrap(false)
     ammo.track=bar(ammo,260)
@@ -1103,7 +1174,6 @@ local function renderHUD(pet)
             hud.power:SetShown(showPet)
             hud.bar:SetShown(showPet)
             hud.bar.label:SetShown(showPet)
-            hud.sub:SetShown(showPet)
         end
         if not hud.care then
             local care=HP.NewPetCare(hud)
@@ -1125,7 +1195,7 @@ local function renderHUD(pet)
         hud.care:SetShown(pet~=nil)
         HP.UpdatePetCare(hud.care,pet)
         local showFood=hud.care.noFood==true
-        local ammoY=showPet and ((project or showFood) and 157 or 135) or 45
+        local ammoY=showPet and ((project or showFood) and 153 or 131) or 41
         if hud.ammoY~=ammoY then
             hud.ammoY=ammoY
             hud.ammo:ClearAllPoints()
@@ -1137,11 +1207,15 @@ local function renderHUD(pet)
     local catchingUp=HP.WishMatches(project,pet) and pet.level and pet.ownerLevel and pet.level<pet.ownerLevel
     hud.wishPage=catchingUp and "catchup" or "wish"
     hud.wish:SetText(catchingUp and L("XP") or project and not project.petNumber and not project.guid and L("Map") or L("Goal"))
-    local name=pet and (pet.name..(pet.level and (" · "..fmt(L("Level %d"),pet.level)) or ""))
-    hud.label:SetText(name or L("No active pet"))
+    local portraitPet=pet and (pet.guid or pet.name)
+    if hud.portraitPet~=portraitPet then
+        hud.portraitPet=portraitPet
+        updatePetPortrait(hud)
+    end
+    hud.label:SetText(pet and pet.name or L("No active pet"))
     local extra=pet and HP.session and HP.session.last and fmt(L("+%s XP"),num(HP.session.last))
-    local detail=project and fmt(L("Dream pet · %s"),project.name) or pet and pet.loyalty or ""
-    hud.sub:SetText(detail..(extra and (" · "..extra) or ""))
+    local detail=project and fmt(L("Dream pet · %s"),project.name)
+    hud.detail=detail and (detail..(extra and (" · "..extra) or "")) or extra
     local power=pet and (pet.powerToken=="FOCUS" and L("Focus") or pet.powerToken=="MANA" and L("Mana")) or L("Resource")
     if pet and pet.powerToken=="MANA" then hud.power:SetStatusBarColor(.32,.66,.98,1)
     else hud.power:SetStatusBarColor(.92,.55,.26,1) end
@@ -1155,6 +1229,7 @@ local function renderHUD(pet)
     HP.PaintPetVital(hud.health,pet,L("Health"),true)
     HP.PaintPetVital(hud.power,pet,power,false)
     paintHUDXP(hud.bar,pet)
+    updateHUDPetStatus(hud,pet)
     updateHUDPrediction(hud)
     updateHUDAmmo(hud.ammo)
 end

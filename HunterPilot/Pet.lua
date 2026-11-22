@@ -18,7 +18,7 @@ function HP.PetSnapshot()
     local info = C_PetInfo or {}
     local xp, goal = Call(GetPetExperience)
     local total, spent = Call(info.GetPetTrainingPoints)
-    local mood, _, loyaltyRate = Call(info.GetPetHappiness)
+    local mood, damagePercentage, loyaltyRate = Call(info.GetPetHappiness)
     total, spent = Number(total), Number(spent)
     local pet = {
         guid = Text(Call(UnitGUID, "pet")),
@@ -29,7 +29,7 @@ function HP.PetSnapshot()
         dead = Call(UnitIsDeadOrGhost, "pet") == true,
         xp = Number(xp), goal = Number(goal),
         health = Number(Call(UnitHealth,"pet")), maxHealth = Number(Call(UnitHealthMax,"pet")),
-        mood = Number(mood), loyaltyRate = Number(loyaltyRate),
+        mood = Number(mood), damagePercentage = Number(damagePercentage), loyaltyRate = Number(loyaltyRate),
         loyalty = Text(Call(info.GetPetLoyalty)),
         points = total and spent and math.max(0, total-spent),
         total = total,
