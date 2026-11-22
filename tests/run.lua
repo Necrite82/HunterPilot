@@ -217,6 +217,56 @@ assert(HP.Money(10000):find("^1|T") and HP.Money(10000):find("GoldIcon",1,true))
 assert(HP.Money(10203):find("GoldIcon",1,true) and HP.Money(10203):find("SilverIcon",1,true)
     and HP.Money(10203):find("CopperIcon",1,true))
 
+do
+    local hud=HunterPilotHUD
+    local combat=hud.combat
+    local height=hud.height
+    local originalExists,originalCanAttack,originalDead=UnitExists,UnitCanAttack,UnitIsDeadOrGhost
+    local target,dead=true,false
+    local near,far=false,true
+    local savedStamp=stamp
+    function UnitExists(unit) return (unit=="target" and target) or originalExists(unit) end
+    function UnitCanAttack(_,unit) return unit=="target" and target end
+    function UnitIsDeadOrGhost(unit) return unit=="target" and dead end
+    C_SwingTimer={IsTargetWithinSwingRange=function(kind) if kind==0 then return near end end}
+    C_Spell.IsSpellInRange=function(id,unit)
+        assert(unit=="target" and id==75)
+        return far
+    end
+    handler(nil,"PLAYER_TARGET_CHANGED")
+    assert(combat:IsVisible() and combat.range.text=="Schussreichweite" and hud.height==height+24)
+
+    handler(nil,"START_AUTOREPEAT_SPELL")
+    hud.scripts.OnUpdate(hud,.05)
+    assert(combat.time.text=="Wartet auf Schuss" and combat.track.value==0)
+    handler(nil,"PLAYER_SWING",2.4,2)
+    stamp=stamp+1.2;hud.scripts.OnUpdate(hud,.1)
+    assert(combat.time.text=="Autoschuss · 1.2 s" and math.abs(combat.track.value-.5)<.001)
+    handler(nil,"STOP_AUTOREPEAT_SPELL")
+    far,near=false,true
+    handler(nil,"PLAYER_SWING",2,0)
+    stamp=stamp+1;hud.scripts.OnUpdate(hud,.2)
+    assert(combat.time.text=="Nahkampfschwung · 1.0 s" and combat.range.text=="Nahkampfreichweite")
+
+    near=false;hud.scripts.OnUpdate(hud,.2)
+    assert(combat.range.text=="Außer Schussreichweite")
+    far=nil;hud.scripts.OnUpdate(hud,.2)
+    assert(combat.range.text=="Reichweite offen")
+    handler(nil,"PLAYER_SWING",{},0)
+    hud.scripts.OnUpdate(hud,.05)
+    assert(combat.track.value==0 and combat.time.text=="Fernkampf")
+
+    HP.db.combatHUD=false;HP.Render()
+    assert(not combat:IsShown() and hud.height==height)
+    HP.db.combatHUD=true
+    dead=true;HP.Render()
+    assert(not combat:IsShown(),"Hide timing for a dead target")
+    UnitExists,UnitCanAttack,UnitIsDeadOrGhost=originalExists,originalCanAttack,originalDead
+    C_SwingTimer,C_Spell.IsSpellInRange=nil,nil
+    stamp=savedStamp
+    handler(nil,"PLAYER_TARGET_CHANGED")
+end
+
 xp=175;stamp=160
 handler(nil,"UNIT_PET_EXPERIENCE","pet")
 assert(HP.session.last==75 and HP.session.total==75 and HP.XPRate(HP.session,160)==4500)

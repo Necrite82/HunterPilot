@@ -1,6 +1,10 @@
 local _, HP = ...
 local german = GetLocale and GetLocale() == "deDE"
 local de = {
+    ["Show combat info"]="Kampfzeile einblenden", ["Auto Shot"]="Autoschuss", ["Melee swing"]="Nahkampfschwung",
+    ["Waiting for shot"]="Wartet auf Schuss", ["In shot range"]="Schussreichweite",
+    ["In melee range"]="Nahkampfreichweite", ["Outside shot range"]="Außer Schussreichweite",
+    ["Range unknown"]="Reichweite offen",
     Ammo="Munition", ["Show hunter info"]="Jägerinfo einblenden", ["Pet loyalty"]="Treue",
     ["Loyalty rank unavailable"]="Treuestufe derzeit nicht lesbar",
     ["%d%% of normal damage"]="%d %% des normalen Schadens",

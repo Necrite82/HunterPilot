@@ -13,13 +13,14 @@ Persönliches Jäger-Addon für WoW Forever (Interface 16001). HunterPilot öffn
 - **Aufholguide** zeigt den Stufenabstand zum Jäger, prüft das aktuelle Ziel und vergleicht zwei Durchgänge mit Gebiet, Dauer und gewonnenen Begleiter-EP pro Minute.
 - **Fernkampf** liest Waffe, Munition und ausgerüsteten Köcher oder Beutel. Die Ansicht beginnt mit Ausrüstung, passenden Taschenbeständen und Nachkauf. Sie zeigt Händlerpreis, AH-Scan und über CraftPilot bekannte Herstellungsmaterialien zum Vergleich auf 1.000 Schuss. Beträge erscheinen in Gold, Silber und Kupfer. Öffne einen Munitionshändler, um erstmals dessen Angebote einzulesen.
 - **Munition in der Jägerinfo** zeigt den Bestand der eingelegten Pfeile oder Kugeln in einer kompakten Zeile mit Vorratsbalken. Der Tooltip zeigt die genaue Munition. Der Balken ist bis 200 Schuss rot, bis 400 gelb und darüber grün. Bei 600 Schuss ist er voll. Bei höchstens 200 Schuss erscheinen die geschätzte Schusszeit und „Händler“. Die Zeit nutzt den jüngsten Verbrauch im Kampf oder das Waffentempo für Dauerfeuer. „Händler“ öffnet die Karte zum nächstgelegenen Anbieter der stärksten bekannten Kaufmunition für deine Waffe und Stufe. Das genaue Angebot stammt aus einer beobachteten Händlerliste oder QuestieDB Forever. Ohne konkretes Angebot zeigt HunterPilot einen Händler für die passende Munitionsart an.
+- **Kampfzeile in der Jägerinfo** erscheint bei einem angreifbaren, lebenden Ziel. Der Balken zählt den vom Client gemeldeten eigenen Fernkampf- oder Nahkampfschwung. Beim Start von Autoschuss ohne gemeldeten Schwung zeigt er „Wartet auf Schuss“. Die Anzeige für Schuss- und Nahkampfreichweite verwendet die Angriffs- und Zauberabfragen des Clients. Ohne gültige Messung steht „Reichweite offen“. Die Zeile lässt sich in den Einstellungen ausblenden.
 - **Herstellbare Munition** ergänzt den AH-Scanpreis und den Status deiner Ingenieurskunst. Mit geöffnetem Berufsfenster zeigt HunterPilot die mögliche Anzahl an Herstellungen, wenn der Client sie liefert. Erlernte Rezepte lassen sich direkt öffnen. Für unbekannte Rezepte öffnet ein Klick die hinterlegte Lernquelle in CraftPilot, sofern verfügbar. Ansonsten zeigt HunterPilot die Rezept- oder Vorlageninfo.
 - **Einstellungen** schalten die Jägerinfo und das Minimap-Symbol ein oder aus. Zum Verschieben die Jägerinfo entriegeln. `/hpilot` öffnet das Fenster auch bei ausgeblendeten Anzeigen.
 - **Kleine Karte** zeigt bekannte Händler, Rezeptquellen und Zähmorte. Ein Klick auf den Marker oder auf „Wegpunkt setzen“ wählt das Ziel für den TomTom-Pfeil. Ohne TomTom setzt HunterPilot den Wegpunkt auf der WoW-Weltkarte.
 
 ## Installation
 
-`dist/HunterPilot-0.3.4.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom, CraftPilot und QuestieDB Forever sind optional.
+`dist/HunterPilot-0.3.5.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom, CraftPilot und QuestieDB Forever sind optional.
 
 ## Daten und Grenzen
 

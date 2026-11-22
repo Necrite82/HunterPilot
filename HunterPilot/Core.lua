@@ -14,6 +14,7 @@ local refreshEvents={
     "PLAYER_LEVEL_UP", "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT",
     "CRAFT_SHOW", "CRAFT_UPDATE", "MERCHANT_SHOW", "MERCHANT_UPDATE", "AUCTION_HOUSE_SHOW", "UNIT_RANGEDDAMAGE",
     "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
+    "PLAYER_SWING", "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PLAYER_LEAVE_COMBAT",
 }
 
 function HP.Now()
@@ -43,14 +44,14 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.4"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.5"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
     HP.db.ammoHUD,HP.db.ammoPosition=nil,nil
-    for _, key in ipairs({"hud","lockHUD","minimap","beastTooltips","autoPetFood"}) do
+    for _, key in ipairs({"hud","combatHUD","lockHUD","minimap","beastTooltips","autoPetFood"}) do
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
     HP.CreateUI()
@@ -63,9 +64,20 @@ local function initialize()
 end
 
 events:RegisterEvent("PLAYER_LOGIN")
-events:SetScript("OnEvent",function(_, event, unit)
+events:SetScript("OnEvent",function(_, event, unit, ...)
     if event=="PLAYER_LOGIN" then initialize();return end
     if not active then return end
+    if event=="PLAYER_SWING" then HP.RecordSwing(unit,...);return end
+    if event=="START_AUTOREPEAT_SPELL" or event=="STOP_AUTOREPEAT_SPELL" then
+        HP.SetAutoShot(event=="START_AUTOREPEAT_SPELL")
+        return
+    end
+    if event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_LEAVE_COMBAT" or event=="PLAYER_ENTERING_WORLD" then
+        HP.ResetSwingTimers()
+        HP.SetAutoShot(false)
+    elseif event=="PLAYER_EQUIPMENT_CHANGED" and (unit==nil or unit==16 or unit==17 or unit==18) then
+        HP.ResetSwingTimers()
+    end
     if petEvents[event] and unit~=nil and unit~=petEvents[event] then return end
     if event=="UNIT_PET" or event=="PLAYER_ENTERING_WORLD" then HP.session=nil end
     if event=="UNIT_PET" or event=="GET_ITEM_INFO_RECEIVED" or event=="BAG_UPDATE_DELAYED" or event=="PLAYER_REGEN_ENABLED" then

@@ -267,6 +267,30 @@ local function updateHUDAmmo(ammo)
     ammo.stock:SetText(text)
 end
 
+local function updateHUDCombat(hud, checkRange)
+    local line=hud.combat
+    if checkRange then
+        local range=HP.db.combatHUD and HP.CombatRange()
+        line:SetShown(range~=nil and range~=false)
+        line.range:SetText(range and L(line.rangeNames[range]) or "")
+        tint(line.range,range and line.rangeColors[range] or palette.muted)
+        if hud.ammoY and HP.Call(InCombatLockdown)~=true then
+            local height=hud.ammoY+35+(range and 24 or 0)
+            if hud.layoutHeight~=height then
+                hud.layoutHeight=height
+                hud:SetHeight(height)
+            end
+        end
+    end
+    if not line:IsShown() then return end
+    local mode,remaining,duration=HP.SwingTiming()
+    local caption=L(line.timerNames[mode or "idle"])
+    line.time:SetText(remaining and fmt("%s · %.1f s",caption,remaining) or caption)
+    line.track:SetValue(remaining and (1-remaining/duration) or 0)
+    local color=mode=="melee" and palette.green or palette.gold
+    line.track:SetStatusBarColor(color[1],color[2],color[3],1)
+end
+
 local function hudVital(hud,y,height,label,color)
     local track=bar(hud,230)
     track:SetHeight(height)
@@ -447,6 +471,14 @@ function HP.CreateUI()
     hud.food:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-129)
     hud.food:Hide()
     hud:SetScript("OnUpdate",function(self,elapsed)
+        self.combatElapsed=(self.combatElapsed or 0)+elapsed
+        self.rangeElapsed=(self.rangeElapsed or 0)+elapsed
+        if self.combatElapsed>=.05 then
+            local checkRange=self.rangeElapsed>=.2
+            if checkRange then self.rangeElapsed=0 end
+            self.combatElapsed=0
+            updateHUDCombat(self,checkRange)
+        end
         self.predictionElapsed=(self.predictionElapsed or 0)+elapsed
         if self.predictionElapsed<10 then return end
         self.predictionElapsed=0
@@ -481,6 +513,21 @@ function HP.CreateUI()
         else HP.Open("ranged") end
     end)
     ammo.vendor:SetPoint("TOPRIGHT",ammo,"TOPRIGHT",-6,-2)
+
+    local combat=surface("Frame",hud)
+    hud.combat=combat
+    shade(combat,palette.side)
+    combat:SetSize(276,22);combat:SetPoint("TOPLEFT",ammo,"BOTTOMLEFT",0,-3)
+    combat.time=font(combat,"GameFontHighlightSmall",8,4,132)
+    combat.range=font(combat,"GameFontHighlightSmall",140,4,128)
+    combat.range:SetJustifyH("RIGHT")
+    combat.track=bar(combat,260)
+    combat.track:SetHeight(3);combat.track:SetPoint("BOTTOMLEFT",combat,"BOTTOMLEFT",8,2)
+    combat.track:SetMinMaxValues(0,1)
+    combat.rangeNames={shot="In shot range",melee="In melee range",out="Outside shot range",unknown="Range unknown"}
+    combat.rangeColors={shot=palette.green,melee=palette.gold,out=palette.red,unknown=palette.muted}
+    combat.timerNames={shot="Auto Shot",melee="Melee swing",waiting="Waiting for shot",idle="Ranged"}
+    combat:Hide()
 
     if Minimap then
         local mini=CreateFrame("Button","HunterPilotMinimap",Minimap)
@@ -1145,7 +1192,7 @@ local function settingsPage()
             HP.db.petFood=nil;HP.Render()
         end}) end
     end
-    for _, item in ipairs({{"hud","Show hunter info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
+    for _, item in ipairs({{"hud","Show hunter info"},{"combatHUD","Show combat info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
         {"beastTooltips","Show taming abilities in tooltips"}}) do
         local key=item[1]
         row((HP.db[key] and "[x] " or "[ ] ")..L(item[2]),nil,{
@@ -1200,7 +1247,6 @@ local function renderHUD(pet)
             hud.ammoY=ammoY
             hud.ammo:ClearAllPoints()
             hud.ammo:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-ammoY)
-            hud:SetHeight(ammoY+35)
         end
     end
     hud.wish:SetShown(project~=nil)
@@ -1232,6 +1278,7 @@ local function renderHUD(pet)
     updateHUDPetStatus(hud,pet)
     updateHUDPrediction(hud)
     updateHUDAmmo(hud.ammo)
+    updateHUDCombat(hud,true)
 end
 
 function HP.Render()
