@@ -14,6 +14,7 @@ function methods:CreateFontString() return CreateFrame(nil,nil,self) end
 methods.CreateTexture=methods.CreateFontString
 function methods:SetScript(event,fn) self.scripts[event]=fn end
 function methods:SetText(text) self.text=text end
+function methods:GetText() return self.text end
 function methods:SetTextColor(r,g,b) self.textColor={r,g,b} end
 function methods:SetFormattedText(format,...) self.text=format:format(...) end
 function methods:SetStatusBarColor(r,g,b) self.barColor={r,g,b} end
@@ -48,6 +49,7 @@ UIParent=CreateFrame("Frame")
 Minimap=CreateFrame("Frame")
 GameTooltip=CreateFrame("GameTooltip",nil,UIParent)
 function GameTooltip:SetOwner() self.lines={} end
+function GameTooltip:SetItemByID(id) self.itemID=id end
 function GameTooltip:AddLine(text) table.insert(self.lines,text) end
 function GameTooltip:AddDoubleLine(left,right) self:AddLine(left.." | "..right) end
 local unitPostCall
@@ -143,40 +145,44 @@ handler(nil,"PLAYER_LOGIN")
 assert(HunterPilotWindow and HunterPilotHUD:IsShown() and HunterPilotMinimap:IsShown())
 assert(HP.pet.rank==4 and HP.pet.points==18 and HP.pet.mood==3)
 local ammoPanel=HunterPilotHUD.ammo
-assert(ammoPanel:IsVisible() and ammoPanel.parent==HunterPilotHUD and ammoPanel.stock.text=="Munition · 41 Pfeile")
+assert(ammoPanel:IsVisible() and ammoPanel.parent==HunterPilotHUD and ammoPanel.stock.text=="Pfeile: 41 · ~2 Min.")
 assert(not HunterPilotAmmoHUD and HP.db.ammoHUD==nil and HP.db.ammoPosition==nil)
-assert(ammoPanel.eta.text=="Ca. 2 Min. bei Dauerfeuer" and ammoPanel.stock.textColor[2]==.45)
-carried[2515]=120;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.textColor[2]==.816,"Five minutes is yellow")
-carried[2515]=121;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.textColor[2]==.847,"A greater reserve is green")
+assert(ammoPanel.stock.textColor[2]==.45 and ammoPanel.vendor:IsShown())
+assert(ammoPanel.track.value==41 and ammoPanel.track.range[2]==600 and ammoPanel.track.height==3)
+carried[2515]=200;handler(nil,"BAG_UPDATE_DELAYED")
+assert(ammoPanel.stock.text=="Pfeile: 200 · ~9 Min." and ammoPanel.vendor:IsShown())
+carried[2515]=201;handler(nil,"BAG_UPDATE_DELAYED")
+assert(ammoPanel.stock.text=="Pfeile: 201" and ammoPanel.stock.textColor[2]==.816 and not ammoPanel.vendor:IsShown())
+carried[2515]=800;handler(nil,"BAG_UPDATE_DELAYED")
+assert(ammoPanel.stock.text=="Pfeile: 800" and ammoPanel.stock.textColor[2]==.847 and ammoPanel.track.value==600)
 local rangedSpeed=UnitRangedDamage
 UnitRangedDamage=nil
-carried[2515]=40;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.textColor[2]==.45,"Without a speed, 40 rounds is critical")
-carried[2515]=100;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.textColor[2]==.816,"Without a speed, 100 rounds is yellow")
-carried[2515]=101;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.textColor[2]==.847)
+carried[2515]=150;handler(nil,"BAG_UPDATE_DELAYED")
+assert(ammoPanel.stock.text=="Pfeile: 150" and ammoPanel.vendor:IsShown(),"Show the vendor even when time is unavailable")
 UnitRangedDamage=rangedSpeed
 carried[2515]=41
 ammo=nil;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
-assert(ammoPanel:IsVisible() and ammoPanel.vendor:IsShown() and ammoPanel.eta.text=="Keine passende Munition ausgerüstet")
+assert(ammoPanel:IsVisible() and ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Keine passende Munition")
 ammo=2515
 weapon=nil;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
-assert(ammoPanel:IsVisible() and not ammoPanel.vendor:IsShown() and ammoPanel.eta.text=="Keine passende Fernkampfwaffe ausgerüstet")
+assert(ammoPanel:IsVisible() and not ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Keine passende Fernkampfwaffe ausgerüstet")
 local requestedWeapon
 C_Item.RequestLoadItemDataByID=function(id) requestedWeapon=id end
 weapon=93;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
 assert(ammoPanel:IsVisible() and requestedWeapon==93 and not ammoPanel.vendor:IsShown())
 itemData[93]={2,18,25}
 handler(nil,"ITEM_DATA_LOAD_RESULT")
-assert(ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Munition · 41 Pfeile")
+assert(ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Pfeile: 41 · ~2 Min.")
+weapon,ammo=2,3033;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
+assert(ammoPanel.stock.text=="Kugeln: 80 · ~4 Min.")
+ammoPanel.scripts.OnEnter(ammoPanel)
+assert(GameTooltip.itemID==3033,"The ammo tooltip shows the exact equipped item")
+ammo=2515
 weapon=1;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
 local itemCount=C_Item.GetItemCount
 C_Item.GetItemCount=function() end
 handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.eta.text=="Munitionsvorrat gerade nicht lesbar" and ammoPanel.stock.textColor[2]==.678)
+assert(ammoPanel.stock.text=="Munitionsvorrat gerade nicht lesbar" and ammoPanel.stock.textColor[2]==.678)
 C_Item.GetItemCount=itemCount
 handler(nil,"BAG_UPDATE_DELAYED")
 HP.db.hud=false;HP.Render()
@@ -194,6 +200,8 @@ xp=175;stamp=160
 handler(nil,"UNIT_PET_EXPERIENCE","pet")
 assert(HP.session.last==75 and HP.session.total==75 and HP.XPRate(HP.session,160)==4500)
 assert(HunterPilotHUD.bar.value==175)
+assert(HunterPilotHUD.bar.label.parent==HunterPilotHUD.bar and HunterPilotHUD.bar.width==HunterPilotHUD.power.width)
+assert(HunterPilotHUD.bar.label.text=="175 / 500 EP · 35%")
 assert(HunterPilotHUD.eta:IsVisible() and HunterPilotHUD.eta.text=="Ca. 5 Min. bis zum Levelaufstieg")
 assert(HunterPilotHUD.health.value==450 and HunterPilotHUD.health.label.text=="Leben 450 / 600")
 assert(HunterPilotHUD.power.value==32 and HunterPilotHUD.power.label.text=="Fokus 32 / 100")
@@ -227,9 +235,9 @@ guid="Pet-2";handler(nil,"UNIT_PET","player")
 assert(HP.session.total==0 and HP.session.last==nil)
 guid=nil;handler(nil,"UNIT_PET","player")
 assert(not HP.pet and not HP.session and HunterPilotHUD:IsShown())
-assert(ammoPanel:IsVisible() and not HunterPilotHUD.health:IsShown() and HunterPilotHUD.height==99)
+assert(ammoPanel:IsVisible() and not HunterPilotHUD.health:IsShown() and HunterPilotHUD.height==80)
 guid="Pet-2";handler(nil,"UNIT_PET","player")
-assert(HunterPilotHUD.health:IsVisible() and ammoPanel:IsVisible() and HunterPilotHUD.height==211)
+assert(HunterPilotHUD.health:IsVisible() and ammoPanel:IsVisible() and HunterPilotHUD.height<=192)
 
 function GetCraftDisplaySkillLine() return "Verzauberkunst" end
 function GetNumCrafts() return 1 end
@@ -377,7 +385,7 @@ for i=1,4 do
     handler(nil,"BAG_UPDATE_DELAYED")
 end
 local estimate,measured=HP.AmmoRunTime(3033,76)
-assert(estimate==152 and measured and ammoPanel.eta.text=="Ca. 3 Min. beim letzten Schusstempo")
+assert(estimate==152 and measured and ammoPanel.stock.text=="Kugeln: 76 · ~3 Min.")
 stamp=stamp+17
 estimate,measured=HP.AmmoRunTime(3033,76)
 assert(estimate==190 and not measured)
