@@ -2,6 +2,7 @@ local _, HP = ...
 local Call, Text, Number, L = HP.Call, HP.Text, HP.Number, HP.L
 local reference = HP.Reference
 local byAmmo, byBag = {arrow={},bullet={}}, {}
+local requested={}
 for _, item in ipairs(reference.ammo) do
     local index=byAmmo[item.kind]
     for _, id in ipairs(item.ids) do index[id]=index[id] or item end
@@ -23,9 +24,10 @@ end
 local function ammoKind(id)
     local class, sub = classOf(id)
     if class==6 then
-        if sub==2 then return "arrow" end
-        if sub==3 then return "bullet" end
+        if sub==2 then return "arrow",true end
+        if sub==3 then return "bullet",true end
     end
+    return nil,class~=nil and (class~=6 or sub~=nil)
 end
 
 local function bagKind(id)
@@ -46,13 +48,14 @@ local function levelFor(id, fallback)
 end
 
 local function count(id)
-    return math.max(0,Number(Call((C_Item and C_Item.GetItemCount) or GetItemCount,id,false)) or 0)
+    local amount=Number(Call((C_Item and C_Item.GetItemCount) or GetItemCount,id,false))
+    return amount and math.max(0,amount)
 end
 
 local function itemView(id, raw, kind)
     raw = raw or {}
     return {id=id,name=HP.ItemName(id,raw.name or "Item "..id),source=raw.source,
-        kind=kind,level=levelFor(id,raw.level),dps=raw.dps,slots=raw.slots,haste=raw.haste,count=count(id),
+        kind=kind,level=levelFor(id,raw.level),dps=raw.dps,slots=raw.slots,haste=raw.haste,count=count(id) or 0,
         crafting=HP.CraftingStatus(id)}
 end
 
@@ -77,24 +80,38 @@ end
 local function rangedWeapon()
     local weapon = inventory(Number(Call(GetInventorySlotInfo,"RangedSlot")) or 18)
     local class, sub = classOf(weapon)
-    return weapon,HP.WeaponAmmo(class,sub),class
+    local pending=weapon~=nil and (class==nil or sub==nil)
+    if pending and not requested[weapon] then
+        requested[weapon]=true
+        Call(C_Item and C_Item.RequestLoadItemDataByID,weapon)
+    end
+    return weapon,HP.WeaponAmmo(class,sub),pending
 end
 
 local function equippedAmmo(kind)
     local ammo = inventory(Number(Call(GetInventorySlotInfo,"AmmoSlot")) or 0)
-    if ammoKind(ammo)==kind then return ammo end
+    local detected,readable=ammoKind(ammo)
+    if detected==kind then return ammo end
+    if ammo and not readable then
+        if byAmmo[kind][ammo] and not (byAmmo.arrow[ammo] and byAmmo.bullet[ammo]) then return ammo end
+        if not requested[ammo] then
+            requested[ammo]=true
+            Call(C_Item and C_Item.RequestLoadItemDataByID,ammo)
+        end
+        return nil,true
+    end
 end
 
 function HP.AmmoStock()
-    local weapon,kind=rangedWeapon()
-    if not kind then return end
-    local ammo=equippedAmmo(kind)
-    return kind,ammo,ammo and count(ammo),weapon
+    local weapon,kind,pending=rangedWeapon()
+    if not kind then return nil,nil,nil,weapon,pending end
+    local ammo,ammoPending=equippedAmmo(kind)
+    return kind,ammo,ammo and count(ammo),weapon,ammoPending
 end
 
 function HP.RangedSetup()
-    local weapon,kind,class=rangedWeapon()
-    local result = {weapon=weapon,kind=kind,loading=weapon~=nil and class==nil}
+    local weapon,kind,pending=rangedWeapon()
+    local result = {weapon=weapon,kind=kind,loading=pending}
     if not kind then return result end
     local level = Number(Call(UnitLevel,"player"))
     local faction = Text(Call(UnitFactionGroup,"player"))

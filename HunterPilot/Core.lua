@@ -11,7 +11,7 @@ local refreshEvents={
     "UNIT_PET", "UNIT_PET_EXPERIENCE", "UNIT_LEVEL", "UNIT_HAPPINESS", "UNIT_NAME_UPDATE",
     "UNIT_POWER_UPDATE", "UNIT_FLAGS", "PET_UI_UPDATE", "PET_BAR_UPDATE", "SPELLS_CHANGED", "PET_SPELL_POWER_UPDATE",
     "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_MAXPOWER", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-    "PLAYER_LEVEL_UP", "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
+    "PLAYER_LEVEL_UP", "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT",
     "CRAFT_SHOW", "CRAFT_UPDATE", "MERCHANT_SHOW", "MERCHANT_UPDATE", "AUCTION_HOUSE_SHOW", "UNIT_RANGEDDAMAGE",
     "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
 }
@@ -43,13 +43,14 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.1"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.2"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
-    for _, key in ipairs({"hud","ammoHUD","lockHUD","minimap","beastTooltips","autoPetFood"}) do
+    HP.db.ammoHUD,HP.db.ammoPosition=nil,nil
+    for _, key in ipairs({"hud","lockHUD","minimap","beastTooltips","autoPetFood"}) do
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
     HP.CreateUI()

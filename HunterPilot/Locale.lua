@@ -1,7 +1,10 @@
 local _, HP = ...
 local german = GetLocale and GetLocale() == "deDE"
 local de = {
-    Ammo="Munition", ["Show ammo HUD"]="Munitionsanzeige einblenden",
+    Ammo="Munition", ["Hunter info"]="Jägerinfo", ["Show hunter info"]="Jägerinfo einblenden",
+    ["No compatible ranged weapon"]="Keine passende Fernkampfwaffe ausgerüstet",
+    ["Ammo data unavailable"]="Munitionsdaten noch nicht verfügbar",
+    ["Ammo count unavailable"]="Munitionsvorrat gerade nicht lesbar",
     ["Nearest vendor for the best known shop ammo"]="Nächster Händler für die stärkste bekannte Kaufmunition",
     ["Nearest known ammo vendor"]="Nächster bekannter Munitionshändler",
     ["Check the exact ammo tier at the vendor"]="Munitionsstufe vor Ort prüfen",
@@ -179,7 +182,7 @@ local de = {
     ["last seen %s"] = "zuletzt gesehen %s", ["Price for this stack size, when available."] = "Preis auf 1.000 Schuss umgerechnet, sofern verfügbar.",
     ["Ammo damage and bag speed are shown separately. Item requirements can still depend on the source."] =
         "Munitionsschaden und Beuteltempo stehen getrennt. Je nach Quelle können weitere Anforderungen gelten.",
-    ["Show pet HUD"] = "Begleiteranzeige einblenden", ["Lock HUD position"] = "Begleiteranzeige fixieren",
+    ["Lock HUD position"] = "Jägerinfo fixieren",
     ["Show Minimap button"] = "Minimap-Knopf einblenden", ["Reset window positions"] = "Fensterpositionen zurücksetzen",
     ["Drag the HUD with the left mouse button when unlocked. Click to open HunterPilot."] =
         "Die freie Begleiteranzeige mit der linken Maustaste ziehen. Ein Klick öffnet HunterPilot.",

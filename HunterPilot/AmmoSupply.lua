@@ -7,7 +7,8 @@ function HP.SampleAmmo()
     local _,id,count,weapon=HP.AmmoStock()
     local now=HP.Now()
     local combat=Call(UnitAffectingCombat,"player")==true or Call(InCombatLockdown)==true
-    if not id or not sample or sample.id~=id or sample.weapon~=weapon then
+    if not id or count==nil then sample=nil;return end
+    if not sample or sample.id~=id or sample.weapon~=weapon then
         sample={id=id,count=count,weapon=weapon,at=now,combat=combat,history={}}
         return
     end
