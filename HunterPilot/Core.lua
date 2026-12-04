@@ -48,7 +48,7 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.4.1"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.4.2"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
@@ -57,10 +57,11 @@ local function initialize()
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
     HP.db.ammoHUD,HP.db.ammoPosition=nil,nil
-    for _, key in ipairs({"hud","combatHUD","lockHUD","lockCombatHUD","minimap","beastTooltips","autoPetFood"}) do
+    for _, key in ipairs({"hud","combatHUD","hawkTimers","lockHUD","lockCombatHUD","lockHawkHUD","minimap","beastTooltips","autoPetFood"}) do
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
     HP.db.combatDetached=HP.db.combatDetached==true
+    HP.db.hawksDetached=HP.db.hawksDetached==true
     HP.db.advisoriesDetached=HP.db.advisoriesDetached==true
     if type(HP.db.showAdvisories)~="boolean" then HP.db.showAdvisories=true end
     if type(HP.db.lockAdvisories)~="boolean" then HP.db.lockAdvisories=true end

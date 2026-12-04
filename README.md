@@ -24,12 +24,12 @@ Persönliches Jäger-Addon für WoW Forever (Interface 16001). HunterPilot öffn
 - **Kleine Karte** zeigt bekannte Händler, Rezeptquellen und Zähmorte. Ein Klick auf den Marker oder auf „Wegpunkt setzen“ wählt das Ziel für den TomTom-Pfeil. Ohne TomTom setzt HunterPilot den Wegpunkt auf der WoW-Weltkarte.
 
 - **Eigene Zähmungen** ergänzen lesbare Startränge bei einem bestätigten Zähmvorgang lokal im Tooltip und Lernplan. Die Aufzeichnung ist abschaltbar.
-- **Gerufene Falken** zeigen die Anzahl und beide Restzeiten direkt in der Hinweisleiste, zum Beispiel `2× 8s / 15s`. Die Anzeige verschwindet, sobald keine Falken mehr aktiv sind, und lässt sich einzeln abschalten.
+- **Gerufene Falken** zeigen für jeden aktiven Falken einen ablaufenden Balken mit Sekundenangabe. Die Balken docken standardmäßig unter der Kampfzeile oder der Munition an. Unter „Gerufene Falken“ lassen sie sich lösen, ziehen, fixieren, wieder andocken oder ausblenden. Bei null aktiven Falken verschwindet die Anzeige.
 - **Munitionsprojekte** übernehmen die Zielmenge aus den Einstellungen per Klick in CraftPilot. Die beiden Raid-Munitionssorten sind bis zur angekündigten Öffnung als Vorschau markiert.
 
 ## Installation
 
-`dist/HunterPilot-0.4.1.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom, CraftPilot und QuestieDB Forever sind optional.
+`dist/HunterPilot-0.4.2.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom, CraftPilot und QuestieDB Forever sind optional.
 
 ## Daten und Grenzen
 

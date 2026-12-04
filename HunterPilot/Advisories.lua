@@ -12,7 +12,7 @@ HP.AdvisoryOptions={
     {"shotPractice","Shot timing feedback"},{"freezeWatch","Freezing Trap watch"},
     {"petMissing","Missing or dead pet"},{"petGrowl","Growl in dungeons and raids"},
     {"petTarget","Pet targeting a different enemy"},{"tameTracking","Pinned taming rank"},
-    {"ammoRefill","Refill ammo at vendors"},{"utilityCooldowns","Hunter cooldowns"},{"hawkTimers","Summoned hawks"},
+    {"ammoRefill","Refill ammo at vendors"},{"utilityCooldowns","Hunter cooldowns"},
 }
 
 function HP.ActiveHawks(now)
@@ -21,20 +21,23 @@ function HP.ActiveHawks(now)
     local texture=Number(Call(api.GetSpellTexture,override or hawkSummon))
     local name=HP.SpellName(hawkSummon)
     local slots=Number(Call(GetNumTotemSlots)) or Number(MAX_TOTEMS) or 4
-    local remaining={}
+    local hawks={}
     for slot=1,math.min(slots,20) do
         local active,slotName,starts,duration,icon,rate,id=Call(GetTotemInfo,slot)
         local known=id and (hawkSpells[id] or id==override)
         local knownIcon=texture and icon==texture and (not id or id==0 or (name and slotName==name))
         if active==true and (known or knownIcon) then
             starts,duration,rate=Number(starts),Number(duration),Number(rate)
+            local lifetime=duration and duration>0 and duration/(rate and rate>0 and rate or 1)
             local left=Number(Call(GetTotemTimeLeft,slot))
-            if not left and starts and duration then left=starts+duration/(rate and rate>0 and rate or 1)-now end
-            if left and left>0 then remaining[#remaining+1]=left end
+            if not left and starts and lifetime then left=starts+lifetime-now end
+            if left and left>0 then
+                hawks[#hawks+1]={remaining=left,duration=math.max(lifetime or 18,left)}
+            end
         end
     end
-    table.sort(remaining)
-    return remaining
+    table.sort(hawks,function(a,b) return a.remaining<b.remaining end)
+    return hawks
 end
 
 function HP.AdvisoryCast(spell)

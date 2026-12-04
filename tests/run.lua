@@ -44,8 +44,8 @@ function methods:SetPoint(...) self.anchor={...} end
 function methods:GetPoint() return unpackValues(self.anchor) end
 function methods:SetSize(w,h) self.width=w;self.height=h end
 function methods:SetWidth(w) self.width=w end
-function methods:GetWidth() return self.width end
 function methods:SetHeight(h) self.height=h end
+function methods:GetHeight() return self.height end
 function methods:SetTexture(file) self.file=file end
 function methods:SetTexCoord(...) self.coords={...} end
 function methods:SetAttribute(key,value) self.attributes[key]=value end
@@ -1032,22 +1032,53 @@ do
     function GetTotemInfo(i) return active[i],nil,stamp-i,18,nil,1,ids[i] end
     function GetTotemTimeLeft(i) return left[i] end
     local hawks=HP.ActiveHawks(stamp)
-    assert(#hawks==2 and hawks[1]==15 and hawks[2]==17)
+    assert(#hawks==2 and hawks[1].remaining==15 and hawks[2].remaining==17 and hawks[1].duration==18)
+    local hud,line=HunterPilotHUD,HunterPilotHawkHUD
+    local beforeRange,beforeStamp=HP.CombatRange,stamp
+    HP.CombatRange=function() return "shot",20 end
+    HP.Open("settings")
+    assert(line.anchor[2]==hud.combat and not HP.db.hawksDetached)
+    assert(line.bars[1]:IsVisible() and line.bars[2]:IsVisible())
+    assert(line.bars[1].value==15 and line.bars[1].range[2]==18 and line.bars[1].time.text=="15 Sek.")
+    assert(line.bars[2].value==17 and line.bars[2].time.text=="17 Sek.")
+    stamp=stamp+.1
+    for _,frame in ipairs(frames) do
+        if frame:IsVisible() and frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame,.1) end
+    end
+    assert(line.bars[1].value<15 and line.bars[1].value>14,"The bar moves between client samples")
+
+    HP.db.combatHUD=false
     HP.Render()
-    local strip=HunterPilotAdvisoryHUD
-    assert(strip.tiles.hawks.mark.text=="2× 15s / 17s" and strip.tiles.hawks:IsVisible())
-    assert(strip:GetWidth()>=strip.tiles.hawks.offset+strip.tiles.hawks:GetWidth()+6)
+    assert(line.anchor[2]==hud.ammo and line:IsVisible(),"Dock below ammo when the shot timer is hidden")
+
+    click(rowByTitle("Falken-Balken angedockt").control,"Lösen")
+    assert(HP.db.hawksDetached and not HP.db.lockHawkHUD and line.anchor[2]==UIParent)
+    line.scripts.OnDragStart(line)
+    assert(line.moving and line.mouseEnabled)
+    line:SetPoint("TOP",UIParent,"TOP",26,-121)
+    line.scripts.OnDragStop(line)
+    assert(HP.db.hawkPosition[3]==26 and HP.db.hawkPosition[4]==-121)
+    click(rowByTitle("Falken-Balken hier ziehen").control,"Fixieren")
+    line.scripts.OnDragStart(line)
+    assert(HP.db.lockHawkHUD and not line.moving)
+    HP.db.hud,HP.db.showAdvisories=false,false
+    HP.Render()
+    assert(not hud:IsShown() and line:IsVisible(),"Detached timers run independently of both other HUDs")
     active[3]=false
     HP.Render()
-    assert(strip.tiles.hawks.mark.text=="1× 17s")
+    assert(line.bars[1]:IsVisible() and line.bars[1].time.text=="17 Sek." and not line.bars[2]:IsShown())
     left[1]=0
     HP.Render()
-    assert(not strip.tiles.hawks:IsVisible(), "An expired slot disappears even before the client clears the slot")
-    left[1]=10
+    assert(not line:IsVisible(),"An expired slot disappears even before the client clears the slot")
+    click(rowByTitle("Falken-Balken frei platziert").control,"Andocken")
+    HP.db.hud,HP.db.showAdvisories,HP.db.combatHUD=true,true,true
+    left[1]=2
     HP.Render()
-    assert(strip.tiles.hawks:IsVisible(), "A new active hawk appears")
-    HP.db.hawkTimers=false;HP.Render()
-    assert(not strip.tiles.hawks:IsVisible())
+    assert(line.anchor[2]==hud.combat and line:IsVisible() and line.bars[1].barColor[1]>line.bars[1].barColor[2])
+    local toggle=rowByTitle("[x] Falken-Balken einblenden")
+    toggle.scripts.OnClick(toggle)
+    assert(not HP.db.hawkTimers and not line:IsVisible())
+    HP.CombatRange,stamp=beforeRange,beforeStamp
     GetNumTotemSlots,GetTotemInfo,GetTotemTimeLeft=nil,nil,nil
 end
 CraftPilotPro.PlanExternalProduct=function(_,source,id,count,key,spell)

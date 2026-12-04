@@ -267,22 +267,24 @@ local function updateHUDAmmo(ammo)
     ammo.stock:SetText(text)
 end
 
-local function layoutDock(line)
+local function layoutDock(line, anchor)
     local dock=line.dock
+    anchor=anchor or dock.anchor
     local detached=HP.db[dock.detached]
     local inCombat=HP.Call(InCombatLockdown)==true
     local unlocked=detached and not HP.db[dock.locked] and not inCombat
     if line.dragging and (not unlocked or line.detached~=detached) then
         line:GetScript("OnDragStop")(line)
     end
-    if line.detached~=detached then
+    if line.detached~=detached or (not detached and line.dockedAnchor~=anchor) then
         if detached then
             local x,y=line:GetCenter()
             local screenX,screenY=UIParent:GetCenter()
             position(line,dock.position,"CENTER",x and screenX and x-screenX or 0,y and screenY and y-screenY or dock.fallback)
         else
             line:ClearAllPoints()
-            line:SetPoint(dock.point,dock.anchor,dock.relative,dock.x,dock.y)
+            line:SetPoint(dock.point,anchor,dock.relative,dock.x,dock.y)
+            line.dockedAnchor=anchor
         end
         line.detached=detached
     end
@@ -291,6 +293,21 @@ local function layoutDock(line)
         line:EnableMouse(unlocked)
     end
     return unlocked
+end
+
+local function isDockedAndShown(line)
+    return not line.detached and line:IsShown()
+end
+
+local function resizeHUD(hud)
+    if not hud.ammoY or HP.Call(InCombatLockdown)==true then return end
+    local height=hud.ammoY+35
+    if isDockedAndShown(hud.combat) then height=height+24 end
+    if isDockedAndShown(hud.hawks) then height=height+3+hud.hawks:GetHeight() end
+    if hud.layoutHeight~=height then
+        hud.layoutHeight=height
+        hud:SetHeight(height)
+    end
 end
 
 local function installDock(line,dock)
@@ -327,13 +344,6 @@ local function updateHUDCombat(hud, checkRange)
         line:SetShown(enabled and (state~=nil or unlocked))
         line.range:SetText(rangeText(line,state,meters,lower,upper))
         tint(line.range,line.rangeColors[state] or palette.muted)
-        if hud.ammoY and HP.Call(InCombatLockdown)~=true then
-            local height=hud.ammoY+35+((state and not line.detached) and 24 or 0)
-            if hud.layoutHeight~=height then
-                hud.layoutHeight=height
-                hud:SetHeight(height)
-            end
-        end
     end
     if not line:IsShown() then return end
     local mode,remaining,duration,phase,stop=HP.SwingTiming()
@@ -355,6 +365,64 @@ local function updateHUDCombat(hud, checkRange)
     end
 end
 
+local function newHawkHUD(hud)
+    local line=surface("Frame",UIParent,"HunterPilotHawkHUD")
+    line:SetSize(276,22)
+    line:SetFrameStrata("MEDIUM")
+    line:SetFrameLevel(hud:GetFrameLevel()+1)
+    shade(line,palette.side)
+    installDock(line,{detached="hawksDetached",locked="lockHawkHUD",position="hawkPosition",
+        point="TOPLEFT",anchor=hud.ammo,relative="BOTTOMLEFT",x=0,y=-3,fallback=-165})
+    line.preview=font(line,"GameFontHighlightSmall",8,5,260)
+    line.preview:SetText(L("Drag hawk timers"))
+    line.preview:SetJustifyH("CENTER")
+    line.bars={}
+    for i=1,2 do
+        local track=bar(line,260)
+        track:SetHeight(15)
+        track:SetPoint("TOPLEFT",line,"TOPLEFT",8,-4-(i-1)*18)
+        track.label=font(track,"GameFontHighlightSmall",5,0,180)
+        track.label:SetText(fmt(L("Hawk %d"),i))
+        track.time=font(track,"GameFontHighlightSmall",187,0,68)
+        track.time:SetJustifyH("RIGHT")
+        line.bars[i]=track
+    end
+    line:Hide()
+    return line
+end
+
+local function updateHUDHawks(hud, sample)
+    local line=hud.hawks
+    local now=HP.Now()
+    if sample then
+        local anchor=isDockedAndShown(hud.combat) and hud.combat or hud.ammo
+        local unlocked=layoutDock(line,anchor)
+        local enabled=HP.db.hawkTimers and (line.detached or HP.db.hud)
+        if not enabled then line:Hide();return end
+        line.entries=HP.ActiveHawks(now)
+        line.sampledAt=now
+        local count=math.min(#line.entries,#line.bars)
+        line.preview:SetShown(unlocked and count==0)
+        line:SetHeight(count==2 and 41 or 23)
+        line:SetShown(count>0 or unlocked)
+    end
+    if not line:IsShown() then return end
+    local elapsed=math.max(0,now-line.sampledAt)
+    for i,track in ipairs(line.bars) do
+        local hawk=line.entries[i]
+        local left=hawk and hawk.remaining-elapsed
+        local active=left~=nil and left>0
+        track:SetShown(active)
+        if active then
+            track:SetMinMaxValues(0,hawk.duration)
+            track:SetValue(left)
+            track.time:SetText(fmt(L("%d sec"),math.ceil(left)))
+            local color=left<=3 and palette.red or left<=6 and palette.gold or palette.green
+            track:SetStatusBarColor(color[1]*.48,color[2]*.48,color[3]*.48,1)
+        end
+    end
+end
+
 local function newAdvisoryStrip(hud)
     local strip=surface("Frame",UIParent,"HunterPilotAdvisoryHUD")
     strip:SetSize(276,32)
@@ -367,14 +435,12 @@ local function newAdvisoryStrip(hud)
     strip.preview:SetText(L("Drag hunter alerts"))
     strip.preview:SetJustifyH("CENTER")
     strip.tiles={}
-    for _,key in ipairs({"trap","shot","pet","growl","target","tame","hawks",5384,19263,3045}) do
+    for _,key in ipairs({"trap","shot","pet","growl","target","tame",5384,19263,3045}) do
         local tile=surface("Frame",strip)
-        local hawks=key=="hawks"
-        tile:SetSize(hawks and 96 or 27,26)
+        tile:SetSize(27,26)
         tile:EnableMouse(true)
         tile.art=tile:CreateTexture(nil,"ARTWORK")
-        tile.art:SetPoint("TOPLEFT",1,-1)
-        if hawks then tile.art:SetSize(24,24) else tile.art:SetPoint("BOTTOMRIGHT",-1,1) end
+        tile.art:SetPoint("TOPLEFT",1,-1);tile.art:SetPoint("BOTTOMRIGHT",-1,1)
         if type(key)=="number" or key=="trap" then
             tile.cooldown=CreateFrame("Cooldown",nil,tile,"CooldownFrameTemplate")
             tile.cooldown:SetAllPoints(tile.art)
@@ -383,11 +449,7 @@ local function newAdvisoryStrip(hud)
             end)
         end
         tile.mark=tile:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")
-        if hawks then
-            tile.mark:SetPoint("LEFT",tile.art,"RIGHT",4,0)
-        else
-            tile.mark:SetPoint("BOTTOM",tile,"BOTTOM",0,2)
-        end
+        tile.mark:SetPoint("BOTTOM",tile,"BOTTOM",0,2)
         tile:SetScript("OnEnter",function(self) tooltip(self,self.tip) end)
         tile:SetScript("OnLeave",hideTooltip)
         strip.tiles[key]=tile
@@ -411,12 +473,11 @@ local function advisoryTile(strip,key,spell,title,info,label,alert,duration)
     tile.art:SetTexture(spell and HP.Call(C_Spell and C_Spell.GetSpellTexture,spell) or icon)
     tile.mark:SetText(label or "")
     tint(tile.mark,alert and palette.red or palette.gold)
-    if tile.offset~=strip.tilesWidth then
-        tile.offset=strip.tilesWidth
+    if tile.index~=strip.used then
+        tile.index=strip.used
         tile:ClearAllPoints()
-        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",3+tile.offset,-3)
+        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",3+(strip.used-1)*27,-3)
     end
-    strip.tilesWidth=strip.tilesWidth+tile:GetWidth()
     if tile.cooldown then
         if duration and tile.duration~=duration and tile.cooldown.SetCooldownFromDurationObject then
             tile.cooldown:SetCooldownFromDurationObject(duration)
@@ -434,7 +495,7 @@ local function updateAdvisoryStrip(hud)
     local enabled=HP.db.showAdvisories and (strip.detached or HP.db.hud)
     if not enabled then strip:Hide();return end
     local now=HP.Now()
-    strip.used,strip.tilesWidth=0,0
+    strip.used=0
     for _,tile in pairs(strip.tiles) do tile.active=false end
     if not unlocked then
         if HP.db.freezeWatch then
@@ -469,15 +530,6 @@ local function updateAdvisoryStrip(hud)
                 end
             end
         end
-        if HP.db.hawkTimers then
-            local hawks=HP.ActiveHawks(now)
-            if #hawks>0 then
-                local times={}
-                for i,left in ipairs(hawks) do times[i]=fmt("%ds",math.ceil(left)) end
-                advisoryTile(strip,"hawks",1312637,L("Summoned hawks"),table.concat(times," · "),
-                    fmt("%d× %s",#hawks,table.concat(times," / ")),hawks[1]<=3)
-            end
-        end
         if HP.db.utilityCooldowns then
             for _,entry in ipairs(HP.UtilitySpells) do
                 local id=entry[1]
@@ -499,7 +551,7 @@ local function updateAdvisoryStrip(hud)
     local offer=not unlocked and HP.db.ammoRefill and HP.Call(InCombatLockdown)~=true and HP.AmmoRefillOffer()
     local newHeight=(strip.used>0 and 32 or 0)+(offer and 28 or 0)
     strip.preview:SetShown(unlocked)
-    strip:SetWidth(math.max((unlocked or offer) and 276 or 32,strip.tilesWidth+6))
+    strip:SetWidth((unlocked or offer) and 276 or math.max(32,strip.used*27+6))
     strip:SetHeight(unlocked and 32 or math.max(28,newHeight))
     strip.refill.quote=offer or nil
     strip.refill:SetShown(not not offer)
@@ -758,14 +810,16 @@ function HP.CreateUI()
     combat.phaseNames={move="Move",hold="Stand still",stop="Stop moving"}
     combat.phaseColors={move=palette.green,hold=palette.gold,stop=palette.red}
     combat:Hide()
+    hud.hawks=newHawkHUD(hud)
     hud.advisories=newAdvisoryStrip(hud)
 
     local driver=CreateFrame("Frame",nil,UIParent)
     local animationElapsed,rangeElapsed=0,0
     driver:SetScript("OnUpdate",function(_,elapsed)
         local combatEnabled=HP.db.combatHUD and (HP.db.combatDetached or HP.db.hud)
+        local hawksEnabled=HP.db.hawkTimers and (HP.db.hawksDetached or HP.db.hud)
         local advisoriesEnabled=HP.db.showAdvisories and (HP.db.advisoriesDetached or HP.db.hud)
-        if not combatEnabled and not advisoriesEnabled then return end
+        if not combatEnabled and not hawksEnabled and not advisoriesEnabled then return end
         animationElapsed=animationElapsed+elapsed
         rangeElapsed=rangeElapsed+elapsed
         if animationElapsed<.05 then return end
@@ -773,6 +827,8 @@ function HP.CreateUI()
         if checkRange then rangeElapsed=0 end
         animationElapsed=0
         if combatEnabled then updateHUDCombat(hud,checkRange) end
+        if hawksEnabled then updateHUDHawks(hud,checkRange) end
+        if checkRange then resizeHUD(hud) end
         if advisoriesEnabled and checkRange then updateAdvisoryStrip(hud) end
     end)
 
@@ -1550,6 +1606,12 @@ local function settingsPage()
         dockSettings(U.hud.combat,"Combat bar docked","Combat bar detached","Dock combat bar","Detach combat bar",
             "Combat bar locked","Drag combat bar")
     end
+    section(L("Summoned hawks"))
+    settingToggle("hawkTimers","Show hawk timers")
+    if HP.db.hawkTimers then
+        dockSettings(U.hud.hawks,"Hawk timers docked","Hawk timers detached","Dock combat bar","Detach combat bar",
+            "Hawk timers locked","Drag hawk timers")
+    end
     section(L("Hunter alerts"))
     settingToggle("showAdvisories","Show hunter alerts")
     if HP.db.showAdvisories then
@@ -1581,7 +1643,7 @@ local function settingsPage()
         position(U.window,"windowPosition","CENTER",0,0)
         position(U.hud,"hudPosition","BOTTOM",0,178)
         if U.map then position(U.map,"mapPosition","CENTER",32,16) end
-        for _,frame in ipairs({U.hud.combat,U.hud.advisories}) do
+        for _,frame in ipairs({U.hud.combat,U.hud.hawks,U.hud.advisories}) do
             local dock=frame.dock
             HP.db[dock.position]=nil
             if frame.detached then position(frame,dock.position,"CENTER",0,dock.fallback) end
@@ -1660,6 +1722,8 @@ local function renderHUD(pet)
     updateHUDPrediction(hud)
     updateHUDAmmo(hud.ammo)
     updateHUDCombat(hud,true)
+    updateHUDHawks(hud,true)
+    resizeHUD(hud)
     updateAdvisoryStrip(hud)
 end
 

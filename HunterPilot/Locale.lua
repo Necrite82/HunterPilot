@@ -1,7 +1,10 @@
 local _, HP = ...
 local german = GetLocale and GetLocale() == "deDE"
 local de = {
-    ["Summoned hawks"]="Gerufene Falken", ["Own tame"]="Selbst gezähmt",
+    ["Summoned hawks"]="Gerufene Falken", ["Show hawk timers"]="Falken-Balken einblenden",
+    ["Hawk %d"]="Falke %d", ["Hawk timers docked"]="Falken-Balken angedockt",
+    ["Hawk timers detached"]="Falken-Balken frei platziert", ["Hawk timers locked"]="Falken-Balken fixiert",
+    ["Drag hawk timers"]="Falken-Balken hier ziehen", ["Own tame"]="Selbst gezähmt",
     ["Record my tames locally"]="Eigene Zähmungen lokal speichern",
     ["Available from the raid opening"]="Ab Raidöffnung verfügbar",
     ["Schematic source unconfirmed"]="Quelle des Bauplans noch unbestätigt",
