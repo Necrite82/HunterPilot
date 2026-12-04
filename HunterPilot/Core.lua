@@ -16,6 +16,7 @@ local refreshEvents={
     "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
     "PLAYER_SWING", "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PLAYER_LEAVE_COMBAT",
     "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_AURA",
+    "PLAYER_TOTEM_UPDATE",
     "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED", "MERCHANT_CLOSED", "PLAYER_MONEY", "SPELL_UPDATE_COOLDOWN",
     "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED_QUIET",
 }
@@ -48,7 +49,7 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.4.2"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.4.3"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
@@ -89,6 +90,7 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent",function(_, event, unit, ...)
     if event=="PLAYER_LOGIN" then initialize();return end
     if not active then return end
+    if event=="PLAYER_TOTEM_UPDATE" then HP.RefreshHawkHUD();return end
     if event=="SPELL_UPDATE_COOLDOWN" then HP.InvalidateUtilityCooldowns();return end
     if event=="UNIT_SPELLCAST_SENT" then
         if unit=="player" then HP.StartTameObservation(...) end
@@ -104,6 +106,7 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
             local castGUID,spell=...
             if HP.EndTameObservation(castGUID,spell,true) then queueRefresh() end
             HP.AdvisoryCast(spell)
+            if HP.RecordHawkCast(spell,castGUID) then HP.RefreshHawkHUD() end
         end
         return
     end
@@ -125,6 +128,7 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         if event=="PLAYER_ENTERING_WORLD" then
             HP.ResetTameObservation()
             HP.ResetAdvisories()
+            HP.ResetHawks()
             HP.SetAmmoMerchant(false)
             local speed=Number(Call(GetUnitSpeed,"player"))
             HP.SetMoving(speed and speed>0)

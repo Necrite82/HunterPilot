@@ -1067,6 +1067,7 @@ do
     active[3]=false
     HP.Render()
     assert(line.bars[1]:IsVisible() and line.bars[1].time.text=="17 Sek." and not line.bars[2]:IsShown())
+    assert(line.bars[1].label.text=="Falke 2","The surviving hawk keeps its number")
     left[1]=0
     HP.Render()
     assert(not line:IsVisible(),"An expired slot disappears even before the client clears the slot")
@@ -1080,6 +1081,56 @@ do
     assert(not HP.db.hawkTimers and not line:IsVisible())
     HP.CombatRange,stamp=beforeRange,beforeStamp
     GetNumTotemSlots,GetTotemInfo,GetTotemTimeLeft=nil,nil,nil
+end
+do
+    local originalTime=stamp
+    stamp=2000
+    HP.ResetHawks()
+    HP.db.hawkTimers=true
+    local slots={}
+    function GetNumTotemSlots() return 1 end
+    function GetTotemInfo(i)
+        local slot=slots[i]
+        if not slot then return nil end
+        return slot.active,slot.name,slot.started,18,nil,1,slot.id
+    end
+    function GetTotemTimeLeft(i)
+        local slot=slots[i]
+        return slot and slot.ends-stamp
+    end
+    local line=HunterPilotHawkHUD
+    handler(nil,"UNIT_SPELLCAST_FAILED","player","hawk-failed",1293241)
+    assert(#HP.ActiveHawks(stamp)==0)
+    handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","hawk-1",1293525)
+    assert(line.bars[1]:IsVisible() and line.bars[1].label.text=="Falke 1" and line.bars[1].time.text=="~18 Sek.")
+    handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","hawk-1",1293525)
+    assert(#HP.ActiveHawks(stamp)==1,"The same cast event must not add another hawk")
+    stamp=2002
+    handler(nil,"PLAYER_REGEN_ENABLED")
+    assert(line.bars[1]:IsVisible() and line.bars[1].time.text=="~16 Sek.","Leaving combat keeps the first timer")
+
+    stamp=2006
+    slots[3]={active=true,name="Falke",started=stamp,ends=stamp+18,id=654321}
+    handler(nil,"PLAYER_TOTEM_UPDATE",3)
+    handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","hawk-2",1293525)
+    assert(line.bars[1].label.text=="Falke 1" and line.bars[1].time.text=="~12 Sek.")
+    assert(line.bars[2].label.text=="Falke 2" and line.bars[2].time.text=="18 Sek.")
+    assert(#HP.ActiveHawks(stamp)==2,"A native slot update before the cast event must not duplicate a hawk")
+    slots[4]={active=true,started=2000,ends=2018,id=1312637}
+    handler(nil,"PLAYER_TOTEM_UPDATE",4)
+    assert(line.bars[1].label.text=="Falke 1" and line.bars[1].time.text=="12 Sek.","Late native data confirms the existing bar")
+    slots[4].active=false
+    handler(nil,"PLAYER_TOTEM_UPDATE",4)
+    assert(line.bars[1].label.text=="Falke 2" and not line.bars[2]:IsShown())
+    stamp=2007
+    handler(nil,"PLAYER_LEAVE_COMBAT")
+    assert(line.bars[1]:IsVisible() and line.bars[1].time.text=="17 Sek.")
+    stamp=2024
+    HP.RefreshHawkHUD()
+    assert(not line:IsShown(),"The remaining hawk disappears at its actual expiry")
+    GetNumTotemSlots,GetTotemInfo,GetTotemTimeLeft=nil,nil,nil
+    HP.ResetHawks()
+    stamp=originalTime
 end
 CraftPilotPro.PlanExternalProduct=function(_,source,id,count,key,spell)
     return source=="HunterPilot" and id==274388 and count==1200 and key=="engineering" and spell==1293850

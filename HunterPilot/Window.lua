@@ -382,7 +382,6 @@ local function newHawkHUD(hud)
         track:SetHeight(15)
         track:SetPoint("TOPLEFT",line,"TOPLEFT",8,-4-(i-1)*18)
         track.label=font(track,"GameFontHighlightSmall",5,0,180)
-        track.label:SetText(fmt(L("Hawk %d"),i))
         track.time=font(track,"GameFontHighlightSmall",187,0,68)
         track.time:SetJustifyH("RIGHT")
         line.bars[i]=track
@@ -414,13 +413,22 @@ local function updateHUDHawks(hud, sample)
         local active=left~=nil and left>0
         track:SetShown(active)
         if active then
+            track.label:SetText(fmt(L("Hawk %d"),hawk.number))
             track:SetMinMaxValues(0,hawk.duration)
             track:SetValue(left)
-            track.time:SetText(fmt(L("%d sec"),math.ceil(left)))
+            local seconds=fmt(L("%d sec"),math.ceil(left))
+            track.time:SetText(hawk.estimated and "~"..seconds or seconds)
             local color=left<=3 and palette.red or left<=6 and palette.gold or palette.green
             track:SetStatusBarColor(color[1]*.48,color[2]*.48,color[3]*.48,1)
         end
     end
+end
+
+function HP.RefreshHawkHUD()
+    local hud=U.hud
+    if not hud then return end
+    updateHUDHawks(hud,true)
+    resizeHUD(hud)
 end
 
 local function newAdvisoryStrip(hud)

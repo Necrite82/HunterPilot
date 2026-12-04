@@ -3,7 +3,10 @@ local Call, Read, Number, Text = HP.Call, HP.Read, HP.Number, HP.Text
 local trapCasts={[1499]=true,[14310]=true,[14311]=true}
 local trapAuras={[3355]=true,[14308]=true,[14309]=true}
 local hawkSummon=1312637
-local hawkSpells={[hawkSummon]=true,[1293241]=true,[1293525]=true,[1293526]=true,[1293527]=true}
+local hawkCasts={[1293241]=true,[1293525]=true,[1293526]=true,[1293527]=true}
+local hawkLifetime=18
+local activeHawks={}
+local lastHawkCast, lastHawkGUID
 local traps, casts, nativeCooldowns = {}, {}, {}
 local placed
 
@@ -15,28 +18,99 @@ HP.AdvisoryOptions={
     {"ammoRefill","Refill ammo at vendors"},{"utilityCooldowns","Hunter cooldowns"},
 }
 
-function HP.ActiveHawks(now)
+local function expireHawks(now)
+    for number,hawk in pairs(activeHawks) do
+        if hawk.ends<=now then activeHawks[number]=nil end
+    end
+end
+
+local function addHawk(started, duration)
+    local number
+    if not activeHawks[1] then number=1
+    elseif not activeHawks[2] then number=2
+    else number=activeHawks[1].started<=activeHawks[2].started and 1 or 2 end
+    local hawk={started=started,duration=duration,ends=started+duration}
+    activeHawks[number]=hawk
+    return hawk
+end
+
+local function findHawk(started, matched)
+    local best,difference
+    for _,hawk in pairs(activeHawks) do
+        local gap=math.abs(hawk.started-started)
+        if not (matched and matched[hawk]) and gap<=2 and (not difference or gap<difference) then
+            best,difference=hawk,gap
+        end
+    end
+    return best
+end
+
+function HP.RecordHawkCast(spell, castGUID)
+    spell=Number(spell)
+    if not spell or not hawkCasts[spell] then return false end
+    local now=HP.Now()
+    castGUID=Text(castGUID)
+    if lastHawkCast and ((castGUID and castGUID==lastHawkGUID) or now-lastHawkCast<.5) then return false end
+    lastHawkCast,lastHawkGUID=now,castGUID
+    expireHawks(now)
+    if not findHawk(now) then addHawk(now,hawkLifetime) end
+    return true
+end
+
+function HP.ResetHawks()
+    activeHawks,lastHawkCast,lastHawkGUID={},nil,nil
+end
+
+local function readHawkSlots(now)
     local api=C_Spell or {}
     local override=Number(Call(api.GetOverrideSpell,hawkSummon))
     local texture=Number(Call(api.GetSpellTexture,override or hawkSummon))
     local name=HP.SpellName(hawkSummon)
-    local slots=Number(Call(GetNumTotemSlots)) or Number(MAX_TOTEMS) or 4
-    local hawks={}
+    local slots=math.max(Number(Call(GetNumTotemSlots)) or 0,Number(MAX_TOTEMS) or 4)
+    local native,empty={},{}
     for slot=1,math.min(slots,20) do
         local active,slotName,starts,duration,icon,rate,id=Call(GetTotemInfo,slot)
-        local known=id and (hawkSpells[id] or id==override)
-        local knownIcon=texture and icon==texture and (not id or id==0 or (name and slotName==name))
-        if active==true and (known or knownIcon) then
+        local known=id and (hawkCasts[id] or id==hawkSummon or id==override)
+        local named=slotName and (slotName==name or slotName=="Hawk" or slotName=="Falke")
+        local knownIcon=texture and icon==texture and (not id or id==0)
+        if active==false then
+            empty[slot]=true
+        elseif active==true and (known or named or knownIcon) then
             starts,duration,rate=Number(starts),Number(duration),Number(rate)
             local lifetime=duration and duration>0 and duration/(rate and rate>0 and rate or 1)
             local left=Number(Call(GetTotemTimeLeft,slot))
-            if not left and starts and lifetime then left=starts+lifetime-now end
+            if not left and starts and starts>0 and lifetime then left=starts+lifetime-now end
             if left and left>0 then
-                hawks[#hawks+1]={remaining=left,duration=math.max(lifetime or 18,left)}
+                lifetime=math.max(lifetime or hawkLifetime,left)
+                local started=starts and starts>0 and starts or now+left-lifetime
+                native[#native+1]={slot=slot,started=started,duration=lifetime,ends=now+left}
+            elseif left then
+                empty[slot]=true
             end
         end
     end
-    table.sort(hawks,function(a,b) return a.remaining<b.remaining end)
+    table.sort(native,function(a,b) return a.started<b.started or (a.started==b.started and a.slot<b.slot) end)
+    return native,empty
+end
+
+function HP.ActiveHawks(now)
+    expireHawks(now)
+    local native,empty=readHawkSlots(now)
+    local matched={}
+    for _,entry in ipairs(native) do
+        local hawk=findHawk(entry.started,matched) or addHawk(entry.started,entry.duration)
+        hawk.started,hawk.duration,hawk.ends,hawk.slot=entry.started,entry.duration,entry.ends,entry.slot
+        matched[hawk]=true
+    end
+    local hawks={}
+    for number=1,2 do
+        local hawk=activeHawks[number]
+        if hawk and hawk.slot and empty[hawk.slot] and not matched[hawk] then
+            activeHawks[number]=nil
+        elseif hawk then
+            hawks[#hawks+1]={number=number,remaining=hawk.ends-now,duration=hawk.duration,estimated=not hawk.slot}
+        end
+    end
     return hawks
 end
 
