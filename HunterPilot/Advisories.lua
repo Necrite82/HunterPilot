@@ -2,6 +2,8 @@ local _, HP = ...
 local Call, Read, Number, Text = HP.Call, HP.Read, HP.Number, HP.Text
 local trapCasts={[1499]=true,[14310]=true,[14311]=true}
 local trapAuras={[3355]=true,[14308]=true,[14309]=true}
+local hawkSummon=1312637
+local hawkSpells={[hawkSummon]=true,[1293241]=true,[1293525]=true,[1293526]=true,[1293527]=true}
 local traps, casts, nativeCooldowns = {}, {}, {}
 local placed
 
@@ -14,15 +16,17 @@ HP.AdvisoryOptions={
 }
 
 function HP.ActiveHawks(now)
-    local spell=1312637
     local api=C_Spell or {}
-    local override=Number(Call(api.GetOverrideSpell,spell)) or spell
-    local texture=Number(Call(api.GetSpellTexture,override))
+    local override=Number(Call(api.GetOverrideSpell,hawkSummon))
+    local texture=Number(Call(api.GetSpellTexture,override or hawkSummon))
+    local name=HP.SpellName(hawkSummon)
     local slots=Number(Call(GetNumTotemSlots)) or Number(MAX_TOTEMS) or 4
     local remaining={}
     for slot=1,math.min(slots,20) do
-        local active,_,starts,duration,icon,rate,id=Call(GetTotemInfo,slot)
-        if active==true and (id==spell or id==override or (not id and texture and icon==texture)) then
+        local active,slotName,starts,duration,icon,rate,id=Call(GetTotemInfo,slot)
+        local known=id and (hawkSpells[id] or id==override)
+        local knownIcon=texture and icon==texture and (not id or id==0 or (name and slotName==name))
+        if active==true and (known or knownIcon) then
             starts,duration,rate=Number(starts),Number(duration),Number(rate)
             local left=Number(Call(GetTotemTimeLeft,slot))
             if not left and starts and duration then left=starts+duration/(rate and rate>0 and rate or 1)-now end

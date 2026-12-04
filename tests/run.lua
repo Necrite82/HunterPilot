@@ -44,6 +44,7 @@ function methods:SetPoint(...) self.anchor={...} end
 function methods:GetPoint() return unpackValues(self.anchor) end
 function methods:SetSize(w,h) self.width=w;self.height=h end
 function methods:SetWidth(w) self.width=w end
+function methods:GetWidth() return self.width end
 function methods:SetHeight(h) self.height=h end
 function methods:SetTexture(file) self.file=file end
 function methods:SetTexCoord(...) self.coords={...} end
@@ -1025,14 +1026,29 @@ do
 end
 do
     function GetNumTotemSlots() return 3 end
-    function GetTotemInfo(i) return true,nil,stamp-1*i,18,nil,1,i~=2 and 1312637 or 123 end
+    local ids={1312637,123,1293527}
+    local active={true,true,true}
+    local left={17,30,15}
+    function GetTotemInfo(i) return active[i],nil,stamp-i,18,nil,1,ids[i] end
+    function GetTotemTimeLeft(i) return left[i] end
     local hawks=HP.ActiveHawks(stamp)
     assert(#hawks==2 and hawks[1]==15 and hawks[2]==17)
     HP.Render()
-    assert(HunterPilotAdvisoryHUD.tiles.hawks.mark.text=="2× 15s")
+    local strip=HunterPilotAdvisoryHUD
+    assert(strip.tiles.hawks.mark.text=="2× 15s / 17s" and strip.tiles.hawks:IsVisible())
+    assert(strip:GetWidth()>=strip.tiles.hawks.offset+strip.tiles.hawks:GetWidth()+6)
+    active[3]=false
+    HP.Render()
+    assert(strip.tiles.hawks.mark.text=="1× 17s")
+    left[1]=0
+    HP.Render()
+    assert(not strip.tiles.hawks:IsVisible(), "An expired slot disappears even before the client clears the slot")
+    left[1]=10
+    HP.Render()
+    assert(strip.tiles.hawks:IsVisible(), "A new active hawk appears")
     HP.db.hawkTimers=false;HP.Render()
-    assert(not HunterPilotAdvisoryHUD.tiles.hawks:IsVisible())
-    GetNumTotemSlots,GetTotemInfo=nil,nil
+    assert(not strip.tiles.hawks:IsVisible())
+    GetNumTotemSlots,GetTotemInfo,GetTotemTimeLeft=nil,nil,nil
 end
 CraftPilotPro.PlanExternalProduct=function(_,source,id,count,key,spell)
     return source=="HunterPilot" and id==274388 and count==1200 and key=="engineering" and spell==1293850

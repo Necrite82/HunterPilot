@@ -369,10 +369,12 @@ local function newAdvisoryStrip(hud)
     strip.tiles={}
     for _,key in ipairs({"trap","shot","pet","growl","target","tame","hawks",5384,19263,3045}) do
         local tile=surface("Frame",strip)
-        tile:SetSize(27,26)
+        local hawks=key=="hawks"
+        tile:SetSize(hawks and 96 or 27,26)
         tile:EnableMouse(true)
         tile.art=tile:CreateTexture(nil,"ARTWORK")
-        tile.art:SetPoint("TOPLEFT",1,-1);tile.art:SetPoint("BOTTOMRIGHT",-1,1)
+        tile.art:SetPoint("TOPLEFT",1,-1)
+        if hawks then tile.art:SetSize(24,24) else tile.art:SetPoint("BOTTOMRIGHT",-1,1) end
         if type(key)=="number" or key=="trap" then
             tile.cooldown=CreateFrame("Cooldown",nil,tile,"CooldownFrameTemplate")
             tile.cooldown:SetAllPoints(tile.art)
@@ -381,7 +383,11 @@ local function newAdvisoryStrip(hud)
             end)
         end
         tile.mark=tile:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")
-        tile.mark:SetPoint("BOTTOM",tile,"BOTTOM",0,2)
+        if hawks then
+            tile.mark:SetPoint("LEFT",tile.art,"RIGHT",4,0)
+        else
+            tile.mark:SetPoint("BOTTOM",tile,"BOTTOM",0,2)
+        end
         tile:SetScript("OnEnter",function(self) tooltip(self,self.tip) end)
         tile:SetScript("OnLeave",hideTooltip)
         strip.tiles[key]=tile
@@ -405,11 +411,12 @@ local function advisoryTile(strip,key,spell,title,info,label,alert,duration)
     tile.art:SetTexture(spell and HP.Call(C_Spell and C_Spell.GetSpellTexture,spell) or icon)
     tile.mark:SetText(label or "")
     tint(tile.mark,alert and palette.red or palette.gold)
-    if tile.index~=strip.used then
-        tile.index=strip.used
+    if tile.offset~=strip.tilesWidth then
+        tile.offset=strip.tilesWidth
         tile:ClearAllPoints()
-        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",3+(strip.used-1)*27,-3)
+        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",3+tile.offset,-3)
     end
+    strip.tilesWidth=strip.tilesWidth+tile:GetWidth()
     if tile.cooldown then
         if duration and tile.duration~=duration and tile.cooldown.SetCooldownFromDurationObject then
             tile.cooldown:SetCooldownFromDurationObject(duration)
@@ -427,7 +434,7 @@ local function updateAdvisoryStrip(hud)
     local enabled=HP.db.showAdvisories and (strip.detached or HP.db.hud)
     if not enabled then strip:Hide();return end
     local now=HP.Now()
-    strip.used=0
+    strip.used,strip.tilesWidth=0,0
     for _,tile in pairs(strip.tiles) do tile.active=false end
     if not unlocked then
         if HP.db.freezeWatch then
@@ -468,7 +475,7 @@ local function updateAdvisoryStrip(hud)
                 local times={}
                 for i,left in ipairs(hawks) do times[i]=fmt("%ds",math.ceil(left)) end
                 advisoryTile(strip,"hawks",1312637,L("Summoned hawks"),table.concat(times," · "),
-                    fmt("%d× %s",#hawks,times[1]),hawks[1]<=3)
+                    fmt("%d× %s",#hawks,table.concat(times," / ")),hawks[1]<=3)
             end
         end
         if HP.db.utilityCooldowns then
@@ -492,7 +499,7 @@ local function updateAdvisoryStrip(hud)
     local offer=not unlocked and HP.db.ammoRefill and HP.Call(InCombatLockdown)~=true and HP.AmmoRefillOffer()
     local newHeight=(strip.used>0 and 32 or 0)+(offer and 28 or 0)
     strip.preview:SetShown(unlocked)
-    strip:SetWidth((unlocked or offer) and 276 or math.max(32,strip.used*27+6))
+    strip:SetWidth(math.max((unlocked or offer) and 276 or 32,strip.tilesWidth+6))
     strip:SetHeight(unlocked and 32 or math.max(28,newHeight))
     strip.refill.quote=offer or nil
     strip.refill:SetShown(not not offer)
