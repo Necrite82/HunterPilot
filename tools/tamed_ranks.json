@@ -1,0 +1,161 @@
+{
+  "repository": "https://github.com/moody/Tamed",
+  "revision": "7b102d0fab1886aa3ac25d5c48890642a4820ee0",
+  "license": "MIT",
+  "license_sha256": "9b04dc7fcdb0ffed1b2d4a6615c0224a44d2efd1e7c47d45cb71aea61823d213",
+  "checked": "2026-12-04",
+  "excluded": {
+    "687": "Conflicting Savage Rend ranks in Tamed and Petopia Forever."
+  },
+  "npcs": [
+    {
+      "npc": 1811,
+      "path": "database/npcs/forever/1811.json",
+      "sha256": "b07d13dcd03275359b811006d5db387d54c9242e2d2b4d25c3a3b8d3285db8ce",
+      "ranks": {
+        "dive": 3
+      }
+    },
+    {
+      "npc": 1821,
+      "path": "database/npcs/forever/1821.json",
+      "sha256": "6185d56ffdb131ed4e36f732e9e4bbd7b262742018b9964641268a5897a3f3a9",
+      "ranks": {
+        "web": 4
+      }
+    },
+    {
+      "npc": 1822,
+      "path": "database/npcs/forever/1822.json",
+      "sha256": "315aeb7efddb9a963b3fa6c0bd6a29478124af7a81af6405ae8058dbe796cc2d",
+      "ranks": {
+        "web": 4
+      }
+    },
+    {
+      "npc": 4250,
+      "path": "database/npcs/forever/4250.json",
+      "sha256": "1ed046a94870dd9dc44233a98642528b52f0c3adbb62d4ad770c07e400830660",
+      "ranks": {
+        "tendonrip": 2
+      }
+    },
+    {
+      "npc": 5858,
+      "path": "database/npcs/forever/5858.json",
+      "sha256": "5fee74a3f888365d6cb00eba7a108393efb99eee0d7d966926825615ce98aea6",
+      "ranks": {
+        "web": 4
+      }
+    },
+    {
+      "npc": 11738,
+      "path": "database/npcs/forever/11738.json",
+      "sha256": "d30c52029f20ae36d437a10238d10206dc62d642e3b2e27fd0639191aaf3a811",
+      "ranks": {
+        "web": 4
+      }
+    },
+    {
+      "npc": 12432,
+      "path": "database/npcs/forever/12432.json",
+      "sha256": "1a6b5e47becd7519e1339da2b0e5eed40129adcc77d34a3e2e5b3b672b1da70c",
+      "ranks": {
+        "swipe": 1
+      }
+    },
+    {
+      "npc": 14228,
+      "path": "database/npcs/forever/14228.json",
+      "sha256": "7794473d95504af4ad7805608a25ae2011b28ac0fc3acea0751906f0b59da4ea",
+      "ranks": {
+        "bite": 5,
+        "tendonrip": 2
+      }
+    },
+    {
+      "npc": 14268,
+      "path": "database/npcs/forever/14268.json",
+      "sha256": "6ce7e3a9ab0634969693e9bf3dfd5a23483d4adb9294c4fd2ce043655334f4ca",
+      "ranks": {
+        "screech": 1
+      }
+    },
+    {
+      "npc": 244525,
+      "path": "database/npcs/forever/244525.json",
+      "sha256": "fad34f479fd366a5bd7ad6be8dcbcee2cb7fcbf19cd2600f121a8fb4ecaaaab8",
+      "ranks": {
+        "swipe": 4
+      }
+    },
+    {
+      "npc": 244530,
+      "path": "database/npcs/forever/244530.json",
+      "sha256": "a479f47854cc2405478446a151177d9ef1dc3fc2bfb71521e99e3df07bc74242",
+      "ranks": {
+        "swipe": 4
+      }
+    },
+    {
+      "npc": 249053,
+      "path": "database/npcs/forever/249053.json",
+      "sha256": "b925df050dcd35cb6c95eea3c1f3e76c841a91707d979c343b8b4b0009fcb053",
+      "ranks": {
+        "mine": 5
+      }
+    },
+    {
+      "npc": 249225,
+      "path": "database/npcs/forever/249225.json",
+      "sha256": "ebc88a261941354e4a53b1dada5549eb7280fb08f88c19fc6d5bf6be88c72804",
+      "ranks": {
+        "bite": 8,
+        "furioushowl": 4
+      }
+    },
+    {
+      "npc": 249493,
+      "path": "database/npcs/forever/249493.json",
+      "sha256": "67179b61f0be5bcf4ec87aae2b034391d86a8696cb186eb49061fc25aa330eb9",
+      "ranks": {
+        "dash": 2,
+        "prowl": 2
+      }
+    },
+    {
+      "npc": 251199,
+      "path": "database/npcs/forever/251199.json",
+      "sha256": "4ee879fd4aa272618c7f2d3d059ece94b3bc9745c2630021c2b664b34d8db97e",
+      "ranks": {
+        "swipe": 5
+      }
+    },
+    {
+      "npc": 260804,
+      "path": "database/npcs/forever/260804.json",
+      "sha256": "f258b2d3b91b68c3822e52f8a4dae30b46cc8e3f3fd794f19d79930d82eaa11c",
+      "ranks": {
+        "bite": 4,
+        "web": 2
+      }
+    },
+    {
+      "npc": 263935,
+      "path": "database/npcs/forever/263935.json",
+      "sha256": "1abe3b5c750b2a84d5de37245d225832531c6a1012c187f0a4e522ecddee2312",
+      "ranks": {
+        "bite": 8,
+        "furioushowl": 4
+      }
+    },
+    {
+      "npc": 272386,
+      "path": "database/npcs/forever/272386.json",
+      "sha256": "eea8658bed8f929fe53fd763232d266f31ed1103f6d23245abc4259c8d1750bc",
+      "ranks": {
+        "tendonrip": 5
+      }
+    }
+  ]
+}

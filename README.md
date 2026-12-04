@@ -23,15 +23,19 @@ Persönliches Jäger-Addon für WoW Forever (Interface 16001). HunterPilot öffn
 - **Einstellungen** schalten die Jägerinfo und das Minimap-Symbol ein oder aus. Zum Verschieben die Jägerinfo entriegeln. `/hpilot` öffnet das Fenster auch bei ausgeblendeten Anzeigen.
 - **Kleine Karte** zeigt bekannte Händler, Rezeptquellen und Zähmorte. Ein Klick auf den Marker oder auf „Wegpunkt setzen“ wählt das Ziel für den TomTom-Pfeil. Ohne TomTom setzt HunterPilot den Wegpunkt auf der WoW-Weltkarte.
 
+- **Eigene Zähmungen** ergänzen lesbare Startränge bei einem bestätigten Zähmvorgang lokal im Tooltip und Lernplan. Die Aufzeichnung ist abschaltbar.
+- **Gerufene Falken** melden lesbare aktive Falken und ihre Restzeiten in der Hinweisleiste. Die Anzeige lässt sich einzeln abschalten.
+- **Munitionsprojekte** übernehmen die Zielmenge aus den Einstellungen per Klick in CraftPilot. Die beiden Raid-Munitionssorten sind bis zur angekündigten Öffnung als Vorschau markiert.
+
 ## Installation
 
-`dist/HunterPilot-0.3.7.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom, CraftPilot und QuestieDB Forever sind optional.
+`dist/HunterPilot-0.4.0.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom, CraftPilot und QuestieDB Forever sind optional.
 
 ## Daten und Grenzen
 
 EP-Zuwächse sind Änderungen zwischen zwei lesbaren Client-Werten. Ein Wert kann mehrere Ereignisse umfassen. Bei Datenlücken lässt HunterPilot den unbekannten Zuwachs aus. Vorhersagen für den nächsten Loyalitätsrang können aus den verfügbaren Clientwerten nicht berechnet werden.
 
-Die Wildtierreferenz umfasst 814 NPC-Varianten. Für 466 liegen Rangangaben vor, für 24 Zähmbelege ohne lehrbare Startfähigkeit. 324 sind offen. Händlerpreise stammen aus protokollierten Besuchen. Weitere Händlerstandorte und die angebotenen Munitionsstufen hängen von der verfügbaren Referenz ab. Anzeigen, Einstellungen und Beobachtungen bleiben lokal in den WoW-SavedVariables.
+Die Wildtierreferenz umfasst 814 NPC-Varianten. Für 484 liegen Rangangaben vor, für 24 Zähmbelege ohne lehrbare Startfähigkeit. 306 sind offen. Händlerpreise stammen aus protokollierten Besuchen. Weitere Händlerstandorte und die angebotenen Munitionsstufen hängen von der verfügbaren Referenz ab. Anzeigen, Einstellungen und Beobachtungen bleiben lokal in den WoW-SavedVariables.
 
 ## Entwicklung
 

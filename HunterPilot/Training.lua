@@ -5,6 +5,7 @@ local bySpell = {}
 local byTeacher = {}
 local liveCosts = {}
 local costPet
+local tameCast
 for _, group in ipairs(ref.abilities) do
     for _, rank in ipairs(group.ranks) do
         local entry = {group=group,rank=rank}
@@ -14,6 +15,28 @@ for _, group in ipairs(ref.abilities) do
             table.insert(byTeacher[id],entry)
         end
     end
+end
+
+function HP.StartTameObservation(target,castGUID,spell)
+    target,castGUID,spell=Text(target),Text(castGUID),Number(spell)
+    if not HP.db.recordOwnTames or spell~=1515 or not (target and castGUID) then return end
+    local name=Text(Call(UnitName,"target"))
+    local npc=HP.CreatureID(Call(UnitGUID,"target"))
+    if not npc or target~=name or HP.Reference.excludedBeasts[npc] then return end
+    local map,x,y=HP.MapPosition()
+    tameCast={cast=castGUID,npc=npc,name=name,level=Number(Call(UnitLevel,"target")) or 0,
+        family=Text(Call(UnitCreatureFamily,"target")),previous=Text(Call(UnitGUID,"pet")),expires=HP.Now()+35,
+        spots=map and x and y and {{map,math.floor(x*1000+.5),math.floor(y*1000+.5)}} or {}}
+end
+
+function HP.EndTameObservation(castGUID,spell,success)
+    if not tameCast or Number(spell)~=1515 or tameCast.cast~=Text(castGUID) then return end
+    if success then tameCast.succeeded=true else tameCast=nil end
+    return success
+end
+
+function HP.ResetTameObservation()
+    tameCast=nil
 end
 
 local function petBook()
@@ -43,6 +66,29 @@ local function petBook()
         end
     end
     return entries, current, #entries>0, complete
+end
+
+function HP.RememberTame(pet)
+    local pending=tameCast
+    if not pending then return end
+    if not HP.db.recordOwnTames or pending.expires<HP.Now() then tameCast=nil;return end
+    if not (pending.succeeded and pet and pet.guid and pet.guid~=pending.previous and pet.family) then return end
+    if (pet.creatureID and pet.creatureID~=pending.npc) or (pending.family and pet.family~=pending.family) then
+        tameCast=nil
+        return
+    end
+    local entries,_,_,complete=petBook()
+    if not complete then return end
+    local spells={}
+    for _,record in ipairs(entries) do
+        local entry=bySpell[record.spell]
+        if entry and entry.group.source=="tame" then spells[record.spell]=true end
+    end
+    if next(spells) then
+        HP.db.observedTames[pending.npc]={spells=spells,name=pending.name,level=pending.level,
+            spots=pending.spots,build=Text(select(2,Call(GetBuildInfo)))}
+        tameCast=nil
+    end
 end
 
 local function hunterKnows(rank)
@@ -88,8 +134,19 @@ local function validFamily(group, family)
 end
 
 function HP.WildRanks(creatureID)
-    local entries=byTeacher[creatureID]
-    if not entries then return end
+    local entries,localGroups={},{}
+    local observed=HP.db.observedTames and HP.db.observedTames[creatureID]
+    for spell in pairs(observed and observed.spells or {}) do
+        local entry=bySpell[spell]
+        if entry then
+            entries[#entries+1]={group=entry.group,rank=entry.rank,observed=true}
+            localGroups[entry.group.key]=true
+        end
+    end
+    for _,entry in ipairs(byTeacher[creatureID] or {}) do
+        if not localGroups[entry.group.key] then entries[#entries+1]=entry end
+    end
+    if #entries==0 then return end
     local hasPet=Call(UnitExists,"pet")==true
     local family=hasPet and Text(Call(UnitCreatureFamily,"pet"))
     local level=hasPet and Number(Call(UnitLevel,"pet"))
@@ -116,7 +173,7 @@ function HP.WildRanks(creatureID)
         elseif compatible and level and level>=rank.level and complete then status=petRank and "lower" or "missing"
         else status="unknown" end
         result[#result+1]={key=group.key,spell=rank.spell,name=HP.SpellName(rank.spell,group.name),rank=rank.rank,hunterKnown=hunterKnows(rank),
-            petStatus=status,petRank=petRank,level=rank.level}
+            petStatus=status,petRank=petRank,level=rank.level,observed=entry.observed}
     end
     return result
 end
@@ -223,10 +280,18 @@ function HP.BeastSpots(ids, playerLevel, outdoor)
     local map, x, y = HP.MapPosition()
     local spots = {}
     for _, id in ipairs(ids or {}) do
-        local teacher = ref.wildlife[id] or ref.teachers[id]
+        local observed=HP.db.observedTames and HP.db.observedTames[id]
+        local teacher = observed or ref.wildlife[id] or ref.teachers[id]
         if teacher then
             local closest
-            for _, point in ipairs(teacher.spots) do
+            local reference=ref.wildlife[id] or ref.teachers[id]
+            local points=teacher.spots
+            if observed and reference then
+                points={}
+                for _,point in ipairs(observed.spots) do points[#points+1]=point end
+                for _,point in ipairs(reference.spots) do points[#points+1]=point end
+            end
+            for _, point in ipairs(points) do
                 local mapInfo=outdoor and Call(C_Map and C_Map.GetMapInfo,point[1])
                 local mapType=type(mapInfo)=="table" and Number(mapInfo.mapType)
                 if not mapType or mapType<=3 then
@@ -254,5 +319,17 @@ function HP.BeastSpots(ids, playerLevel, outdoor)
 end
 
 function HP.TeachingSpots(row, playerLevel)
-    return HP.BeastSpots(row and row.teachers,playerLevel)
+    if not row then return {} end
+    local ids,seen={},{}
+    local function include(id) if not seen[id] then ids[#ids+1]=id;seen[id]=true end end
+    for _,id in ipairs(row.teachers or {}) do
+        local observation=HP.db.observedTames and HP.db.observedTames[id]
+        local otherRank
+        for spell in pairs(observation and observation.spells or {}) do
+            if bySpell[spell] and bySpell[spell].group.key==row.key and spell~=row.spell then otherRank=true;break end
+        end
+        if not otherRank then include(id) end
+    end
+    for id,observation in pairs(HP.db.observedTames or {}) do if observation.spells[row.spell] then include(id) end end
+    return HP.BeastSpots(ids,playerLevel)
 end

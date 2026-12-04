@@ -1,6 +1,11 @@
 local _, HP = ...
 local german = GetLocale and GetLocale() == "deDE"
 local de = {
+    ["Summoned hawks"]="Gerufene Falken", ["Own tame"]="Selbst gezähmt",
+    ["Record my tames locally"]="Eigene Zähmungen lokal speichern",
+    ["Available from the raid opening"]="Ab Raidöffnung verfügbar",
+    ["Schematic source unconfirmed"]="Quelle des Bauplans noch unbestätigt",
+    ["Plan %d rounds in CraftPilot"]="%d Schuss in CraftPilot einplanen", ["Plan ammo"]="Einplanen",
     ["Show combat info"]="Kampfzeile einblenden", ["Auto Shot"]="Autoschuss", ["Melee swing"]="Nahkampfschwung",
     ["Waiting for shot"]="Wartet auf Schuss", ["In shot range"]="Schussreichweite",
     ["In melee range"]="Nahkampfreichweite", ["Outside shot range"]="Außer Schussreichweite",

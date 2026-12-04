@@ -8,8 +8,15 @@ local recipes={
     [10512]={spell=12596,skill=210}, [10513]={spell=12621,skill=245},
     [10579]={spell=12719},
     [15997]={spell=19800,skill=285,book=16051},
-    [274387]={spell=1293849,skill=300,book=274389}, [274388]={spell=1293850,skill=300,book=274390},
+    [274387]={spell=1293849,skill=300,book=274389,raid=true},
+    [274388]={spell=1293850,skill=300,book=274390,raid=true},
 }
+
+function HP.PlanAmmoProduct(itemID)
+    local recipe,cp=recipes[itemID],CraftPilotPro
+    if not (recipe and cp and cp.PlanExternalProduct) or Call(InCombatLockdown)==true then return end
+    return Call(cp.PlanExternalProduct,cp,"HunterPilot",itemID,HP.db.ammoRefillGoal,"engineering",recipe.spell)
+end
 
 function HP.AuctionPrice(id)
     local api=Auctionator and Auctionator.API and Auctionator.API.v1
@@ -69,7 +76,9 @@ function HP.CraftingStatus(itemID)
             batches=Number(Call(api.GetCraftableCount,recipe.spell))
         end
     end
+    local now=Number(Call(GetServerTime)) or Number(Call(time)) or 0
     return {spell=recipe.spell,required=recipe.skill,book=recipe.book,skill=skill,state=state,unit=unit,age=age,
+        raid=recipe.raid,soon=recipe.raid and state~="learned" and now<1796857200,
         batches=batches,canOpen=state=="learned" and type(api.OpenRecipe)=="function"}
 end
 

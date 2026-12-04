@@ -17,6 +17,7 @@ local refreshEvents={
     "PLAYER_SWING", "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PLAYER_LEAVE_COMBAT",
     "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_AURA",
     "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED", "MERCHANT_CLOSED", "PLAYER_MONEY", "SPELL_UPDATE_COOLDOWN",
+    "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED_QUIET",
 }
 
 function HP.Now()
@@ -25,8 +26,8 @@ end
 
 function HP.Refresh()
     if not active then return end
-    if event=="SPELL_UPDATE_COOLDOWN" then HP.InvalidateUtilityCooldowns();return end
     HP.pet=HP.PetSnapshot()
+    HP.RememberTame(HP.pet)
     HP.SampleAmmo()
     HP.session=HP.ObserveXP(HP.session,HP.pet,HP.Now())
     HP.Render()
@@ -47,10 +48,12 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.3.7"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.4.0"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
+    HP.db.observedTames=type(HP.db.observedTames)=="table" and HP.db.observedTames or {}
+    if type(HP.db.recordOwnTames)~="boolean" then HP.db.recordOwnTames=true end
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
     HP.db.ammoHUD,HP.db.ammoPosition=nil,nil
@@ -85,8 +88,22 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent",function(_, event, unit, ...)
     if event=="PLAYER_LOGIN" then initialize();return end
     if not active then return end
+    if event=="SPELL_UPDATE_COOLDOWN" then HP.InvalidateUtilityCooldowns();return end
+    if event=="UNIT_SPELLCAST_SENT" then
+        if unit=="player" then HP.StartTameObservation(...) end
+        return
+    end
+    if event=="UNIT_SPELLCAST_FAILED" or event=="UNIT_SPELLCAST_INTERRUPTED" or event=="UNIT_SPELLCAST_FAILED_QUIET" then
+        local castGUID,spell=...
+        if unit=="player" then HP.EndTameObservation(castGUID,spell,false) end
+        return
+    end
     if event=="UNIT_SPELLCAST_SUCCEEDED" then
-        if unit=="player" then HP.AdvisoryCast(select(2,...)) end
+        if unit=="player" then
+            local castGUID,spell=...
+            if HP.EndTameObservation(castGUID,spell,true) then queueRefresh() end
+            HP.AdvisoryCast(spell)
+        end
         return
     end
     if event=="UNIT_AURA" or event=="NAME_PLATE_UNIT_ADDED" then HP.ObserveFreezingTrap(unit,...);return end
@@ -105,6 +122,7 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         HP.ResetSwingTimers()
         HP.SetAutoShot(false)
         if event=="PLAYER_ENTERING_WORLD" then
+            HP.ResetTameObservation()
             HP.ResetAdvisories()
             HP.SetAmmoMerchant(false)
             local speed=Number(Call(GetUnitSpeed,"player"))

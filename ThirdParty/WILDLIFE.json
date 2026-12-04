@@ -40,12 +40,42 @@
       "Data/AmmoVendorData.lua": "489544aca1e4a490a1f4e3951a5ca81b6796575d159325a188fd12d8a0fb1748"
     }
   },
+  "Tamed": {
+    "repository": "https://github.com/moody/Tamed",
+    "commit": "7b102d0fab1886aa3ac25d5c48890642a4820ee0",
+    "license": "MIT",
+    "files": {
+      "LICENSE": "9b04dc7fcdb0ffed1b2d4a6615c0224a44d2efd1e7c47d45cb71aea61823d213",
+      "database/npcs/forever/1811.json": "b07d13dcd03275359b811006d5db387d54c9242e2d2b4d25c3a3b8d3285db8ce",
+      "database/npcs/forever/1821.json": "6185d56ffdb131ed4e36f732e9e4bbd7b262742018b9964641268a5897a3f3a9",
+      "database/npcs/forever/1822.json": "315aeb7efddb9a963b3fa6c0bd6a29478124af7a81af6405ae8058dbe796cc2d",
+      "database/npcs/forever/4250.json": "1ed046a94870dd9dc44233a98642528b52f0c3adbb62d4ad770c07e400830660",
+      "database/npcs/forever/5858.json": "5fee74a3f888365d6cb00eba7a108393efb99eee0d7d966926825615ce98aea6",
+      "database/npcs/forever/11738.json": "d30c52029f20ae36d437a10238d10206dc62d642e3b2e27fd0639191aaf3a811",
+      "database/npcs/forever/12432.json": "1a6b5e47becd7519e1339da2b0e5eed40129adcc77d34a3e2e5b3b672b1da70c",
+      "database/npcs/forever/14228.json": "7794473d95504af4ad7805608a25ae2011b28ac0fc3acea0751906f0b59da4ea",
+      "database/npcs/forever/14268.json": "6ce7e3a9ab0634969693e9bf3dfd5a23483d4adb9294c4fd2ce043655334f4ca",
+      "database/npcs/forever/244525.json": "fad34f479fd366a5bd7ad6be8dcbcee2cb7fcbf19cd2600f121a8fb4ecaaaab8",
+      "database/npcs/forever/244530.json": "a479f47854cc2405478446a151177d9ef1dc3fc2bfb71521e99e3df07bc74242",
+      "database/npcs/forever/249053.json": "b925df050dcd35cb6c95eea3c1f3e76c841a91707d979c343b8b4b0009fcb053",
+      "database/npcs/forever/249225.json": "ebc88a261941354e4a53b1dada5549eb7280fb08f88c19fc6d5bf6be88c72804",
+      "database/npcs/forever/249493.json": "67179b61f0be5bcf4ec87aae2b034391d86a8696cb186eb49061fc25aa330eb9",
+      "database/npcs/forever/251199.json": "4ee879fd4aa272618c7f2d3d059ece94b3bc9745c2630021c2b664b34d8db97e",
+      "database/npcs/forever/260804.json": "f258b2d3b91b68c3822e52f8a4dae30b46cc8e3f3fd794f19d79930d82eaa11c",
+      "database/npcs/forever/263935.json": "1abe3b5c750b2a84d5de37245d225832531c6a1012c187f0a4e522ecddee2312",
+      "database/npcs/forever/272386.json": "eea8658bed8f929fe53fd763232d266f31ed1103f6d23245abc4259c8d1750bc"
+    },
+    "checked": "2026-12-04",
+    "excluded": {
+      "687": "Conflicting Savage Rend ranks in Tamed and Petopia Forever."
+    }
+  },
   "coverage": {
     "npc_variants": 814,
-    "with_abilities": 466,
+    "with_abilities": 484,
     "observed_ranks": 145,
     "confirmed_empty": 24,
-    "unknown_abilities": 324,
+    "unknown_abilities": 306,
     "conflicts": 0,
     "maps": 53,
     "by_map": {
@@ -99,27 +129,27 @@
       },
       "1419": {
         "npc_variants": 10,
-        "with_abilities": 6,
+        "with_abilities": 7,
         "confirmed_empty": 0,
-        "unknown_abilities": 4
+        "unknown_abilities": 3
       },
       "1420": {
         "npc_variants": 21,
-        "with_abilities": 12,
+        "with_abilities": 13,
         "confirmed_empty": 0,
-        "unknown_abilities": 9
+        "unknown_abilities": 8
       },
       "1421": {
         "npc_variants": 12,
-        "with_abilities": 10,
+        "with_abilities": 11,
         "confirmed_empty": 0,
-        "unknown_abilities": 2
+        "unknown_abilities": 1
       },
       "1422": {
         "npc_variants": 11,
-        "with_abilities": 5,
+        "with_abilities": 8,
         "confirmed_empty": 0,
-        "unknown_abilities": 6
+        "unknown_abilities": 3
       },
       "1423": {
         "npc_variants": 5,
@@ -147,9 +177,9 @@
       },
       "1427": {
         "npc_variants": 11,
-        "with_abilities": 7,
+        "with_abilities": 8,
         "confirmed_empty": 0,
-        "unknown_abilities": 4
+        "unknown_abilities": 3
       },
       "1428": {
         "npc_variants": 8,
@@ -171,9 +201,9 @@
       },
       "1432": {
         "npc_variants": 18,
-        "with_abilities": 14,
+        "with_abilities": 15,
         "confirmed_empty": 1,
-        "unknown_abilities": 3
+        "unknown_abilities": 2
       },
       "1433": {
         "npc_variants": 7,
@@ -201,9 +231,9 @@
       },
       "1437": {
         "npc_variants": 23,
-        "with_abilities": 18,
+        "with_abilities": 19,
         "confirmed_empty": 1,
-        "unknown_abilities": 4
+        "unknown_abilities": 3
       },
       "1438": {
         "npc_variants": 22,
@@ -225,9 +255,9 @@
       },
       "1441": {
         "npc_variants": 22,
-        "with_abilities": 14,
+        "with_abilities": 15,
         "confirmed_empty": 0,
-        "unknown_abilities": 8
+        "unknown_abilities": 7
       },
       "1442": {
         "npc_variants": 10,
@@ -237,9 +267,9 @@
       },
       "1443": {
         "npc_variants": 16,
-        "with_abilities": 11,
+        "with_abilities": 12,
         "confirmed_empty": 0,
-        "unknown_abilities": 5
+        "unknown_abilities": 4
       },
       "1444": {
         "npc_variants": 17,
@@ -285,9 +315,9 @@
       },
       "1451": {
         "npc_variants": 7,
-        "with_abilities": 4,
+        "with_abilities": 5,
         "confirmed_empty": 0,
-        "unknown_abilities": 3
+        "unknown_abilities": 2
       },
       "1452": {
         "npc_variants": 17,
@@ -339,9 +369,9 @@
       },
       "2482": {
         "npc_variants": 22,
-        "with_abilities": 2,
+        "with_abilities": 9,
         "confirmed_empty": 0,
-        "unknown_abilities": 20
+        "unknown_abilities": 13
       },
       "2521": {
         "npc_variants": 28,

@@ -367,7 +367,7 @@ local function newAdvisoryStrip(hud)
     strip.preview:SetText(L("Drag hunter alerts"))
     strip.preview:SetJustifyH("CENTER")
     strip.tiles={}
-    for _,key in ipairs({"trap","shot","pet","growl","target","tame",5384,19263,3045}) do
+    for _,key in ipairs({"trap","shot","pet","growl","target","tame","hawks",5384,19263,3045}) do
         local tile=surface("Frame",strip)
         tile:SetSize(27,26)
         tile:EnableMouse(true)
@@ -408,7 +408,7 @@ local function advisoryTile(strip,key,spell,title,info,label,alert,duration)
     if tile.index~=strip.used then
         tile.index=strip.used
         tile:ClearAllPoints()
-        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",4+(strip.used-1)*30,-3)
+        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",3+(strip.used-1)*27,-3)
     end
     if tile.cooldown then
         if duration and tile.duration~=duration and tile.cooldown.SetCooldownFromDurationObject then
@@ -462,6 +462,15 @@ local function updateAdvisoryStrip(hud)
                 end
             end
         end
+        if HP.db.hawkTimers then
+            local hawks=HP.ActiveHawks(now)
+            if #hawks>0 then
+                local times={}
+                for i,left in ipairs(hawks) do times[i]=fmt("%ds",math.ceil(left)) end
+                advisoryTile(strip,"hawks",1312637,L("Summoned hawks"),table.concat(times," · "),
+                    fmt("%d× %s",#hawks,times[1]),hawks[1]<=3)
+            end
+        end
         if HP.db.utilityCooldowns then
             for _,entry in ipairs(HP.UtilitySpells) do
                 local id=entry[1]
@@ -483,7 +492,7 @@ local function updateAdvisoryStrip(hud)
     local offer=not unlocked and HP.db.ammoRefill and HP.Call(InCombatLockdown)~=true and HP.AmmoRefillOffer()
     local newHeight=(strip.used>0 and 32 or 0)+(offer and 28 or 0)
     strip.preview:SetShown(unlocked)
-    strip:SetWidth((unlocked or offer) and 276 or math.max(32,strip.used*30+5))
+    strip:SetWidth((unlocked or offer) and 276 or math.max(32,strip.used*27+6))
     strip:SetHeight(unlocked and 32 or math.max(28,newHeight))
     strip.refill.quote=offer or nil
     strip.refill:SetShown(not not offer)
@@ -1302,6 +1311,8 @@ local function craftingLine(item)
     if info.batches then condition=condition.." · "..(info.batches>0
         and fmt(L("Materials for %d crafts"),info.batches) or L("Materials missing")) end
     local detail=ammoScan(info).."\n"..condition
+    if info.soon then detail=detail.."\n"..L("Available from the raid opening")
+    elseif info.raid and info.state~="learned" then detail=detail.."\n"..L("Schematic source unconfirmed") end
     local target=info.state~="learned" and HP.AmmoLearningTarget(item.id)
     local location=HP.AmmoLearningLocation(item.id,target)
     local action, caption
@@ -1321,6 +1332,11 @@ local function craftingLine(item)
     row(item.name,detail,{
         tip={item=item.id,title=item.name,detail=detail},button=caption,action=action,color=info.canOpen and palette.green,
     })
+    if CraftPilotPro and HP.Call(CraftPilotPro.CanPlanProduct,CraftPilotPro,item.id,"engineering",info.spell)==true then
+        row(fmt(L("Plan %d rounds in CraftPilot"),HP.db.ammoRefillGoal),nil,{
+            button=L("Plan ammo"),action=function() HP.PlanAmmoProduct(item.id) end,
+        })
+    end
     if info.canOpen and location then
         row(location.name or item.name,L("Learning location"),{button=L("Show on map"),
             action=function() HP.ShowMap(location,location.name or item.name) end})
@@ -1518,7 +1534,7 @@ local function settingsPage()
         end}) end
     end
     for _, item in ipairs({{"hud","Show hunter info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
-        {"beastTooltips","Show taming abilities in tooltips"}}) do
+        {"beastTooltips","Show taming abilities in tooltips"},{"recordOwnTames","Record my tames locally"}}) do
         settingToggle(item[1],item[2])
     end
     section(L("Combat bar"),L("Move on green. Stand still on amber. Stop moving if the bar turns red."))

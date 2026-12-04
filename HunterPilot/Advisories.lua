@@ -10,8 +10,28 @@ HP.AdvisoryOptions={
     {"shotPractice","Shot timing feedback"},{"freezeWatch","Freezing Trap watch"},
     {"petMissing","Missing or dead pet"},{"petGrowl","Growl in dungeons and raids"},
     {"petTarget","Pet targeting a different enemy"},{"tameTracking","Pinned taming rank"},
-    {"ammoRefill","Refill ammo at vendors"},{"utilityCooldowns","Hunter cooldowns"},
+    {"ammoRefill","Refill ammo at vendors"},{"utilityCooldowns","Hunter cooldowns"},{"hawkTimers","Summoned hawks"},
 }
+
+function HP.ActiveHawks(now)
+    local spell=1312637
+    local api=C_Spell or {}
+    local override=Number(Call(api.GetOverrideSpell,spell)) or spell
+    local texture=Number(Call(api.GetSpellTexture,override))
+    local slots=Number(Call(GetNumTotemSlots)) or Number(MAX_TOTEMS) or 4
+    local remaining={}
+    for slot=1,math.min(slots,20) do
+        local active,_,starts,duration,icon,rate,id=Call(GetTotemInfo,slot)
+        if active==true and (id==spell or id==override or (not id and texture and icon==texture)) then
+            starts,duration,rate=Number(starts),Number(duration),Number(rate)
+            local left=Number(Call(GetTotemTimeLeft,slot))
+            if not left and starts and duration then left=starts+duration/(rate and rate>0 and rate or 1)-now end
+            if left and left>0 then remaining[#remaining+1]=left end
+        end
+    end
+    table.sort(remaining)
+    return remaining
+end
 
 function HP.AdvisoryCast(spell)
     spell=Number(spell)

@@ -71,6 +71,7 @@ function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
     end
     for _,rank in ipairs(ranks or {}) do
         local title=rank.name.." · "..L("Rank %d"):format(rank.rank)
+        if rank.observed then title=title.." · "..L("Own tame") end
         local hunter=L(rank.hunterKnown and "Hunter knows this rank" or "Hunter knowledge not confirmed")
         local colors=petLabels[rank.petStatus]
         local value=rank.petStatus=="later" and rank.level or rank.petRank

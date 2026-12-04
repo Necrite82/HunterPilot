@@ -1002,4 +1002,40 @@ end
 Auctionator.API.v1.GetAuctionPriceByItemID=function(_,id) return ({[2840]=425,[4364]=150})[id] end
 local perShot,priceAge=HP.AmmoMaterialPrice({id=8068,crafting={skill=75,spell=3930}})
 assert(perShot==5 and priceAge==2)
+do
+    local oldGUID,oldName=UnitGUID,UnitName
+    local beforeFamily=petFamily
+    function UnitGUID(unit) if unit=="target" then return "Creature-0-1-2-3-772-ABC" end;return oldGUID(unit) end
+    function UnitName(unit) if unit=="target" then return "Schlingendorntigerin" end;return oldName(unit) end
+    petFamily="Katze"
+    C_SpellBook.GetSpellBookItemInfo=function() return {spellID=17255} end
+    handler(nil,"UNIT_SPELLCAST_SENT","player","Schlingendorntigerin","cast-1",1515)
+    handler(nil,"UNIT_SPELLCAST_INTERRUPTED","player","cast-1",1515)
+    assert(not HP.db.observedTames[772])
+    handler(nil,"UNIT_SPELLCAST_SENT","player","Schlingendorntigerin","cast-2",1515)
+    handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","cast-2",1515)
+    assert(not HP.db.observedTames[772],"The cast alone does not confirm the tame")
+    guid,stableCreatureID="Pet-New-Tame",772
+    handler(nil,"UNIT_PET","player")
+    local learned=HP.WildRanks(772)
+    assert(learned and learned[1].spell==17255 and learned[1].observed)
+    local tamed=HP.WildRanks(11738)
+    assert(tamed and tamed[1].key=="web" and tamed[1].rank==4 and not tamed[1].observed)
+    UnitGUID,UnitName,petFamily=oldGUID,oldName,beforeFamily
+end
+do
+    function GetNumTotemSlots() return 3 end
+    function GetTotemInfo(i) return true,nil,stamp-1*i,18,nil,1,i~=2 and 1312637 or 123 end
+    local hawks=HP.ActiveHawks(stamp)
+    assert(#hawks==2 and hawks[1]==15 and hawks[2]==17)
+    HP.Render()
+    assert(HunterPilotAdvisoryHUD.tiles.hawks.mark.text=="2× 15s")
+    HP.db.hawkTimers=false;HP.Render()
+    assert(not HunterPilotAdvisoryHUD.tiles.hawks:IsVisible())
+    GetNumTotemSlots,GetTotemInfo=nil,nil
+end
+CraftPilotPro.PlanExternalProduct=function(_,source,id,count,key,spell)
+    return source=="HunterPilot" and id==274388 and count==1200 and key=="engineering" and spell==1293850
+end
+assert(HP.PlanAmmoProduct(274388)==true)
 print("PASS: TOC, wish pet lifecycle, protected HUD actions, farming, training, tooltips, maps and recipes")

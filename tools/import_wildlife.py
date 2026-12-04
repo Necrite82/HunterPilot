@@ -204,6 +204,15 @@ def main():
             if max(evidence[npc][key].values(), default=0) < 3:
                 evidence[npc].pop(key, None)
 
+    tamed = json.loads((ROOT / "tools/tamed_ranks.json").read_text(encoding="utf-8"))
+    assert hashlib.sha256((ROOT / "ThirdParty/Tamed-LICENSE.txt").read_bytes()).hexdigest() == tamed["license_sha256"]
+    keyed = {(key, rank): spell for (_, rank), (key, spell) in catalog.items()}
+    for row in tamed["npcs"]:
+        npc = row["npc"]
+        assert npc in beasts and npc not in blocked and npc not in unresolved
+        for key, rank in row["ranks"].items():
+            report(npc, keyed[key, rank], 1)
+
     empty |= passive_only
     for npc in blocked:
         beasts.pop(npc, None)
@@ -280,6 +289,9 @@ def main():
     (ROOT / "HunterPilot/Data/Wildlife.lua").write_text("\n".join(output)+"\n", encoding="utf-8", newline="\n")
     manifest = {name: {"repository": url, "commit": sha, "license": license, "files": used[name]}
                 for name, (url, sha, license) in SOURCES.items()}
+    manifest["Tamed"] = {"repository": tamed["repository"], "commit": tamed["revision"], "license": tamed["license"],
+                         "files": {"LICENSE": tamed["license_sha256"], **{row["path"]: row["sha256"] for row in tamed["npcs"]}},
+                         "checked": tamed["checked"], "excluded": tamed["excluded"]}
     manifest["coverage"] = coverage
     manifest["excluded_untameable_or_hidden"] = len(blocked)
     manifest["food_vendors"] = len(vendors)
