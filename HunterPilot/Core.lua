@@ -1,7 +1,7 @@
 local addon, HP = ...
 local Call, Number = HP.Call, HP.Number
 local events=CreateFrame("Frame")
-local preparing, active
+local preparing, active, readJournalPet
 local petEvents={
     UNIT_PET="player",UNIT_LEVEL="pet",UNIT_HAPPINESS="pet",
     UNIT_NAME_UPDATE="pet",UNIT_POWER_UPDATE="pet",UNIT_FLAGS="pet",UNIT_HEALTH="pet",UNIT_MAXHEALTH="pet",UNIT_MAXPOWER="pet",
@@ -19,6 +19,7 @@ local refreshEvents={
     "PLAYER_TOTEM_UPDATE",
     "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED", "MERCHANT_CLOSED", "PLAYER_MONEY", "SPELL_UPDATE_COOLDOWN",
     "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED_QUIET",
+    "PET_INFO_UPDATE", "PET_STABLE_SHOW", "PET_STABLE_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA",
 }
 
 function HP.Now()
@@ -28,6 +29,10 @@ end
 function HP.Refresh()
     if not active then return end
     HP.pet=HP.PetSnapshot()
+    if readJournalPet then
+        HP.RecordJournalPet(HP.pet)
+        readJournalPet=false
+    end
     HP.RememberTame(HP.pet)
     HP.SampleAmmo()
     HP.session=HP.ObserveXP(HP.session,HP.pet,HP.Now())
@@ -49,11 +54,13 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.4.3"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.5.0"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
     HP.db.observedTames=type(HP.db.observedTames)=="table" and HP.db.observedTames or {}
+    HP.db.journalStable=type(HP.db.journalStable)=="table" and HP.db.journalStable or {}
+    HP.db.journalSpellbooks=type(HP.db.journalSpellbooks)=="table" and HP.db.journalSpellbooks or {}
     if type(HP.db.recordOwnTames)~="boolean" then HP.db.recordOwnTames=true end
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
@@ -83,6 +90,9 @@ local function initialize()
     SLASH_HUNTERPILOT1="/hunterpilot"
     SLASH_HUNTERPILOT2="/hpilot"
     SlashCmdList.HUNTERPILOT=function() HP.Toggle() end
+    readJournalPet=true
+    HP.ObserveAspect()
+    HP.ObserveTargetAuras()
     HP.Refresh()
 end
 
@@ -110,9 +120,18 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         end
         return
     end
-    if event=="UNIT_AURA" or event=="NAME_PLATE_UNIT_ADDED" then HP.ObserveFreezingTrap(unit,...);return end
+    if event=="UNIT_AURA" then
+        if unit=="player" then HP.ObserveAspect() end
+        if unit=="target" then HP.ObserveTargetAuras() end
+        HP.ObserveFreezingTrap(unit,...)
+        return
+    end
+    if event=="NAME_PLATE_UNIT_ADDED" then HP.ObserveFreezingTrap(unit);return end
     if event=="PLAYER_FOCUS_CHANGED" then HP.ObserveFreezingTrap("focus");return end
-    if event=="PLAYER_TARGET_CHANGED" then HP.ObserveFreezingTrap("target") end
+    if event=="PLAYER_TARGET_CHANGED" then
+        HP.ObserveFreezingTrap("target")
+        HP.ObserveTargetAuras()
+    end
     if event=="PLAYER_SWING" then HP.RecordSwing(unit,...);return end
     if event=="PLAYER_STARTED_MOVING" or event=="PLAYER_STOPPED_MOVING" then
         HP.SetMoving(event=="PLAYER_STARTED_MOVING")
@@ -138,6 +157,19 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
     end
     if petEvents[event] and unit~=nil and unit~=petEvents[event] then return end
     if event=="UNIT_PET" or event=="PLAYER_ENTERING_WORLD" then HP.session=nil end
+    if event=="UNIT_PET" or event=="PET_UI_UPDATE" or event=="SPELLS_CHANGED" or event=="PET_INFO_UPDATE"
+        or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then
+        readJournalPet=true
+    end
+    if event=="PET_STABLE_SHOW" or event=="PET_STABLE_UPDATE" then
+        HP.RecordJournalStable()
+        readJournalPet=true
+    end
+    if event=="SPELLS_CHANGED" then HP.InvalidateJournalRanks() end
+    if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" or event=="SPELLS_CHANGED" then
+        HP.ObserveAspect()
+        HP.ObserveTargetAuras()
+    end
     if event=="UNIT_PET" or event=="GET_ITEM_INFO_RECEIVED" or event=="BAG_UPDATE_DELAYED" or event=="PLAYER_REGEN_ENABLED" then
         HP.InvalidatePetFood()
     end

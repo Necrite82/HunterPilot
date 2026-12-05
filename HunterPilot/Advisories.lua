@@ -16,6 +16,7 @@ HP.AdvisoryOptions={
     {"petMissing","Missing or dead pet"},{"petGrowl","Growl in dungeons and raids"},
     {"petTarget","Pet targeting a different enemy"},{"tameTracking","Pinned taming rank"},
     {"ammoRefill","Refill ammo at vendors"},{"utilityCooldowns","Hunter cooldowns"},
+    {"aspectWarnings","Aspect warnings"},{"targetEffects","My stings and Hunter's Mark"},
 }
 
 local function expireHawks(now)

@@ -40,6 +40,7 @@ end
 
 function HP.TamingStatus(creatureID)
     local beast=HP.Reference.wildlife[creatureID]
+    if beast and beast.taming=="disputed" then return L("Some ranks have conflicting reports") end
     return L(beast and beast.taming=="empty" and "No teachable abilities observed"
         or "Taming abilities not yet confirmed for this beast")
 end

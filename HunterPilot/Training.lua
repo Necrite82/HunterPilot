@@ -6,6 +6,15 @@ local byTeacher = {}
 local liveCosts = {}
 local costPet
 local tameCast
+local journalRevision=0
+
+function HP.JournalDataRevision()
+    return journalRevision
+end
+
+function HP.InvalidateJournalRanks()
+    journalRevision=journalRevision+1
+end
 for _, group in ipairs(ref.abilities) do
     for _, rank in ipairs(group.ranks) do
         local entry = {group=group,rank=rank}
@@ -85,8 +94,9 @@ function HP.RememberTame(pet)
         if entry and entry.group.source=="tame" then spells[record.spell]=true end
     end
     if next(spells) then
-        HP.db.observedTames[pending.npc]={spells=spells,name=pending.name,level=pending.level,
+        HP.db.observedTames[pending.npc]={spells=spells,name=pending.name,level=pending.level,family=pending.family,
             spots=pending.spots,build=Text(select(2,Call(GetBuildInfo)))}
+        HP.InvalidateJournalRanks()
         tameCast=nil
     end
 end
@@ -120,6 +130,7 @@ function HP.RecordTraining()
             local rank = group and group[tonumber((Text(sub) or ""):match("%d+")) or 1]
             if rank then
                 local points = Number(cost)
+                if not HP.db.training[rank.spell] then HP.InvalidateJournalRanks() end
                 HP.db.training[rank.spell] = true
                 if points and points>=0 then liveCosts[rank.spell]=points end
             end
@@ -133,7 +144,7 @@ local function validFamily(group, family)
     return false
 end
 
-function HP.WildRanks(creatureID)
+local function wildEntries(creatureID)
     local entries,localGroups={},{}
     local observed=HP.db.observedTames and HP.db.observedTames[creatureID]
     for spell in pairs(observed and observed.spells or {}) do
@@ -146,7 +157,38 @@ function HP.WildRanks(creatureID)
     for _,entry in ipairs(byTeacher[creatureID] or {}) do
         if not localGroups[entry.group.key] then entries[#entries+1]=entry end
     end
-    if #entries==0 then return end
+    return entries
+end
+
+function HP.TamingRanks(creatureID)
+    local result={}
+    for _,entry in ipairs(wildEntries(creatureID)) do
+        local rank,group=entry.rank,entry.group
+        result[#result+1]={key=group.key,spell=rank.spell,name=HP.SpellName(rank.spell,L(group.name)),
+            baseName=group.name,families=group.families,rank=rank.rank,hunterKnown=not not hunterKnows(rank),
+            level=rank.level,observed=entry.observed}
+    end
+    return result
+end
+
+function HP.WildRankFit(rank,pet)
+    if not pet then return "absent" end
+    local family=HP.Fold(ref.families[HP.Fold(pet.family)] or pet.family)
+    local petRank=pet.ranks and pet.ranks[rank.key]
+    if petRank and petRank>rank.rank then return "higher",petRank end
+    if petRank==rank.rank then return "known",petRank end
+    local compatible=#rank.families==0 or (family~="" and validFamily(rank,family))
+    if family~="" and not compatible then return "family" end
+    if compatible and pet.level and pet.level>0 then
+        if pet.level<rank.level then return "later" end
+        if pet.ranks then return petRank and "lower" or "missing",petRank end
+    end
+    return "unknown"
+end
+
+function HP.WildRanks(creatureID)
+    local ranks=HP.TamingRanks(creatureID)
+    if #ranks==0 then return end
     local hasPet=Call(UnitExists,"pet")==true
     local family=hasPet and Text(Call(UnitCreatureFamily,"pet"))
     local level=hasPet and Number(Call(UnitLevel,"pet"))
@@ -159,23 +201,11 @@ function HP.WildRanks(creatureID)
         local _, ranks, _, fullyRead=petBook()
         current,complete=ranks,fullyRead
     end
-    local result={}
-    for _,entry in ipairs(entries) do
-        local rank,group=entry.rank,entry.group
-        local petRank=current and current[group.key]
-        local compatible=#group.families==0 or (family and validFamily(group,family))
-        local status
-        if not hasPet then status="absent"
-        elseif petRank and petRank>rank.rank then status="higher"
-        elseif petRank==rank.rank then status="known"
-        elseif compatible==false then status="family"
-        elseif compatible and level and level>0 and level<rank.level then status="later"
-        elseif compatible and level and level>=rank.level and complete then status=petRank and "lower" or "missing"
-        else status="unknown" end
-        result[#result+1]={key=group.key,spell=rank.spell,name=HP.SpellName(rank.spell,group.name),rank=rank.rank,hunterKnown=hunterKnows(rank),
-            petStatus=status,petRank=petRank,level=rank.level,observed=entry.observed}
+    for _,rank in ipairs(ranks) do
+        rank.petStatus,rank.petRank=HP.WildRankFit(rank,hasPet and {family=family,level=level,ranks=current} or nil)
+        if not complete and (rank.petStatus=="lower" or rank.petStatus=="missing") then rank.petStatus="unknown" end
     end
-    return result
+    return ranks
 end
 
 function HP.PinnedTameRank(ranks)

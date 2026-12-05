@@ -9,7 +9,7 @@ local palette = {
 local white = "Interface\\Buttons\\WHITE8X8"
 local icon = "Interface\\AddOns\\HunterPilot\\Media\\HunterPilot"
 local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
-local pages = {{"pet","Pet"},{"wish","My dream pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
+local pages = {{"pet","Pet"},{"journal","Beast journal"},{"wish","My dream pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
     {"ranged","Ranged"},{"settings","Settings"}}
 local U = {rows={},nav={}}
 
@@ -443,7 +443,13 @@ local function newAdvisoryStrip(hud)
     strip.preview:SetText(L("Drag hunter alerts"))
     strip.preview:SetJustifyH("CENTER")
     strip.tiles={}
-    for _,key in ipairs({"trap","shot","pet","growl","target","tame",5384,19263,3045}) do
+    local keys={"trap","shot","pet","growl","target","tame","aspect",5384,19263,3045}
+    local targetKeys={}
+    for _,entry in ipairs(HP.HunterTargetSpells) do
+        keys[#keys+1]=entry[1]
+        targetKeys[entry[1]]=true
+    end
+    for _,key in ipairs(keys) do
         local tile=surface("Frame",strip)
         tile:SetSize(27,26)
         tile:EnableMouse(true)
@@ -453,7 +459,9 @@ local function newAdvisoryStrip(hud)
             tile.cooldown=CreateFrame("Cooldown",nil,tile,"CooldownFrameTemplate")
             tile.cooldown:SetAllPoints(tile.art)
             tile.cooldown:SetScript("OnCooldownDone",function()
-                if key=="trap" then HP.FinishTrapTimer(tile.trap) else HP.UtilityCooldownDone(key) end
+                if key=="trap" then HP.FinishTrapTimer(tile.trap)
+                elseif targetKeys[key] then HP.FinishTargetEffect(key,tile.duration)
+                else HP.UtilityCooldownDone(key) end
             end)
         end
         tile.mark=tile:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")
@@ -484,7 +492,8 @@ local function advisoryTile(strip,key,spell,title,info,label,alert,duration)
     if tile.index~=strip.used then
         tile.index=strip.used
         tile:ClearAllPoints()
-        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",3+(strip.used-1)*27,-3)
+        local column,line=(strip.used-1)%10,math.floor((strip.used-1)/10)
+        tile:SetPoint("TOPLEFT",strip,"TOPLEFT",3+column*27,-3-line*27)
     end
     if tile.cooldown then
         if duration and tile.duration~=duration and tile.cooldown.SetCooldownFromDurationObject then
@@ -528,6 +537,20 @@ local function updateAdvisoryStrip(hud)
         end
         local target=HP.db.petTarget and HP.PetOtherTarget()
         if target then advisoryTile(strip,"target",75,L("Pet targeting a different enemy"),HP.Text(target),"!",true) end
+        if HP.db.aspectWarnings then
+            local spell,title=HP.AspectAdvisory()
+            if spell then advisoryTile(strip,"aspect",spell,L(title),nil,"!",true) end
+        end
+        if HP.db.targetEffects then
+            for _,entry in ipairs(HP.HunterTargetSpells) do
+                local spell,remaining,duration=HP.TargetAdvisory(entry[1],now)
+                if spell then
+                    local label=remaining and fmt("%ds",math.ceil(remaining))
+                    advisoryTile(strip,entry[1],spell,HP.SpellName(spell,L(entry[2])),L("Your effect on the current target"),
+                        label,remaining and remaining<=3,duration)
+                end
+            end
+        end
         if HP.db.tameTracking and HP.db.tameRank then
             local creature=HP.CreatureID(HP.Call(UnitGUID,"target"))
             if creature and HP.Call(UnitPlayerControlled,"target")~=true and HP.Call(UnitIsDeadOrGhost,"target")~=true then
@@ -557,9 +580,9 @@ local function updateAdvisoryStrip(hud)
         if not tile.active then tile:Hide() end
     end
     local offer=not unlocked and HP.db.ammoRefill and HP.Call(InCombatLockdown)~=true and HP.AmmoRefillOffer()
-    local newHeight=(strip.used>0 and 32 or 0)+(offer and 28 or 0)
+    local newHeight=(strip.used>0 and 5+math.ceil(strip.used/10)*27 or 0)+(offer and 28 or 0)
     strip.preview:SetShown(unlocked)
-    strip:SetWidth((unlocked or offer) and 276 or math.max(32,strip.used*27+6))
+    strip:SetWidth((unlocked or offer) and 276 or math.max(32,math.min(strip.used,10)*27+6))
     strip:SetHeight(unlocked and 32 or math.max(28,newHeight))
     strip.refill.quote=offer or nil
     strip.refill:SetShown(not not offer)
@@ -631,6 +654,24 @@ function HP.Open(page)
     HP.Render()
 end
 
+local function journalView()
+    if not U.journal then
+        U.journal=HP.CreateJournalView(U.window,U.contentWidth,{surface=surface,font=font,button=button,
+            highlight=highlight,tooltip=tooltip,hideTooltip=hideTooltip,icon=icon})
+        U.journal:ClearAllPoints()
+        U.journal:SetPoint("TOPLEFT",U.window,"TOPLEFT",SIDE+12,-65)
+    end
+    return U.journal
+end
+
+function HP.OpenJournal(id,query)
+    if not U.window then return end
+    local journal=journalView()
+    journal.pet=HP.pet
+    HP.SelectJournalBeast(journal,id,query)
+    HP.Open("journal")
+end
+
 function HP.Toggle()
     if not U.window then return end
     if U.window:IsShown() then U.window:Hide() else HP.Open() end
@@ -644,7 +685,10 @@ function HP.CreateUI()
     draggable(frame,"windowPosition")
     position(frame,"windowPosition","CENTER",0,0)
     tinsert(UISpecialFrames,"HunterPilotWindow")
-    frame:SetScript("OnHide",function() if U.map then U.map:Hide() end end)
+    frame:SetScript("OnHide",function()
+        if U.map then U.map:Hide() end
+        if U.journal then U.journal.search:ClearFocus() end
+    end)
 
     local side=surface("Frame",frame)
     side:SetPoint("TOPLEFT");side:SetPoint("BOTTOMLEFT");side:SetWidth(SIDE);shade(side,palette.side)
@@ -986,7 +1030,7 @@ end
 
 local function petPage(pet)
     if not pet then
-        row(L("No active pet"),nil,{button=L("Find a pet"),action=function() HP.Open("roles") end})
+        row(L("No active pet"),nil,{button=L("Find a pet"),action=function() HP.Open("journal") end})
         return
     end
     if U.hud.care and U.hud.care.noFood then
@@ -1321,6 +1365,9 @@ local function skillsPage(pet)
         })
         if expanded then
             if not (type(tamingGoal)=="table" and tamingGoal.spell==rank.spell) then tamingPinRow(rank,pet.name) end
+            row(L("Beast journal"),nil,{button=L("Open journal"),action=function()
+                HP.OpenJournal(nil,rank.name.." "..rank.rank)
+            end})
             local spots=HP.TeachingSpots(rank,pet.ownerLevel)
             if #spots==0 then section(L("No confirmed location in the reference")) end
             for i=1,math.min(3,#spots) do locationRow(spots[i]) end
@@ -1631,8 +1678,9 @@ local function settingsPage()
         action=function() U.showAdvisoryOptions=not U.showAdvisoryOptions;HP.Render() end,
     })
     if U.showAdvisoryOptions then
+        local refresh={ammoRefill=HP.RefreshAmmoRefill,aspectWarnings=HP.ObserveAspect,targetEffects=HP.ObserveTargetAuras}
         for _,entry in ipairs(HP.AdvisoryOptions) do
-            settingToggle(entry[1],entry[2],nil,entry[1]=="ammoRefill" and HP.RefreshAmmoRefill or nil)
+            settingToggle(entry[1],entry[2],nil,refresh[entry[1]])
         end
         if HP.db.ammoRefill then ammoGoalSetting() end
         if HP.db.utilityCooldowns then
@@ -1755,6 +1803,18 @@ function HP.Render()
         if active then U.title:SetText(L(page[2])) end
     end
     U.sub:SetText(pet and (pet.name..(pet.level and (" · "..fmt(L("Pet level %d"),pet.level)) or "")) or L("No active pet"))
+    local journal=U.page=="journal"
+    U.scroll:SetShown(not journal)
+    if U.journal then
+        U.journal:SetShown(journal)
+        if not journal then U.journal.search:ClearFocus() end
+    end
+    if journal then
+        local view=journalView()
+        view:Show()
+        HP.RenderJournal(view,pet)
+        return
+    end
     U.y,U.used=0,0
     if U.roleButtons and U.page~="roles" then for _, b in pairs(U.roleButtons) do b:Hide() end end
     if U.skillButtons and U.page~="training" then

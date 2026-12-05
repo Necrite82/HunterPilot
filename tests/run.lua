@@ -48,6 +48,7 @@ function methods:SetHeight(h) self.height=h end
 function methods:GetHeight() return self.height end
 function methods:SetTexture(file) self.file=file end
 function methods:SetTexCoord(...) self.coords={...} end
+function methods:SetCreature(id) self.modelCreature=id end
 function methods:SetAttribute(key,value) self.attributes[key]=value end
 function methods:GetAttribute(key) return self.attributes[key] end
 function RegisterStateDriver(frame, id)
@@ -1136,4 +1137,101 @@ CraftPilotPro.PlanExternalProduct=function(_,source,id,count,key,spell)
     return source=="HunterPilot" and id==274388 and count==1200 and key=="engineering" and spell==1293850
 end
 assert(HP.PlanAmmoProduct(274388)==true)
-print("PASS: TOC, wish pet lifecycle, protected HUD actions, farming, training, tooltips, maps and recipes")
+
+do
+    local results=HP.JournalFind({query="Klaue 6",family="Crab"},1435,60)
+    assert(#results>0 and results[1].here and results[1].matchSpell==16832,"Search matches localized ranks and favors the current zone")
+    assert(#HP.JournalFind({query="Klaue 6",zone=true},1429,60)==0,"Zone filter applies to ability search")
+    assert(#HP.JournalFind({query="Klaue 6",level=true},1435,10)==0,"Level filter excludes untameable levels")
+    assert(#HP.JournalFind({query="Beißen 2"},1429,60)>0)
+    assert(HP.Reference.wildlife[772].taming=="disputed","An empty tame report must not erase a conflicting rank report")
+    assert(HP.JournalAttackSpeed(HP.Reference.wildlife[772])==1.3)
+    assert(#HP.TamingRanks(5985)>0,"The refreshed reference adds rank data for Snickerfang Hyena")
+
+    C_StableInfo.IsAtStableMaster=function() return true end
+    C_StableInfo.GetStabledPetList=function()
+        return {{name="Stallprobe",familyName="Cat",petNumber=87,level=55},
+            {name="Unbekannt",familyName="Cat",petNumber=88,level=55}}
+    end
+    C_StableInfo.GetNumStablePets=function() return 2 end
+    HP.db.journalSpellbooks[87]={name="Stallprobe",family="Cat",level=55,ranks={claw=5}}
+    handler(nil,"PET_STABLE_SHOW")
+    local _,pets=HP.JournalPets(HP.pet)
+    local profiles={}
+    for _,pet in ipairs(pets) do profiles[pet.petNumber or 0]=pet end
+    local claw
+    for _,rank in ipairs(HP.TamingRanks(922)) do if rank.key=="claw" then claw=rank;break end end
+    assert(claw and HP.WildRankFit(claw,profiles[87])=="lower")
+    assert(HP.WildRankFit(claw,profiles[88])=="unknown","An unrecorded stable spellbook must not be treated as empty")
+    C_StableInfo.GetStabledPetList=function() return {} end
+    handler(nil,"PET_STABLE_UPDATE")
+    assert(HP.db.journalStable[87],"Partial stable data cannot overwrite the last complete visit")
+
+    HP.OpenJournal(922,"Klaue 6")
+    local journal=HunterPilotJournal
+    assert(journal:IsVisible() and journal.selection==922 and journal.model.modelCreature==922)
+    local mapButton
+    local showsStableUpgrade=false
+    for _,line in ipairs(journal.detailRows) do
+        if line.body.text and line.body.text:find("Stallprobe",1,true) then showsStableUpgrade=true end
+        if line.action:IsShown() and line.action.text=="Karte" then mapButton=line.action end
+    end
+    assert(showsStableUpgrade,"The journal renders matching stable pets on the rank card")
+    click(assert(mapButton),"Karte")
+    assert(HunterPilotMap:IsVisible() and HunterPilotMap.spot.creatureID==922)
+    journal.search:SetText("Klaue 99")
+    journal.search.scripts.OnTextChanged(journal.search)
+    assert(journal.selection==nil and journal.empty:IsShown(),"Changing the query clears the old selection")
+    HP.Open("pet")
+    assert(not journal:IsShown() and rowByTitle("Trainingspunkte"),"The original companion page still opens")
+end
+
+do
+    local originalAuras,originalExists,originalCombat=C_UnitAuras,UnitExists,InCombatLockdown
+    local originalPlayerSpell=IsPlayerSpell
+    local locked=false
+    local buffs={{spellId=5118,name="Aspect of the Cheetah"}}
+    local debuffs={
+        {spellId=1978,sourceUnit="player",expirationTime=stamp+9},
+        {spellId=1130,sourceUnit="party1",expirationTime=stamp+19},
+        {spellId=3034,sourceUnit="player",auraInstanceID=17},
+    }
+    local nativeTimer={}
+    C_UnitAuras={
+        GetUnitAuras=function(unit,filter)
+            if unit=="player" and filter=="HELPFUL" then return buffs end
+            if unit=="target" and filter=="HARMFUL|PLAYER" then return debuffs end
+            return {}
+        end,
+        GetAuraDuration=function(_,instance) if instance==17 then return nativeTimer end end,
+    }
+    IsPlayerSpell=function(id) return id==13165 end
+    UnitExists=function(unit) return unit=="target" or originalExists(unit) end
+    InCombatLockdown=function() return locked end
+    HP.db.aspectWarnings,HP.db.targetEffects=true,true
+    handler(nil,"UNIT_AURA","player")
+    assert(not HP.AspectAdvisory(),"Cheetah is not a warning out of combat")
+    locked=true
+    assert(HP.AspectAdvisory()==5118,"Cheetah in combat raises an aspect warning")
+    handler(nil,"UNIT_AURA","target")
+    local spell,seconds=HP.TargetAdvisory(1978,stamp)
+    assert(spell==1978 and seconds==9)
+    assert(not HP.TargetAdvisory(1130,stamp),"Ignore another player's mark")
+    local _,_,duration=HP.TargetAdvisory(3034,stamp)
+    assert(duration==nativeTimer)
+    assert(not HP.TargetAdvisory(1978,stamp+10),"Do not display expired effects")
+    debuffs={}
+    handler(nil,"PLAYER_TARGET_CHANGED")
+    assert(not HP.TargetAdvisory(1978,stamp) and not HP.TargetAdvisory(3034,stamp),"Discard timers from the old target")
+    locked,buffs=false,{}
+    handler(nil,"UNIT_AURA","player")
+    local _,label=HP.AspectAdvisory()
+    assert(label=="No hunter aspect active","A known aspect is missing from a readable player aura list")
+    HP.db.aspectWarnings=false
+    handler(nil,"UNIT_AURA","player")
+    assert(not HP.AspectAdvisory())
+    C_UnitAuras,UnitExists,InCombatLockdown=originalAuras,originalExists,originalCombat
+    IsPlayerSpell=originalPlayerSpell
+end
+
+print("PASS: TOC, companion HUD, training, journal, stable snapshots, maps and hunter alerts")

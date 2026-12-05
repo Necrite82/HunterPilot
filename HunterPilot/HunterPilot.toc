@@ -2,7 +2,7 @@
 ## Title: HunterPilot
 ## Notes: Pet progress, training and ranged equipment for WoW Forever.
 ## Notes-deDE: Begleiterfortschritt, Tierausbildung und Fernkampf-Ausrüstung für WoW Forever.
-## Version: 0.4.3
+## Version: 0.5.0
 ## Author: Necrite82
 ## IconTexture: Interface\AddOns\HunterPilot\Media\HunterPilot
 ## OptionalDeps: Auctionator, TomTom, CraftPilotPro, QuestieDB
@@ -19,6 +19,7 @@ FoodSources.lua
 Training.lua
 TrainingPlan.lua
 BeastTooltip.lua
+Journal.lua
 PetRoles.lua
 WishPet.lua
 AmmoCrafting.lua
@@ -26,6 +27,8 @@ Ranged.lua
 AmmoSupply.lua
 CombatTiming.lua
 Advisories.lua
+HunterAuras.lua
 MapView.lua
+JournalView.lua
 Window.lua
 Core.lua

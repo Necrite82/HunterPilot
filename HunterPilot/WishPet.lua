@@ -13,10 +13,10 @@ function HP.WishCandidate(id)
         id=targetID
     end
     if HP.Reference.excludedBeasts[id] then return end
-    local beast=HP.Reference.teachers[id] or HP.Reference.wildlife[id]
+    local beast=HP.Reference.wildlife[id] or HP.Reference.teachers[id] or (HP.db.observedTames and HP.db.observedTames[id])
     local targeted=id==targetID
     local family=(targeted and Text(Call(UnitCreatureFamily,"target"))) or (beast and beast.family)
-    local name=(targeted and Text(Call(UnitName,"target"))) or (beast and beast.name)
+    local name=(targeted and Text(Call(UnitName,"target"))) or (beast and HP.JournalName(beast))
     if not (family and name) then return end
     return {creatureID=id,name=name,family=family,level=(targeted and Number(Call(UnitLevel,"target"))) or (beast and beast.level),
         role=HP.db.wishRole or "tank"}

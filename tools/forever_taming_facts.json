@@ -1,5 +1,13 @@
 [
   {
+    "npc": 772,
+    "empty_conflict": true,
+    "reported_abilities": ["Prowl 2", "Claw 6"],
+    "source": "Forever Bestiary tooltip report",
+    "conflicting_source": "https://github.com/trevercomb/BeastScout/blob/efaa260091fd083baa8ceda9c21ac5573ab303ac/Community.lua",
+    "checked": "2026-12-05"
+  },
+  {
     "npc": 685,
     "ability": "Savage Rend",
     "rank": 2,

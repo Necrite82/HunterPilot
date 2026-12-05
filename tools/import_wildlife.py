@@ -11,9 +11,9 @@ from import_reference import ROOT, block, hanks_beasts, lua, numbers
 
 
 SOURCES = {
-    "TSL": ("https://github.com/chazlander/TrueshotLodge", "8ca00b18cde7d8f7fab9b40bfc25b6ec7f1640b8", "MIT"),
-    "FHP": ("https://github.com/Jazzman1976/Forever-Hunter-Pets", "2bebdcc42dd6f6c237a5bb8ad0489c6ccad4db90", "MIT"),
-    "BS": ("https://github.com/trevercomb/BeastScout", "3df36a2275c5274931f6e933b6f4ed353616daf5", "GPL-3.0"),
+    "TSL": ("https://github.com/chazlander/TrueshotLodge", "3a5fd22f24790a9a819f740045acac4116df5a3b", "MIT"),
+    "FHP": ("https://github.com/Jazzman1976/Forever-Hunter-Pets", "dc70d2495d9c51b9ac835922955f0c7cf5bd85df", "MIT"),
+    "BS": ("https://github.com/trevercomb/BeastScout", "efaa260091fd083baa8ceda9c21ac5573ab303ac", "GPL-3.0"),
     "HHT": ("https://github.com/x1ndlmeister-create/HamingwaysHunterTools-Forever", "2b8b21c91da5b984cb12480ab8c0fdf5f26cc0df", "GPL-3.0-or-later"),
 }
 
@@ -108,7 +108,8 @@ def main():
         if not row:
             continue
         npc = int(row[1])
-        level = re.search(r'\bmax = (\d+)', line) or re.search(r'\bmin = (\d+)', line)
+        minimum = re.search(r'\bmin = (\d+)', line)
+        level = re.search(r'\bmax = (\d+)', line) or minimum
         maps = re.search(r'maps = \{([^}]+)\}', line)
         ids = [int(value) for value in re.findall(r'\[(\d+)\]', maps[1])] if maps else []
         only_map = re.search(r'\bmap = (\d+)', line)
@@ -116,6 +117,8 @@ def main():
             ids.append(int(only_map[1]))
         spots = locations(tsl_locations(maps[1], alphabet)) if maps else []
         merge_beast(beasts, npc, row[2], row[3], int(level[1]) if level else 0, ids, spots)
+        if minimum and 0 < int(minimum[1]) <= beasts[npc]["level"]:
+            beasts[npc]["minLevel"] = int(minimum[1])
         tsl_count += 1
     assert tsl_count >= 800
     for line in read("TSL", "data/Abilities.lua").splitlines():
@@ -190,19 +193,22 @@ def main():
     empty = {npc for npc, reporters in empty_reports.items() if reporters & own_reporters} - nonempty
 
     facts = json.loads((ROOT / "tools/forever_taming_facts.json").read_text(encoding="utf-8"))
-    unresolved = set()
+    unresolved, conflicting_empty = set(), set()
     for fact in facts:
         npc = fact["npc"]
         if "beast" in fact:
             data = fact["beast"]
             merge_beast(beasts, npc, data["name"], data["family"], data["level"], spots=data["spots"])
+        if fact.get("empty_conflict"):
+            unresolved.add(npc)
+            conflicting_empty.add(npc)
+            continue
         if fact["rank"]:
             report(npc, catalog[fact["ability"], fact["rank"]][1], 3)
         else:
             unresolved.add(npc)
             key = next(key for (name, _), (key, _) in catalog.items() if name == fact["ability"])
-            if max(evidence[npc][key].values(), default=0) < 3:
-                evidence[npc].pop(key, None)
+            evidence[npc].pop(key, None)
 
     tamed = json.loads((ROOT / "tools/tamed_ranks.json").read_text(encoding="utf-8"))
     assert hashlib.sha256((ROOT / "ThirdParty/Tamed-LICENSE.txt").read_bytes()).hexdigest() == tamed["license_sha256"]
@@ -243,7 +249,7 @@ def main():
         if npc in trait:
             data["trait"] = trait[npc]
         data["taming"] = ("observed" if npc in confirmed else "listed" if npc in reported
-                          else "empty" if npc in empty else "unknown")
+                          else "empty" if npc in empty else "disputed" if npc in conflicting_empty else "unknown")
     coverage = {name: len(values) for name, values in (("npc_variants", beasts), ("with_abilities", reported),
                  ("observed_ranks", confirmed), ("confirmed_empty", empty), ("unknown_abilities", unknown),
                  ("conflicts", conflicts))}

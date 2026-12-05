@@ -1,33 +1,33 @@
 {
   "TSL": {
     "repository": "https://github.com/chazlander/TrueshotLodge",
-    "commit": "8ca00b18cde7d8f7fab9b40bfc25b6ec7f1640b8",
+    "commit": "3a5fd22f24790a9a819f740045acac4116df5a3b",
     "license": "MIT",
     "files": {
       "LICENSE": "27047eab3986aebef6e5dde1f06b72698fd0377a766bed3e692f027740f2afb5",
-      "data/NPCs.lua": "bd4e7188059d5776eb4f1f3d8b9002b76bd6c9bedea38f97ba9ea27251adb259",
+      "data/NPCs.lua": "643b0c8a69e83529e100affe17c852cf7d056c0b6ff86085614bc15adad950dc",
       "src/data.lua": "da49ae9a2e7927ee37eb392c7eb951bf46af03170bff6908bc2fbde2176c658a",
-      "data/Abilities.lua": "9773df857b242c7acd08311c811d33d84f940591078e31c9c79da3bf45a6947c"
+      "data/Abilities.lua": "1943a966910bc640cce5e194febbb181acfcc3c575b10b71d9f44ab493ae7894"
     }
   },
   "FHP": {
     "repository": "https://github.com/Jazzman1976/Forever-Hunter-Pets",
-    "commit": "2bebdcc42dd6f6c237a5bb8ad0489c6ccad4db90",
+    "commit": "dc70d2495d9c51b9ac835922955f0c7cf5bd85df",
     "license": "MIT",
     "files": {
       "LICENSE": "3c2afe4e0c7c5ef9e941ba7cdedd1f657fa94fa3101122067f561f116ef22630",
-      "tools/data.json": "b3786e0a4bd3241fa6a96147ad3e71c219bde2d998fb5b7bbc2ced7e1b2bb4bd",
-      "tools/eigene/eigene-melder.json": "5fa15613886aa1f669e6cc58e5066cbda29df63bf8e796e925fa8710fe984b7e",
-      "tools/eigene/beobachtungen.json": "2d1e5ecf63c0ce5e61a672b9b072203957d13134ef1c3681d601128dd9761058"
+      "tools/data.json": "e998d64ed8ad406c9891a9a69b3957f26cc17193992ce5d4cce78fb0aaa94f58",
+      "tools/eigene/eigene-melder.json": "7f882837d9740259a9f129982830f843d9853547b7f6eccb42bcf9681d66f180",
+      "tools/eigene/beobachtungen.json": "827941187234c6d0a03cc2d600ce7b461fd38d47ae26a4356590635fd620eeec"
     }
   },
   "BS": {
     "repository": "https://github.com/trevercomb/BeastScout",
-    "commit": "3df36a2275c5274931f6e933b6f4ed353616daf5",
+    "commit": "efaa260091fd083baa8ceda9c21ac5573ab303ac",
     "license": "GPL-3.0",
     "files": {
-      "Handbook.lua": "0fa78093ecc1f81eb58dfb1351159b448a8aec04c1c1bb3a5fdb66aa4b7e549f",
-      "Community.lua": "4647655fa0c282b1bcb37e687548e63069a2e74ac0b5b9fb83fa6de4f4422d9b"
+      "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6",
+      "Community.lua": "1f6a2120e1405123822646e490eb9f43842a52be3bfbeb435bc79ad85c2a3a62"
     }
   },
   "HHT": {
@@ -71,11 +71,11 @@
     }
   },
   "coverage": {
-    "npc_variants": 814,
-    "with_abilities": 484,
-    "observed_ranks": 145,
-    "confirmed_empty": 24,
-    "unknown_abilities": 306,
+    "npc_variants": 806,
+    "with_abilities": 488,
+    "observed_ranks": 225,
+    "confirmed_empty": 30,
+    "unknown_abilities": 288,
     "conflicts": 0,
     "maps": 53,
     "by_map": {
@@ -86,10 +86,10 @@
         "unknown_abilities": 5
       },
       "1412": {
-        "npc_variants": 24,
+        "npc_variants": 23,
         "with_abilities": 10,
         "confirmed_empty": 2,
-        "unknown_abilities": 12
+        "unknown_abilities": 11
       },
       "1413": {
         "npc_variants": 40,
@@ -98,10 +98,10 @@
         "unknown_abilities": 18
       },
       "1414": {
-        "npc_variants": 4,
-        "with_abilities": 1,
+        "npc_variants": 6,
+        "with_abilities": 2,
         "confirmed_empty": 0,
-        "unknown_abilities": 3
+        "unknown_abilities": 4
       },
       "1415": {
         "npc_variants": 1,
@@ -112,8 +112,8 @@
       "1416": {
         "npc_variants": 15,
         "with_abilities": 9,
-        "confirmed_empty": 0,
-        "unknown_abilities": 6
+        "confirmed_empty": 1,
+        "unknown_abilities": 5
       },
       "1417": {
         "npc_variants": 10,
@@ -129,9 +129,9 @@
       },
       "1419": {
         "npc_variants": 10,
-        "with_abilities": 7,
+        "with_abilities": 8,
         "confirmed_empty": 0,
-        "unknown_abilities": 3
+        "unknown_abilities": 2
       },
       "1420": {
         "npc_variants": 21,
@@ -140,14 +140,14 @@
         "unknown_abilities": 8
       },
       "1421": {
-        "npc_variants": 12,
-        "with_abilities": 11,
+        "npc_variants": 13,
+        "with_abilities": 12,
         "confirmed_empty": 0,
         "unknown_abilities": 1
       },
       "1422": {
-        "npc_variants": 11,
-        "with_abilities": 8,
+        "npc_variants": 12,
+        "with_abilities": 9,
         "confirmed_empty": 0,
         "unknown_abilities": 3
       },
@@ -160,8 +160,8 @@
       "1424": {
         "npc_variants": 18,
         "with_abilities": 13,
-        "confirmed_empty": 0,
-        "unknown_abilities": 5
+        "confirmed_empty": 1,
+        "unknown_abilities": 4
       },
       "1425": {
         "npc_variants": 12,
@@ -182,10 +182,10 @@
         "unknown_abilities": 3
       },
       "1428": {
-        "npc_variants": 8,
+        "npc_variants": 9,
         "with_abilities": 4,
         "confirmed_empty": 0,
-        "unknown_abilities": 4
+        "unknown_abilities": 5
       },
       "1429": {
         "npc_variants": 23,
@@ -224,40 +224,40 @@
         "unknown_abilities": 1
       },
       "1436": {
-        "npc_variants": 18,
-        "with_abilities": 13,
+        "npc_variants": 19,
+        "with_abilities": 14,
         "confirmed_empty": 1,
         "unknown_abilities": 4
       },
       "1437": {
-        "npc_variants": 23,
-        "with_abilities": 19,
+        "npc_variants": 24,
+        "with_abilities": 20,
         "confirmed_empty": 1,
         "unknown_abilities": 3
       },
       "1438": {
         "npc_variants": 22,
         "with_abilities": 11,
-        "confirmed_empty": 4,
-        "unknown_abilities": 7
+        "confirmed_empty": 5,
+        "unknown_abilities": 6
       },
       "1439": {
         "npc_variants": 22,
         "with_abilities": 14,
-        "confirmed_empty": 1,
-        "unknown_abilities": 7
-      },
-      "1440": {
-        "npc_variants": 21,
-        "with_abilities": 15,
-        "confirmed_empty": 1,
+        "confirmed_empty": 3,
         "unknown_abilities": 5
       },
-      "1441": {
+      "1440": {
         "npc_variants": 22,
-        "with_abilities": 15,
-        "confirmed_empty": 0,
-        "unknown_abilities": 7
+        "with_abilities": 17,
+        "confirmed_empty": 1,
+        "unknown_abilities": 4
+      },
+      "1441": {
+        "npc_variants": 21,
+        "with_abilities": 14,
+        "confirmed_empty": 1,
+        "unknown_abilities": 6
       },
       "1442": {
         "npc_variants": 10,
@@ -266,16 +266,16 @@
         "unknown_abilities": 2
       },
       "1443": {
-        "npc_variants": 16,
+        "npc_variants": 17,
         "with_abilities": 12,
         "confirmed_empty": 0,
-        "unknown_abilities": 4
+        "unknown_abilities": 5
       },
       "1444": {
         "npc_variants": 17,
-        "with_abilities": 13,
-        "confirmed_empty": 0,
-        "unknown_abilities": 4
+        "with_abilities": 14,
+        "confirmed_empty": 1,
+        "unknown_abilities": 2
       },
       "1445": {
         "npc_variants": 34,
@@ -285,9 +285,9 @@
       },
       "1446": {
         "npc_variants": 17,
-        "with_abilities": 13,
+        "with_abilities": 14,
         "confirmed_empty": 0,
-        "unknown_abilities": 4
+        "unknown_abilities": 3
       },
       "1447": {
         "npc_variants": 7,
@@ -320,14 +320,14 @@
         "unknown_abilities": 2
       },
       "1452": {
-        "npc_variants": 17,
+        "npc_variants": 18,
         "with_abilities": 10,
         "confirmed_empty": 0,
-        "unknown_abilities": 7
+        "unknown_abilities": 8
       },
       "1453": {
-        "npc_variants": 1,
-        "with_abilities": 1,
+        "npc_variants": 2,
+        "with_abilities": 2,
         "confirmed_empty": 0,
         "unknown_abilities": 0
       },
@@ -356,8 +356,8 @@
         "unknown_abilities": 0
       },
       "1458": {
-        "npc_variants": 2,
-        "with_abilities": 2,
+        "npc_variants": 3,
+        "with_abilities": 3,
         "confirmed_empty": 0,
         "unknown_abilities": 0
       },
@@ -368,16 +368,16 @@
         "unknown_abilities": 2
       },
       "2482": {
-        "npc_variants": 22,
+        "npc_variants": 21,
         "with_abilities": 9,
         "confirmed_empty": 0,
-        "unknown_abilities": 13
+        "unknown_abilities": 12
       },
       "2521": {
-        "npc_variants": 28,
+        "npc_variants": 22,
         "with_abilities": 18,
-        "confirmed_empty": 0,
-        "unknown_abilities": 10
+        "confirmed_empty": 1,
+        "unknown_abilities": 3
       },
       "2524": {
         "npc_variants": 1,
@@ -386,10 +386,10 @@
         "unknown_abilities": 1
       },
       "2548": {
-        "npc_variants": 26,
+        "npc_variants": 25,
         "with_abilities": 21,
         "confirmed_empty": 0,
-        "unknown_abilities": 5
+        "unknown_abilities": 4
       },
       "2652": {
         "npc_variants": 6,
@@ -399,7 +399,7 @@
       }
     }
   },
-  "excluded_untameable_or_hidden": 18,
+  "excluded_untameable_or_hidden": 28,
   "food_vendors": 167,
   "ammo_vendor_locations": 113
 }
