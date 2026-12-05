@@ -15,4 +15,4 @@
 - **Rollenwahl.** Die Kriterien sind eigene Praxistipps. Die beschriebenen Effekte und die Zuordnung zu den Familien wurden mit den Fähigkeiten in Forever abgeglichen. [Petopia Forever](https://www.wow-petopia.com/forever/abilities.php)
 - **Originalhinweise.** [ThirdParty/NOTICE.txt](ThirdParty/NOTICE.txt) enthält die Herkunftsangaben des Upstreams und die MIT-Lizenz von Huntmaster mit dem Copyright von Justin Moody. [ThirdParty/SOURCES.json](ThirdParty/SOURCES.json) enthält Dateinamen, Prüfsummen und Umfang des Imports.
 
-HunterPilot steht unter GPL-3.0-or-later. Der Lizenztext liegt in [LICENSE](LICENSE).
+Die zusammen ausgelieferte Fassung von HunterPilot steht unter der [GNU GPL Version 3](LICENSE). Für Bestandteile mit eigenem Lizenzhinweis gilt zusätzlich der jeweilige Originalhinweis.

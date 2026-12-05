@@ -1,3 +1,9 @@
+HunterPilot's combined distribution is licensed under the GNU General Public License, version 3 (see LICENSE).
+DATA_SOURCES.md and WILDLIFE.json document the upstream releases, the imported data and their licenses.
+
+HunterPilot uses GPLv3 data from BeastScout by trevercomb, including records from Hunter's Handbook by Wood.
+Upstream: https://github.com/trevercomb/BeastScout/tree/efaa260091fd083baa8ceda9c21ac5573ab303ac
+
 Hamingway's HunterTools is licensed under the GNU General Public License v3.0 or later (see LICENSE).
 
 PetData.lua and AmmoVendorData.lua are derived from the data of the Huntmaster addon (MIT, notice below).

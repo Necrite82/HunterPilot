@@ -1,6 +1,18 @@
 # HunterPilot
 
-Persönliches Jäger-Addon für WoW Forever (Interface 16001). HunterPilot öffnet sich über das Jäger-Symbol an der Minimap oder über die Jägerinfo. Rechtsklick auf die Minimap öffnet die Einstellungen. Die Sprache folgt dem WoW-Client (Deutsch/Englisch).
+Kostenloses Jäger-Addon für **World of Warcraft: Forever** (Interface 16001). HunterPilot verbindet ein Wildtier-Journal und die Tierausbildung mit einer kompakten Anzeige für Begleiter, Munition und Fernkampf. Die Oberfläche folgt der Spielsprache (Deutsch oder Englisch).
+
+## Installation
+
+1. Öffne [GitHub Releases](https://github.com/Necrite82/HunterPilot/releases/latest) und lade unter **Assets** die Datei namens **HunterPilot-x.y.z.zip** herunter. Der Download ist ohne GitHub-Konto möglich.
+2. Entpacke die ZIP und kopiere den enthaltenen Ordner **HunterPilot** nach **World of Warcraft/_forever_/Interface/AddOns/**. Die Datei **HunterPilot.toc** liegt danach direkt im Ordner **AddOns/HunterPilot**.
+3. Aktiviere HunterPilot in der AddOn-Liste und melde dich mit einem Jäger an. Linksklick auf das Minimap-Symbol öffnet HunterPilot. Rechtsklick öffnet die Einstellungen. Bei ausgeblendetem Symbol funktioniert auch **/hpilot**.
+
+Auctionator für AH-Preise, TomTom für Wegpunkte, CraftPilot für Rezepte und Munitionsprojekte sowie QuestieDB Forever für ergänzende Quellen sind optional.
+
+**English quick start.** Download **HunterPilot-x.y.z.zip** from [GitHub Releases](https://github.com/Necrite82/HunterPilot/releases/latest), copy the **HunterPilot** folder into **World of Warcraft/_forever_/Interface/AddOns/**, then log in on a hunter and click the minimap icon.
+
+## Funktionen
 
 - **Begleiter** zeigt Stufe, EP, fehlende EP, den zuletzt beobachteten Zuwachs, die EP seit dem Rufen oder Zurücksetzen, Loyalität, Zufriedenheit und freie Trainingspunkte. Die Zufriedenheit hat drei sichtbare Stufen: unglücklich, zufrieden und glücklich. Die Hochrechnung startet erst nach einer Minute. Beim Pet-Wechsel startet eine neue Messung. Die Loyalität zeigt den Rang und, falls der Client den Rang eindeutig liefert, den nächsten Rang.
 - **Mein Wunschbegleiter** vergleicht das anvisierte oder von seiner Karte gemerkte Wildtier mit dem aktiven Begleiter. Die Ansicht zeigt die Rolle, bekannte Zähmfähigkeiten und passende Ränge aus der Tierausbildung. Nach dem Zähmen verbindet „Begleiter zuordnen“ den gemerkten Eintrag mit dem aktiven Tier. Die nächste Aktion führt zu Fundort, Aufholguide oder Lernplan.
@@ -29,16 +41,20 @@ Persönliches Jäger-Addon für WoW Forever (Interface 16001). HunterPilot öffn
 - **Gerufene Falken** zeigen ab der Beschwörung für jeden Falken einen ablaufenden Balken mit eigener Nummer. Die Timer laufen nach dem Kampf weiter. „~“ kennzeichnet eine aus dem erfolgreichen Aufruf geschätzte Zeit, bis der Client die Restzeit meldet. Bei null aktiven Falken verschwindet die Anzeige. Die Balken docken standardmäßig unter der Kampfzeile oder der Munition an und lassen sich in den Einstellungen auch frei platzieren.
 - **Munitionsprojekte** übernehmen die Zielmenge aus den Einstellungen per Klick in CraftPilot. Die beiden Raid-Munitionssorten sind bis zur angekündigten Öffnung als Vorschau markiert.
 
-## Installation
-
-`dist/HunterPilot-0.5.0.zip` entpacken und den Ordner `HunterPilot` in den Ordner `_forever_/Interface/AddOns` kopieren. HunterPilot startet bei Jägern. Auctionator, TomTom, CraftPilot und QuestieDB Forever sind optional.
-
 ## Daten und Grenzen
 
 EP-Zuwächse sind Änderungen zwischen zwei lesbaren Client-Werten. Ein Wert kann mehrere Ereignisse umfassen. Bei Datenlücken lässt HunterPilot den unbekannten Zuwachs aus. Vorhersagen für den nächsten Loyalitätsrang können aus den verfügbaren Clientwerten nicht berechnet werden.
 
 Die Wildtierreferenz umfasst 806 NPC-Varianten. Für 488 liegen Rangangaben vor, für 30 Zähmbelege ohne lehrbare Startfähigkeit. Bei 288 sind die Ränge offen. Händlerpreise stammen aus protokollierten Besuchen. Weitere Händlerstandorte und die angebotenen Munitionsstufen hängen von der verfügbaren Referenz ab. Anzeigen, Einstellungen, Stallbesuche und Beobachtungen bleiben lokal in den WoW-SavedVariables.
 
+## Fehler melden
+
+Fehler und falsche Tierdaten kannst du unter [GitHub Issues](https://github.com/Necrite82/HunterPilot/issues) melden. Gib die HunterPilot-Version, die Spielsprache und die Schritte zum Nachstellen an. Bei Lua-Fehlern hilft der vollständige Fehlertext. Bei Zähmdaten helfen der Tiername, das Gebiet und der im Spiel beobachtete Rang.
+
 ## Entwicklung
 
-`lua5.1 tests/run.lua` startet die Tests mit nachgebildeten WoW-Schnittstellen. `python tools/build.py` erstellt das Addon-ZIP. `python tools/build.py --check` gleicht es mit den Quellen ab. Die [Datenquellen](DATA_SOURCES.md) dokumentieren Lizenz und Revision der Referenz.
+`lua5.1 tests/run.lua` startet die Tests mit nachgebildeten WoW-Schnittstellen. `python tools/build.py` erstellt das Addon-ZIP. `python tools/build.py --check` gleicht es mit den Quellen ab.
+
+## Lizenz
+
+Die zusammen ausgelieferte Fassung steht unter der [GNU GPL Version 3](LICENSE). Die [Datenquellen](DATA_SOURCES.md) und [Lizenzhinweise](ThirdParty/NOTICE.txt) dokumentieren die Originalquellen, Revisionen und Lizenzen.
