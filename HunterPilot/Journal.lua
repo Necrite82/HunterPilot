@@ -149,6 +149,10 @@ function HP.RecordJournalStable()
     local expected=Number(Call(api.GetNumStablePets))
     if expected and count~=expected then return end
     HP.db.journalStable=stable
+    local slots=Number(Call(api.GetNumStableSlots))
+    local map,x,y=HP.MapPosition()
+    local spot={map=map,x=x,y=y,name=L("Last visited stable")}
+    HP.db.journalStableInfo={free=slots and math.max(0,slots-count),spot=HP.HasLocation(spot) and spot or nil}
 end
 
 function HP.JournalPets(active)

@@ -209,10 +209,14 @@ function HP.WildRanks(creatureID)
 end
 
 function HP.PinnedTameRank(ranks)
-    local goal=HP.db.tameRank
-    if not HP.db.tameTracking or type(goal)~="table" then return end
+    if not HP.db.tameTracking then return end
+    local goal=HP.db.petGoal
+    local legacy=HP.db.tameRank
     for _,rank in ipairs(ranks or {}) do
-        if rank.spell==goal.spell and not rank.hunterKnown then return rank,HP.Text(goal.pet) end
+        if not rank.hunterKnown then
+            if goal and not goal.completed and rank.spell==goal.spell then return rank,goal.pet.name end
+            if type(legacy)=="table" and rank.spell==legacy.spell then return rank,HP.Text(legacy.pet) end
+        end
     end
 end
 
@@ -222,6 +226,26 @@ local function trainingCost(rank, group, already, cost)
     local previous = group.ranks[already]
     if already>0 and not (previous and previous.points) then return nil end
     return math.max(0,rank.points-(previous and previous.points or 0))
+end
+
+function HP.GoalRank(spell,pet)
+    local entry=bySpell[spell]
+    if not (entry and pet) then return end
+    local group,rank=entry.group,entry.rank
+    local family=HP.Fold(ref.families[HP.Fold(pet.family)] or pet.family)
+    if family=="" or not validFamily(group,family) then return end
+    local already=pet.ranks and pet.ranks[group.key] or 0
+    local points=trainingCost(rank,group,already,pet.guid and pet.guid==costPet and liveCosts[spell] or nil)
+    local known=hunterKnows(rank)
+    local state
+    if already>=rank.rank then state=6
+    elseif not pet.level or pet.level<rank.level then state=5
+    elseif not known then state=3
+    elseif not (points and pet.points) then state=4
+    elseif points>pet.points then state=2
+    else state=1 end
+    return {spell=spell,key=group.key,name=HP.SpellName(spell,L(group.name)),rank=rank.rank,level=rank.level,
+        points=points,state=state,hunterKnown=known,source=group.source,teachers=rank.teachers}
 end
 
 local function earliestWildLevel(teachers)
@@ -333,7 +357,8 @@ function HP.BeastSpots(ids, playerLevel, outdoor)
                 end
             end
             if closest then
-                closest.eligible = playerLevel~=nil and closest.level>0 and closest.level<=playerLevel
+                local minimum=teacher.minLevel or closest.level
+                closest.eligible = playerLevel~=nil and minimum>0 and minimum<=playerLevel
                 spots[#spots+1]=closest
             end
         end

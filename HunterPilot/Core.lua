@@ -20,6 +20,7 @@ local refreshEvents={
     "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED", "MERCHANT_CLOSED", "PLAYER_MONEY", "SPELL_UPDATE_COOLDOWN",
     "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED_QUIET",
     "PET_INFO_UPDATE", "PET_STABLE_SHOW", "PET_STABLE_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA",
+    "CHAT_MSG_SYSTEM", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT",
 }
 
 function HP.Now()
@@ -31,11 +32,13 @@ function HP.Refresh()
     HP.pet=HP.PetSnapshot()
     if readJournalPet then
         HP.RecordJournalPet(HP.pet)
+        if HP.db.petGoal and (not HP.db.petGoalHUD or Call(InCombatLockdown)==true) then HP.PetGoalStep(HP.pet) end
         readJournalPet=false
     end
     HP.RememberTame(HP.pet)
     HP.SampleAmmo()
     HP.session=HP.ObserveXP(HP.session,HP.pet,HP.Now())
+    HP.SampleXPRun(HP.pet,HP.Now())
     HP.Render()
 end
 
@@ -54,18 +57,20 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.5.0"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "0.6.0"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
     HP.db.observedTames=type(HP.db.observedTames)=="table" and HP.db.observedTames or {}
     HP.db.journalStable=type(HP.db.journalStable)=="table" and HP.db.journalStable or {}
     HP.db.journalSpellbooks=type(HP.db.journalSpellbooks)=="table" and HP.db.journalSpellbooks or {}
+    HP.db.xpJournal=type(HP.db.xpJournal)=="table" and HP.db.xpJournal or {}
     if type(HP.db.recordOwnTames)~="boolean" then HP.db.recordOwnTames=true end
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
     HP.db.ammoHUD,HP.db.ammoPosition=nil,nil
-    for _, key in ipairs({"hud","combatHUD","hawkTimers","lockHUD","lockCombatHUD","lockHawkHUD","minimap","beastTooltips","autoPetFood"}) do
+    for _, key in ipairs({"hud","combatHUD","hawkTimers","lockHUD","lockCombatHUD","lockHawkHUD","minimap",
+        "beastTooltips","autoPetFood","ammoStrip","petGoalHUD","portraitMood"}) do
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
     HP.db.combatDetached=HP.db.combatDetached==true
@@ -100,6 +105,11 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent",function(_, event, unit, ...)
     if event=="PLAYER_LOGIN" then initialize();return end
     if not active then return end
+    if event=="PLAYER_LOGOUT" then HP.SaveXPRun(HP.Now());return end
+    if event=="CHAT_MSG_SYSTEM" then
+        if HP.ReadGoalLearnMessage(unit) then queueRefresh() end
+        return
+    end
     if event=="PLAYER_TOTEM_UPDATE" then HP.RefreshHawkHUD();return end
     if event=="SPELL_UPDATE_COOLDOWN" then HP.InvalidateUtilityCooldowns();return end
     if event=="UNIT_SPELLCAST_SENT" then
@@ -158,6 +168,7 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
     if petEvents[event] and unit~=nil and unit~=petEvents[event] then return end
     if event=="UNIT_PET" or event=="PLAYER_ENTERING_WORLD" then HP.session=nil end
     if event=="UNIT_PET" or event=="PET_UI_UPDATE" or event=="SPELLS_CHANGED" or event=="PET_INFO_UPDATE"
+        or (event=="CRAFT_UPDATE" and HP.db.petGoal)
         or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then
         readJournalPet=true
     end

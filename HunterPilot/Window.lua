@@ -231,6 +231,7 @@ local function updateHUDPrediction(hud)
 end
 
 local ammoCritical, ammoLow, ammoBarMax=200,400,600
+local combatTrackWidth=157
 
 local function updateHUDAmmo(ammo)
     local kind,id,count,_,pending=HP.AmmoStock()
@@ -240,7 +241,9 @@ local function updateHUDAmmo(ammo)
     local showVendor=kind~=nil and critical==true
     ammo.item=id
     ammo.vendor:SetShown(showVendor)
-    ammo.stock:SetWidth(showVendor and 190 or 260)
+    ammo:SetWidth(showVendor and 276 or 199)
+    ammo.iconArt:SetTexture(id and HP.Call(C_Item and C_Item.GetItemIconByID,id)
+        or (kind=="arrow" and "Interface\\Icons\\INV_Ammo_Arrow_02" or "Interface\\Icons\\INV_Misc_Ammo_Bullet_01"))
 
     local color=palette.muted
     if count~=nil then
@@ -250,21 +253,17 @@ local function updateHUDAmmo(ammo)
     ammo.track:SetStatusBarColor(color[1],color[2],color[3],1)
     ammo.track:SetValue(math.min(count or 0,ammoBarMax))
 
-    local text
-    if not kind then text=L(pending and "Unknown ranged data" or "No compatible ranged weapon")
-    elseif pending then text=L("Ammo data unavailable")
-    elseif empty then text=L("No compatible ammo loaded")
-    elseif count==nil then text=L("Ammo count unavailable")
-    else
-        text=rounds..": "..num(count)
-        local seconds=critical and HP.AmmoRunTime(id,count)
-        if seconds then
-            local duration=seconds<60 and fmt(L("%d sec"),math.max(1,math.ceil(seconds)))
-                or fmt(L("%d min"),math.ceil(seconds/60))
-            text=text.." · ~"..duration
-        end
-    end
-    ammo.stock:SetText(text)
+    local detail=not kind and L(pending and "Unknown ranged data" or "No compatible ranged weapon")
+        or pending and L("Ammo data unavailable") or empty and L("No compatible ammo loaded")
+        or count==nil and L("Ammo count unavailable")
+    local seconds=critical and count and HP.AmmoRunTime(id,count)
+    local time=seconds and ("~"..(seconds<60 and fmt(L("%d sec"),math.max(1,math.ceil(seconds)))
+        or fmt(L("%d min"),math.ceil(seconds/60))))
+    ammo.stock:SetText(kind and (rounds.." "..num(empty and 0 or count))
+        or L(pending and "Ammo" or "No ranged weapon"))
+    ammo.time:SetText(time or "")
+    ammo.track:SetShown(not time)
+    ammo.detail=detail or ammo.stock:GetText()..(time and (" · "..time) or "")
 end
 
 local function layoutDock(line, anchor)
@@ -301,7 +300,7 @@ end
 
 local function resizeHUD(hud)
     if not hud.ammoY or HP.Call(InCombatLockdown)==true then return end
-    local height=hud.ammoY+35
+    local height=hud.ammoY+(hud.ammo:IsShown() and 30 or 9)
     if isDockedAndShown(hud.combat) then height=height+24 end
     if isDockedAndShown(hud.hawks) then height=height+3+hud.hawks:GetHeight() end
     if hud.layoutHeight~=height then
@@ -330,7 +329,7 @@ local function rangeText(line,state,meters,lower,upper)
             or fmt("~≤%d m",math.ceil(upper))
     end
     if distance then return L(line.rangeShortNames[state]).." · "..distance end
-    return L(line.rangeNames[state])
+    return L(state=="unknown" and "Range unknown" or line.rangeShortNames[state])
 end
 
 local function updateHUDCombat(hud, checkRange)
@@ -353,24 +352,25 @@ local function updateHUDCombat(hud, checkRange)
     local shownTime=phase=="move" and remaining-stop or remaining
     local color=line.phaseColors[phase] or (mode=="melee" and palette.green or palette.gold)
     line.time:SetText(shownTime and fmt("%s · %.1f s",caption,shownTime) or caption)
-    tint(line.time,phase and color or (line.rangeState and palette.gold or palette.muted))
+    line.time:SetTextColor(.96,.96,.96)
     line.track:SetValue(remaining and (1-remaining/duration) or (stop and 1 or 0))
-    line.track:SetStatusBarColor(color[1],color[2],color[3],1)
+    line.track:SetStatusBarColor(color[1]*.50,color[2]*.50,color[3]*.50,1)
     line.travel:SetShown(stop~=nil)
     line.zone:SetShown(stop~=nil)
     if stop then
         local zoneColor=phase=="stop" and palette.red or palette.gold
-        line.zone:SetColorTexture(zoneColor[1],zoneColor[2],zoneColor[3],.55)
-        line.zone:SetWidth(math.max(1,260*stop/duration))
+        line.zone:SetColorTexture(zoneColor[1],zoneColor[2],zoneColor[3],.30)
+        line.zone:SetWidth(math.max(1,combatTrackWidth*stop/duration))
     end
 end
 
 local function newHawkHUD(hud)
     local line=surface("Frame",UIParent,"HunterPilotHawkHUD")
-    line:SetSize(276,22)
+    line:SetSize(276,23)
     line:SetFrameStrata("MEDIUM")
     line:SetFrameLevel(hud:GetFrameLevel()+1)
-    shade(line,palette.side)
+    line:SetBackdropColor(0,0,0,0)
+    line:SetBackdropBorderColor(0,0,0,0)
     installDock(line,{detached="hawksDetached",locked="lockHawkHUD",position="hawkPosition",
         point="TOPLEFT",anchor=hud.ammo,relative="BOTTOMLEFT",x=0,y=-3,fallback=-165})
     line.preview=font(line,"GameFontHighlightSmall",8,5,260)
@@ -378,11 +378,14 @@ local function newHawkHUD(hud)
     line.preview:SetJustifyH("CENTER")
     line.bars={}
     for i=1,2 do
-        local track=bar(line,260)
-        track:SetHeight(15)
-        track:SetPoint("TOPLEFT",line,"TOPLEFT",8,-4-(i-1)*18)
-        track.label=font(track,"GameFontHighlightSmall",5,0,180)
-        track.time=font(track,"GameFontHighlightSmall",187,0,68)
+        local track=bar(line,135)
+        track:SetHeight(22)
+        track:SetPoint("TOPLEFT",line,"TOPLEFT",(i-1)*141,0)
+        local art=track:CreateTexture(nil,"ARTWORK")
+        art:SetSize(15,15);art:SetPoint("LEFT",track,"LEFT",4,0)
+        art:SetTexture("Interface\\Icons\\Ability_Hunter_Pet_Owl")
+        track.label=font(track,"GameFontHighlightSmall",23,5,62)
+        track.time=font(track,"GameFontHighlightSmall",84,5,46)
         track.time:SetJustifyH("RIGHT")
         line.bars[i]=track
     end
@@ -402,7 +405,6 @@ local function updateHUDHawks(hud, sample)
         line.sampledAt=now
         local count=math.min(#line.entries,#line.bars)
         line.preview:SetShown(unlocked and count==0)
-        line:SetHeight(count==2 and 41 or 23)
         line:SetShown(count>0 or unlocked)
     end
     if not line:IsShown() then return end
@@ -551,7 +553,7 @@ local function updateAdvisoryStrip(hud)
                 end
             end
         end
-        if HP.db.tameTracking and HP.db.tameRank then
+        if HP.db.tameTracking and (HP.db.tameRank or HP.db.petGoal) then
             local creature=HP.CreatureID(HP.Call(UnitGUID,"target"))
             if creature and HP.Call(UnitPlayerControlled,"target")~=true and HP.Call(UnitIsDeadOrGhost,"target")~=true then
                 local rank,petName=HP.PinnedTameRank(HP.WildRanks(creature))
@@ -637,14 +639,11 @@ local function updateHUDPetStatus(hud, pet)
     local mood=pet and pet.mood
     local happiness=hud.happiness
     happiness:SetShown(pet~=nil)
-    if mood==1 or mood==2 or mood==3 then
-        local left=(3-mood)*.1875
-        happiness.art:SetTexture("Interface\\PetPaperDollFrame\\UI-PetHappiness")
-        happiness.art:SetTexCoord(left,left+.1875,0,.359375)
-    else
-        happiness.art:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-        happiness.art:SetTexCoord(0,1,0,1)
-    end
+    local status=mood==3 and palette.green or mood==2 and palette.gold or mood==1 and palette.red or palette.border
+    local color=HP.db.portraitMood and status or palette.border
+    happiness:SetBackdropBorderColor(color[1],color[2],color[3],.95)
+    happiness.art:SetColorTexture(color[1],color[2],color[3],1)
+    happiness.art:SetShown(HP.db.portraitMood and (mood==1 or mood==2 or mood==3))
 end
 
 function HP.Open(page)
@@ -767,12 +766,15 @@ function HP.CreateUI()
     end)
     loyalty:SetScript("OnLeave",hideTooltip)
 
-    local happiness=CreateFrame("Frame",nil,hud)
+    local happiness=surface("Button",hud)
     hud.happiness=happiness
-    happiness:SetSize(21,20);happiness:SetPoint("TOPRIGHT",hud,"TOPRIGHT",-15,-65)
-    happiness:EnableMouse(true)
-    happiness.art=happiness:CreateTexture(nil,"ARTWORK")
-    happiness.art:SetAllPoints()
+    happiness:SetSize(32,32);happiness:SetPoint("CENTER",hud.portrait,"CENTER")
+    happiness:SetBackdropColor(0,0,0,0)
+    happiness:RegisterForClicks("LeftButtonUp")
+    happiness:SetScript("OnClick",function() HP.Toggle() end)
+    happiness.art=happiness:CreateTexture(nil,"OVERLAY")
+    happiness.art:SetSize(6,6)
+    happiness.art:SetPoint("BOTTOMRIGHT",happiness,"BOTTOMRIGHT",-1,1)
     happiness:SetScript("OnEnter",function(self)
         local pet=U.pet
         if not pet then return end
@@ -797,12 +799,25 @@ function HP.CreateUI()
     end)
     hud.food:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-129)
     hud.food:Hide()
+    hud.trainingGoal=button(hud,276,19,"",function(self)
+        if self.spot then HP.ShowMap(self.spot,self.spot.name) else HP.Open("training") end
+    end)
+    hud.trainingGoal:GetFontString():SetWordWrap(false)
+    hud.trainingGoal:SetScript("OnEnter",function(self)
+        shade(self,palette.raised)
+        tooltip(self,{title=self.goalTitle,detail=self.goalDetail})
+    end)
+    hud.trainingGoal:SetScript("OnLeave",function(self)
+        shade(self,palette.panel)
+        hideTooltip()
+    end)
+    hud.trainingGoal:Hide()
     hud:SetScript("OnUpdate",function(self,elapsed)
         self.predictionElapsed=(self.predictionElapsed or 0)+elapsed
         if self.predictionElapsed<10 then return end
         self.predictionElapsed=0
         updateHUDPrediction(self)
-        updateHUDAmmo(self.ammo)
+        if self.ammo:IsShown() then updateHUDAmmo(self.ammo) end
     end)
     hud:SetScript("OnEnter",function(self)
         local detail=self.detail and self.detail~="" and (self.detail.."\n") or ""
@@ -814,16 +829,20 @@ function HP.CreateUI()
     local ammo=surface("Button",hud)
     hud.ammo=ammo
     shade(ammo,palette.side)
-    ammo:SetSize(276,27)
+    ammo:SetSize(199,22)
     ammo:SetPoint("TOPLEFT",hud,"TOPLEFT",9,-153)
     ammo:SetScript("OnClick",function() HP.Open("ranged") end)
-    ammo.stock=font(ammo,"GameFontHighlightSmall",8,5,260);ammo.stock:SetWordWrap(false)
-    ammo.track=bar(ammo,260)
-    ammo.track:SetHeight(3)
-    ammo.track:SetPoint("BOTTOMLEFT",ammo,"BOTTOMLEFT",8,3)
+    ammo.iconArt=ammo:CreateTexture(nil,"ARTWORK")
+    ammo.iconArt:SetSize(15,15);ammo.iconArt:SetPoint("LEFT",ammo,"LEFT",4,0)
+    ammo.stock=font(ammo,"GameFontHighlightSmall",24,5,111);ammo.stock:SetWordWrap(false)
+    ammo.time=font(ammo,"GameFontHighlightSmall",136,5,59);ammo.time:SetWordWrap(false)
+    tint(ammo.time,palette.gold)
+    ammo.track=bar(ammo,55)
+    ammo.track:SetHeight(4)
+    ammo.track:SetPoint("LEFT",ammo,"LEFT",135,0)
     ammo.track:SetMinMaxValues(0,ammoBarMax)
     ammo:SetScript("OnEnter",function(owner)
-        tooltip(owner,{title=HP.ItemName(owner.item,L("Ammo")),item=owner.item,detail=owner.stock:GetText()})
+        tooltip(owner,{title=HP.ItemName(owner.item,L("Ammo")),item=owner.item,detail=owner.detail})
     end)
     ammo:SetScript("OnLeave",hideTooltip)
     ammo.vendor=button(ammo,68,17,L("Vendor"),function()
@@ -831,7 +850,8 @@ function HP.CreateUI()
         if spot then HP.ShowMap(spot,spot.name..(item and (" · "..item.name) or ""))
         else HP.Open("ranged") end
     end)
-    ammo.vendor:SetPoint("TOPRIGHT",ammo,"TOPRIGHT",-6,-2)
+    ammo.vendor:SetPoint("RIGHT",ammo,"RIGHT",-5,0)
+    hud.trainingGoal:SetPoint("BOTTOMLEFT",ammo,"TOPLEFT",0,3)
 
     local combat=surface("Frame",UIParent,"HunterPilotCombatHUD")
     hud.combat=combat
@@ -841,13 +861,14 @@ function HP.CreateUI()
     combat:SetSize(276,22)
     installDock(combat,{detached="combatDetached",locked="lockCombatHUD",position="combatPosition",
         point="TOPLEFT",anchor=ammo,relative="BOTTOMLEFT",x=0,y=-3,fallback=-140})
-    combat.time=font(combat,"GameFontHighlightSmall",8,4,132)
-    combat.range=font(combat,"GameFontHighlightSmall",140,4,128)
-    combat.time:SetWordWrap(false)
+    combat.range=font(combat,"GameFontHighlightSmall",170,5,98)
     combat.range:SetWordWrap(false)
     combat.range:SetJustifyH("RIGHT")
-    combat.track=bar(combat,260)
-    combat.track:SetHeight(4);combat.track:SetPoint("BOTTOMLEFT",combat,"BOTTOMLEFT",8,2)
+    combat.track=bar(combat,combatTrackWidth)
+    combat.track:SetHeight(16);combat.track:SetPoint("LEFT",combat,"LEFT",4,0)
+    combat.time=font(combat.track,"GameFontHighlightSmall",5,2,combatTrackWidth-10)
+    combat.time:SetDrawLayer("OVERLAY",2)
+    combat.time:SetWordWrap(false)
     combat.track:SetMinMaxValues(0,1)
     combat.travel=combat.track:CreateTexture(nil,"BACKGROUND",nil,1)
     combat.travel:SetAllPoints()
@@ -855,7 +876,6 @@ function HP.CreateUI()
     combat.zone=combat.track:CreateTexture(nil,"OVERLAY")
     combat.zone:SetPoint("TOPRIGHT",combat.track,"TOPRIGHT")
     combat.zone:SetPoint("BOTTOMRIGHT",combat.track,"BOTTOMRIGHT")
-    combat.rangeNames={shot="In shot range",melee="In melee range",out="Outside shot range",unknown="Range unknown"}
     combat.rangeShortNames={shot="Shot range",melee="Melee range",out="Out of range",unknown="Distance"}
     combat.rangeColors={shot=palette.green,melee=palette.gold,out=palette.red,unknown=palette.muted}
     combat.timerNames={shot="Auto Shot",melee="Melee swing",waiting="Waiting for shot",idle="Ranged"}
@@ -1082,7 +1102,48 @@ local catchupTargetLabels={
     dead="Target is already dead.",
 }
 
+local function xpJournalRows(pet)
+    local now=HP.Now()
+    local run=HP.XPRun()
+    local canStart=pet and pet.guid and pet.level and pet.ownerLevel and pet.level<pet.ownerLevel
+        and pet.xp and pet.goal and pet.goal>0 and not pet.dead
+    local detail=run and fmt(L("%s XP recorded · %d min"),num(run.total),math.floor((now-run.started)/60))
+        or L("Save a run to compare pet XP between areas.")
+    if U.xpRunResult then detail=detail.."\n"..L(U.xpRunResult) end
+    row(L("Pet XP journal"),detail,{
+        button=(run or canStart) and L(run and "Save XP run" or "Start XP run"),
+        action=function()
+            if HP.XPRun() then
+                local previous=HP.db.xpJournal[1]
+                local now=HP.Now()
+                HP.SampleXPRun(HP.pet,now)
+                local saved=HP.SaveXPRun(now) or HP.db.xpJournal[1]~=previous
+                U.xpRunResult=saved and "XP run saved" or "No pet XP recorded"
+            elseif HP.StartXPRun(HP.pet,HP.Now()) then U.xpRunResult=nil end
+            HP.Render()
+        end,
+    })
+    local log=HP.db.xpJournal
+    local count=math.min(U.showXPRuns and #log or 3,#log)
+    for i=1,count do
+        local sample=log[i]
+        local zone=sample.map and HP.MapName(sample.map) or L("Unknown area")
+        local mode=L(({solo="Solo",group="Group",party="Dungeon",raid="Raid"})[sample.mode] or "Group")
+        local spot={map=sample.map,x=sample.x,y=sample.y}
+        row(sample.name.." · "..zone,fmt(L("%s XP/min · %s · %d min"),num(sample.total*60/sample.seconds),mode,
+            math.max(1,math.ceil(sample.seconds/60))).."\n"..fmt(L("Pet level %d"),sample.level)
+                .." · "..fmt(L("Hunter level %d"),sample.ownerLevel),{
+            button=HP.HasLocation(spot) and L("Map"),action=function() HP.ShowMap(spot,zone) end,
+        })
+    end
+    if #log>3 then row(L(U.showXPRuns and "Show fewer XP runs" or "Show all XP runs"),nil,{action=function()
+        U.showXPRuns=not U.showXPRuns
+        HP.Render()
+    end}) end
+end
+
 local function catchupPage(pet)
+    xpJournalRows(pet)
     if not pet then row(L("No active pet"));return end
     local owner=pet.ownerLevel
     local petLevel=pet.level
@@ -1301,6 +1362,31 @@ local function planPage(pet)
     end
 end
 
+local function petGoalRow(pet)
+    local goal,rank,step,spot=HP.PetGoalStep(pet)
+    if not goal then return end
+    local title=rank and HP.GoalTitle(goal,rank) or L("Training goal")
+    local detail=HP.GoalStepText(step,goal,rank)
+    if step=="stable" or step=="verifyStable" then
+        local info=HP.db.journalStableInfo
+        detail=detail.."\n"..(info and info.free==0 and L("No free slots at the last visit")
+            or info and info.free and fmt(L("Free slots at last stable visit · %d"),info.free)
+            or L("Visit a stable master to check free slots."))
+    elseif step=="practice" then
+        detail=detail.."\n"..L("Use the rank and check Beast Training if the learning message does not include its rank.")
+    elseif step=="teach" or step=="verifyBook" then
+        detail=detail.."\n"..L("Spellbook → General → Beast Training")
+    elseif step=="tame" and spot then
+        detail=detail.."\n"..spot.name.." · "..HP.MapName(spot.map)
+    end
+    row(title,detail,{
+        selected=true,button=spot and L("Map") or step=="done" and L("Done"),
+        action=spot and function() HP.ShowMap(spot,spot.name) end
+            or step=="done" and function() HP.db.petGoal=nil;HP.Render() end,
+    })
+    if step~="done" then row(L("Remove training goal"),nil,{action=function() HP.db.petGoal=nil;HP.Render() end}) end
+end
+
 local function skillsPage(pet)
     if not U.skillButtons then
         U.skillButtons={}
@@ -1324,6 +1410,7 @@ local function skillsPage(pet)
         b:Show()
     end
     U.y=36
+    petGoalRow(pet)
     local tamingGoal=HP.db.tameRank
     if HP.db.tameTracking and type(tamingGoal)=="table" then
         row(L("Pinned taming rank"),HP.Text(tamingGoal.title),{
@@ -1365,6 +1452,12 @@ local function skillsPage(pet)
         })
         if expanded then
             if not (type(tamingGoal)=="table" and tamingGoal.spell==rank.spell) then tamingPinRow(rank,pet.name) end
+            if rank.state~=6 then
+                row(L("Training goal"),title,{button=L("Set training goal"),action=function()
+                    HP.SavePetGoal(HP.CaptureTrainingPet(pet) or pet,rank.spell)
+                    HP.Render()
+                end})
+            end
             row(L("Beast journal"),nil,{button=L("Open journal"),action=function()
                 HP.OpenJournal(nil,rank.name.." "..rank.rank)
             end})
@@ -1652,6 +1745,8 @@ local function settingsPage()
         end}) end
     end
     for _, item in ipairs({{"hud","Show hunter info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
+        {"portraitMood","Color companion portrait by happiness"},{"ammoStrip","Show ammo on HUD"},
+        {"petGoalHUD","Show training goal on HUD"},
         {"beastTooltips","Show taming abilities in tooltips"},{"recordOwnTames","Record my tames locally"}}) do
         settingToggle(item[1],item[2])
     end
@@ -1740,8 +1835,21 @@ local function renderHUD(pet)
         end
         hud.care:SetShown(pet~=nil)
         HP.UpdatePetCare(hud.care,pet)
+        hud.ammo:SetShown(HP.db.ammoStrip)
+        hud.ammo:SetHeight(HP.db.ammoStrip and 22 or 1)
         local showFood=hud.care.noFood==true
-        local ammoY=showPet and ((project or showFood) and 153 or 131) or 41
+        local goal,rank,step,spot
+        if HP.db.petGoalHUD then goal,rank,step,spot=HP.PetGoalStep(pet) end
+        local showGoal=goal and rank and step~="done"
+        local goalButton=hud.trainingGoal
+        goalButton:SetShown(not not showGoal)
+        if showGoal then
+            goalButton.goalTitle=HP.GoalTitle(goal,rank)
+            goalButton.goalDetail=HP.GoalStepText(step,goal,rank)
+            goalButton.spot=spot
+            goalButton:SetText(L("Goal").." · "..goalButton.goalDetail)
+        end
+        local ammoY=(showPet and ((project or showFood) and 153 or 131) or 41)+(showGoal and 22 or 0)
         if hud.ammoY~=ammoY then
             hud.ammoY=ammoY
             hud.ammo:ClearAllPoints()
@@ -1776,7 +1884,7 @@ local function renderHUD(pet)
     paintHUDXP(hud.bar,pet)
     updateHUDPetStatus(hud,pet)
     updateHUDPrediction(hud)
-    updateHUDAmmo(hud.ammo)
+    if hud.ammo:IsShown() then updateHUDAmmo(hud.ammo) end
     updateHUDCombat(hud,true)
     updateHUDHawks(hud,true)
     resizeHUD(hud)

@@ -34,6 +34,19 @@ local function petLabel(rank,pet)
     return pet.name.." · "..L(labels[status]):format(status=="later" and rank.level or previous),status
 end
 
+local function rankAction(view,rank,id,candidates)
+    if #candidates==0 then return end
+    local function select(pet)
+        if HP.SavePetGoal(pet,rank.spell,id) then HP.Open("training") end
+    end
+    return {label=L("Goal"),run=function(button)
+        if #candidates==1 or not (MenuUtil and MenuUtil.CreateContextMenu) then select(candidates[1]);return end
+        MenuUtil.CreateContextMenu(button,function(_,root)
+            for _,pet in ipairs(candidates) do root:CreateButton(pet.name,function() select(pet) end) end
+        end)
+    end}
+end
+
 local function addDetail(view,title,body,icon,spell,action)
     local ui,parent=view.ui,view.details
     view.used=view.used+1
@@ -47,7 +60,7 @@ local function addDetail(view,title,body,icon,spell,action)
         item.title=ui.font(item,"GameFontHighlightSmall",0,6,view.rightWidth-50)
         item.body=ui.font(item,"GameFontDisableSmall",0,23,view.rightWidth-50)
         item.body:SetWordWrap(true)
-        item.action=ui.button(item,66,21,"",function() if item.onClick then item.onClick() end end)
+        item.action=ui.button(item,66,21,"",function(self) if item.onClick then item.onClick(self) end end)
         item.action:SetPoint("TOPRIGHT",item,"TOPRIGHT",-5,-4)
         local hit=CreateFrame("Frame",nil,item)
         hit:SetAllPoints(item.icon)
@@ -114,27 +127,38 @@ local function showDetail(view,entry)
         view.status:SetText(HP.JournalTamingStatus(entry.id,ranks))
         color(view.status, #ranks>0 and accent or dim)
         view.wish:SetShown(HP.WishCandidate(entry.id)~=nil)
+        local forecast=HP.XPBeforeTame(beast,Number(Call(UnitLevel,"player")))
+        if forecast and forecast.maxGap>0 then
+            local gap=forecast.minGap==forecast.maxGap and tostring(forecast.maxGap)
+                or ("%d–%d"):format(forecast.minGap,forecast.maxGap)
+            local detail=L("Levels behind you · %s"):format(gap).."\n"
+            if forecast.low then
+                detail=detail..L("First level · ~%d–%d min from %d comparable runs"):format(forecast.low,forecast.high,forecast.count)
+                if forecast.totalLow then
+                    detail=detail.."\n"..L("Until your level · ~%d–%d min"):format(forecast.totalLow,forecast.totalHigh)
+                end
+                if forecast.best and forecast.best.map then detail=detail.."\n"..HP.MapName(forecast.best.map) end
+            else detail=detail..L("No comparable XP runs yet") end
+            addDetail(view,L("Catch-up before taming"),detail,nil,nil,{label=L("XP"),run=function() HP.Open("catchup") end})
+        end
         local pet,others=HP.JournalPets(view.pet)
         for _,rank in ipairs(ranks) do
             local text={L(rank.hunterKnown and "Hunter knows this rank" or "Hunter knowledge not confirmed")}
-            text[#text+1]=petLabel(rank,pet)
+            local line,status=petLabel(rank,pet)
+            text[#text+1]=line
+            local candidates={}
+            if pet and (pet.petNumber or pet.guid) and status~="family" and status~="known" and status~="higher"
+                and HP.GoalRank(rank.spell,pet) then candidates[#candidates+1]=pet end
             for _,other in ipairs(others) do
                 local line,status=petLabel(rank,other)
                 if status~="family" and status~="known" and status~="higher" then
                     text[#text+1]=(other.stabled and L("Stable") or L("Saved")).." · "..line
+                    if (other.petNumber or other.guid) and HP.GoalRank(rank.spell,other) then candidates[#candidates+1]=other end
                 end
             end
-            local goal=HP.db.tameRank
-            local pinned=goal and goal.spell==rank.spell
-            local action
-            if HP.db.tameTracking and not rank.hunterKnown then
-                action={label=L(pinned and "Unpin" or "Pin"),run=function()
-                    HP.db.tameRank=not pinned and {spell=rank.spell,title=rankTitle(rank),pet=pet and pet.name} or nil
-                    HP.Render()
-                end}
-            end
             addDetail(view,rankTitle(rank),table.concat(text,"\n"),
-                Call(C_Spell and C_Spell.GetSpellTexture,rank.spell) or view.ui.icon,rank.spell,action)
+                Call(C_Spell and C_Spell.GetSpellTexture,rank.spell) or view.ui.icon,rank.spell,
+                rankAction(view,rank,entry.id,candidates))
         end
         for _,disputed in ipairs(HP.Reference.disputed[entry.id] or {}) do
             addDetail(view,HP.SpellName(disputed.spell,disputed.name),L("Rank disputed"),nil,disputed.spell)

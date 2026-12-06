@@ -48,6 +48,7 @@ function methods:SetHeight(h) self.height=h end
 function methods:GetHeight() return self.height end
 function methods:SetTexture(file) self.file=file end
 function methods:SetTexCoord(...) self.coords={...} end
+function methods:SetColorTexture(r,g,b,a) self.textureColor={r,g,b,a} end
 function methods:SetCreature(id) self.modelCreature=id end
 function methods:SetAttribute(key,value) self.attributes[key]=value end
 function methods:GetAttribute(key) return self.attributes[key] end
@@ -165,47 +166,52 @@ assert(HunterPilotHUD.loyalty.track.value==4 and HunterPilotHUD.loyalty.track.ra
 assert(HunterPilotHUD.loyalty.label.text=="Treue 4/6")
 HunterPilotHUD.loyalty.scripts.OnEnter(HunterPilotHUD.loyalty)
 assert(GameTooltip.lines[1]=="Verlässlich\nStufe 4 von 6")
-assert(HunterPilotHUD.happiness:IsVisible() and HunterPilotHUD.happiness.art.coords[1]==0)
+local moodArt=HunterPilotHUD.happiness.art
+assert(HunterPilotHUD.happiness:IsVisible() and moodArt.textureColor[2]>moodArt.textureColor[1])
 HunterPilotHUD.happiness.scripts.OnEnter(HunterPilotHUD.happiness)
 assert(GameTooltip.lines[1]=="Glücklich (höchste Stufe)\n125 % des normalen Schadens\nTreue steigt")
 mood,damagePercentage,loyaltyRate=2,100,0;handler(nil,"UNIT_HAPPINESS","pet")
-assert(HunterPilotHUD.happiness.art.coords[1]==.1875)
+assert(moodArt.textureColor[1]>moodArt.textureColor[2] and moodArt.textureColor[2]>moodArt.textureColor[3])
 mood,damagePercentage,loyaltyRate=1,75,-1;handler(nil,"UNIT_HAPPINESS","pet")
-assert(HunterPilotHUD.happiness.art.coords[1]==.375)
+assert(moodArt.textureColor[1]>.9 and moodArt.textureColor[2]<.5)
 HunterPilotHUD.happiness.scripts.OnEnter(HunterPilotHUD.happiness)
 assert(GameTooltip.lines[1]=="Unglücklich\n75 % des normalen Schadens\nTreue sinkt")
 mood,damagePercentage,loyaltyRate=3,125,1;handler(nil,"UNIT_HAPPINESS","pet")
+HP.db.portraitMood=false;HP.Render()
+assert(not moodArt:IsShown() and HunterPilotHUD.happiness:IsVisible(),"Turning off the accent keeps the tooltip")
+HP.db.portraitMood=true;HP.Render()
 local ammoPanel=HunterPilotHUD.ammo
-assert(ammoPanel:IsVisible() and ammoPanel.parent==HunterPilotHUD and ammoPanel.stock.text=="Pfeile: 41 · ~2 Min.")
+assert(ammoPanel:IsVisible() and ammoPanel.parent==HunterPilotHUD and ammoPanel.stock.text=="Pfeile 41" and ammoPanel.time.text=="~2 Min.")
 assert(not HunterPilotAmmoHUD and HP.db.ammoHUD==nil and HP.db.ammoPosition==nil)
 assert(ammoPanel.stock.textColor[2]==.45 and ammoPanel.vendor:IsShown())
-assert(ammoPanel.track.value==41 and ammoPanel.track.range[2]==600 and ammoPanel.track.height==3)
+assert(ammoPanel.track.value==41 and ammoPanel.track.range[2]==600 and not ammoPanel.track:IsShown())
 carried[2515]=200;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.text=="Pfeile: 200 · ~9 Min." and ammoPanel.vendor:IsShown())
+assert(ammoPanel.stock.text=="Pfeile 200" and ammoPanel.time.text=="~9 Min." and ammoPanel.vendor:IsShown())
 carried[2515]=201;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.text=="Pfeile: 201" and ammoPanel.stock.textColor[2]==.816 and not ammoPanel.vendor:IsShown())
+assert(ammoPanel.stock.text=="Pfeile 201" and ammoPanel.stock.textColor[2]==.816 and not ammoPanel.vendor:IsShown())
+assert(ammoPanel.time.text=="" and ammoPanel.track:IsShown() and ammoPanel.width<200)
 carried[2515]=800;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.text=="Pfeile: 800" and ammoPanel.stock.textColor[2]==.847 and ammoPanel.track.value==600)
+assert(ammoPanel.stock.text=="Pfeile 800" and ammoPanel.stock.textColor[2]==.847 and ammoPanel.track.value==600)
 local rangedSpeed=UnitRangedDamage
 UnitRangedDamage=nil
 carried[2515]=150;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.text=="Pfeile: 150" and ammoPanel.vendor:IsShown(),"Show the vendor even when time is unavailable")
+assert(ammoPanel.stock.text=="Pfeile 150" and ammoPanel.vendor:IsShown(),"Show the vendor even when time is unavailable")
 UnitRangedDamage=rangedSpeed
 carried[2515]=41
 ammo=nil;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
-assert(ammoPanel:IsVisible() and ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Keine passende Munition")
+assert(ammoPanel:IsVisible() and ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Pfeile 0")
 ammo=2515
 weapon=nil;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
-assert(ammoPanel:IsVisible() and not ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Keine passende Fernkampfwaffe ausgerüstet")
+assert(ammoPanel:IsVisible() and not ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Keine Fernkampfwaffe")
 local requestedWeapon
 C_Item.RequestLoadItemDataByID=function(id) requestedWeapon=id end
 weapon=93;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
 assert(ammoPanel:IsVisible() and requestedWeapon==93 and not ammoPanel.vendor:IsShown())
 itemData[93]={2,18,25}
 handler(nil,"ITEM_DATA_LOAD_RESULT")
-assert(ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Pfeile: 41 · ~2 Min.")
+assert(ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Pfeile 41" and ammoPanel.time.text=="~2 Min.")
 weapon,ammo=2,3033;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
-assert(ammoPanel.stock.text=="Kugeln: 80 · ~4 Min.")
+assert(ammoPanel.stock.text=="Kugeln 80" and ammoPanel.time.text=="~4 Min.")
 ammoPanel.scripts.OnEnter(ammoPanel)
 assert(GameTooltip.itemID==3033,"The ammo tooltip shows the exact equipped item")
 ammo=2515
@@ -213,12 +219,16 @@ weapon=1;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
 local itemCount=C_Item.GetItemCount
 C_Item.GetItemCount=function() end
 handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.text=="Munitionsvorrat gerade nicht lesbar" and ammoPanel.stock.textColor[2]==.678)
+assert(ammoPanel.stock.text=="Pfeile —" and ammoPanel.stock.textColor[2]==.678)
 C_Item.GetItemCount=itemCount
 handler(nil,"BAG_UPDATE_DELAYED")
 HP.db.hud=false;HP.Render()
 assert(not ammoPanel:IsVisible(),"Jägerinfo and ammo share a single visibility setting")
 HP.db.hud=true;HP.Render()
+local withAmmo=HunterPilotHUD.height
+HP.db.ammoStrip=false;HP.Render()
+assert(not ammoPanel:IsVisible() and HunterPilotHUD.height==withAmmo-21,"The ammo row can be hidden separately")
+HP.db.ammoStrip=true;HP.Render()
 assert(HP.HappinessLabel(3)=="Glücklich (höchste Stufe)" and HP.HappinessLabel(2)=="Zufrieden")
 assert(HP.HappinessLabel(1)=="Unglücklich" and HP.HappinessLabel(nil)=="Stufe derzeit nicht lesbar")
 assert(HP.Money(1):find("^1|T") and HP.Money(1):find("CopperIcon",1,true))
@@ -282,10 +292,10 @@ do
     handler(nil,"PLAYER_SWING",2.4,2)
     stamp=stamp+1.2;tick(.1)
     assert(combat.time.text=="Bewegen · 0.6 s" and math.abs(combat.track.value-.5)<.001
-        and combat.zone:IsShown() and math.abs(combat.zone.width-65)<.001)
+        and combat.zone:IsShown() and math.abs(combat.zone.width-combat.track.width*.6/2.4)<.001)
     handler(nil,"PLAYER_STARTED_MOVING")
     stamp=stamp+.7;tick(.05)
-    assert(combat.time.text=="Anhalten · 0.5 s" and combat.track.barColor[1]==.96)
+    assert(combat.time.text=="Anhalten · 0.5 s" and combat.track.barColor[1]>combat.track.barColor[2]*2)
     handler(nil,"PLAYER_STOPPED_MOVING")
     tick(.05)
     assert(combat.time.text=="Stillstehen · 0.5 s")
@@ -297,13 +307,13 @@ do
     far,near=false,true
     handler(nil,"PLAYER_SWING",2,0)
     stamp=stamp+1;tick(.2)
-    assert(combat.time.text=="Nahkampfschwung · 1.0 s" and combat.range.text=="Nahkampfreichweite")
+    assert(combat.time.text=="Nahkampfschwung · 1.0 s" and combat.range.text=="Nah")
 
     trade=true;tick(.2)
     assert(combat.range.text=="Nah · ~≤8 m")
     trade=false
     near=false;tick(.2)
-    assert(combat.range.text=="Außer Schussreichweite")
+    assert(combat.range.text=="Außer Reichw.")
     far=nil;tick(.2)
     assert(combat.range.text=="Reichweite offen")
     handler(nil,"PLAYER_SWING",{},0)
@@ -464,7 +474,7 @@ guid="Pet-2";handler(nil,"UNIT_PET","player")
 assert(HP.session.total==0 and HP.session.last==nil)
 guid=nil;handler(nil,"UNIT_PET","player")
 assert(not HP.pet and not HP.session and HunterPilotHUD:IsShown())
-assert(ammoPanel:IsVisible() and not HunterPilotHUD.health:IsShown() and HunterPilotHUD.height==76)
+assert(ammoPanel:IsVisible() and not HunterPilotHUD.health:IsShown() and HunterPilotHUD.height==71)
 assert(not HunterPilotHUD.happiness:IsVisible() and not HunterPilotHUD.loyalty:IsVisible())
 guid="Pet-2";handler(nil,"UNIT_PET","player")
 assert(HunterPilotHUD.health:IsVisible() and ammoPanel:IsVisible() and HunterPilotHUD.height<=188)
@@ -654,7 +664,7 @@ for i=1,4 do
     handler(nil,"BAG_UPDATE_DELAYED")
 end
 local estimate,measured=HP.AmmoRunTime(3033,76)
-assert(estimate==152 and measured and ammoPanel.stock.text=="Kugeln: 76 · ~3 Min.")
+assert(estimate==152 and measured and ammoPanel.stock.text=="Kugeln 76" and ammoPanel.time.text=="~3 Min.")
 stamp=stamp+17
 estimate,measured=HP.AmmoRunTime(3033,76)
 assert(estimate==190 and not measured)
@@ -1040,6 +1050,7 @@ do
     HP.Open("settings")
     assert(line.anchor[2]==hud.combat and not HP.db.hawksDetached)
     assert(line.bars[1]:IsVisible() and line.bars[2]:IsVisible())
+    assert(line.bars[1].anchor[5]==line.bars[2].anchor[5] and line.bars[2].anchor[4]>line.bars[1].width)
     assert(line.bars[1].value==15 and line.bars[1].range[2]==18 and line.bars[1].time.text=="15 Sek.")
     assert(line.bars[2].value==17 and line.bars[2].time.text=="17 Sek.")
     stamp=stamp+.1
@@ -1170,15 +1181,29 @@ do
     HP.OpenJournal(922,"Klaue 6")
     local journal=HunterPilotJournal
     assert(journal:IsVisible() and journal.selection==922 and journal.model.modelCreature==922)
-    local mapButton
+    local mapButton,goalButton
     local showsStableUpgrade=false
     for _,line in ipairs(journal.detailRows) do
         if line.body.text and line.body.text:find("Stallprobe",1,true) then showsStableUpgrade=true end
         if line.action:IsShown() and line.action.text=="Karte" then mapButton=line.action end
+        if line.action:IsShown() and line.action.text=="Ziel" and line.title.text:find("Klaue",1,true) then goalButton=line.action end
     end
     assert(showsStableUpgrade,"The journal renders matching stable pets on the rank card")
     click(assert(mapButton),"Karte")
     assert(HunterPilotMap:IsVisible() and HunterPilotMap.spot.creatureID==922)
+    local choices={}
+    local oldMenu=MenuUtil
+    MenuUtil={CreateContextMenu=function(owner,generate)
+        assert(owner==goalButton)
+        generate(owner,{CreateButton=function(_,name,action) choices[name]=action end})
+    end}
+    click(goalButton,"Ziel")
+    assert(choices.Stallprobe and choices.Unbekannt)
+    choices.Stallprobe()
+    assert(HP.db.petGoal.pet.petNumber==87 and HP.db.petGoal.spell==16832
+        and not journal:IsShown() and HunterPilotHUD.trainingGoal:IsVisible())
+    HP.db.petGoal,MenuUtil=nil,oldMenu
+    HP.OpenJournal(922,"Klaue 6")
     journal.search:SetText("Klaue 99")
     journal.search.scripts.OnTextChanged(journal.search)
     assert(journal.selection==nil and journal.empty:IsShown(),"Changing the query clears the old selection")
@@ -1234,4 +1259,93 @@ do
     IsPlayerSpell=originalPlayerSpell
 end
 
-print("PASS: TOC, companion HUD, training, journal, stable snapshots, maps and hunter alerts")
+do
+    local originalCapture,originalLearn=HP.CaptureTrainingPet,ERR_LEARN_SPELL_S
+    local originalKnown,originalLevel=HP.db.training[16832],level
+    local main={name="Fell",petNumber=777,guid="Pet-Main",family="Cat",level=45,ranks={claw=5},points=20}
+    local donor={name="Lehrtier",petNumber=778,guid="Pet-Donor",family="Cat",level=38,ranks={claw=6}}
+    local noPoints={name="Fell",petNumber=777,guid="Pet-Main",family="Cat",level=45,ranks={claw=5},points=0}
+    HP.CaptureTrainingPet=function(pet) return pet end
+    HP.db.training[16832]=nil
+    ERR_LEARN_SPELL_S="Ihr habt eine neue Fähigkeit erlernt: %s."
+    level=60
+    local function expect(step,pet)
+        local target,rank,actual,spot=HP.PetGoalStep(pet)
+        assert(target.pet.name=="Fell" and rank.spell==16832 and actual==step,
+            "Expected "..step..", got "..tostring(actual))
+        return spot
+    end
+    assert(HP.SavePetGoal(main,16832,922))
+    expect("stable",main)
+    expect("verifyStable",nil)
+    HP.db.journalStable[777]={name="Fell"}
+    assert(expect("tame",nil).creatureID==922)
+    expect("practice",donor)
+    assert(not HP.ReadGoalLearnMessage("Ihr habt eine neue Fähigkeit erlernt: Klaue."))
+    assert(not HP.ReadGoalLearnMessage("Ihr habt eine neue Fähigkeit erlernt: Klaue (Rang 5)."))
+    handler(nil,"CHAT_MSG_SYSTEM","Ihr habt eine neue Fähigkeit erlernt: |cff71d5ff|Hspell:16832|h[Klaue (Rang 6)]|h|r.")
+    expect("return",donor)
+    expect("points",noPoints)
+    expect("teach",main)
+    main.ranks.claw=6
+    expect("done",main)
+    expect("done",nil)
+    HP.db.petGoal,HP.db.journalStable[777]=nil,nil
+    HP.db.training[16832],level=originalKnown,originalLevel
+    HP.CaptureTrainingPet,ERR_LEARN_SPELL_S=originalCapture,originalLearn
+    HP.Render()
+end
+
+do
+    local originalBuild,originalMode,originalMap=GetBuildInfo,IsInInstance,C_Map.GetBestMapForUnit
+    local originalLog=HP.db.xpJournal
+    local map,build=1429,"70450"
+    GetBuildInfo=function() return "1.60.1",build end
+    IsInInstance=function() return false end
+    C_Map.GetBestMapForUnit=function() return map end
+    HP.db.xpJournal={}
+    local pet={guid="Pet-XP",name="Fell",ownerLevel=28,level=26,xp=0,goal=2000}
+    local function record(petLevel,gain)
+        pet.level,pet.xp=petLevel,0
+        assert(HP.StartXPRun(pet,0))
+        pet.xp=gain
+        HP.SampleXPRun(pet,60)
+        assert(HP.SaveXPRun(60).total==gain)
+    end
+    record(26,500)
+    local beast={level=26}
+    assert(not HP.XPBeforeTame(beast,28).low,"One run cannot predict a level")
+    record(26,1000)
+    local forecast=HP.XPBeforeTame(beast,28)
+    assert(forecast.low==2 and forecast.high==4 and not forecast.totalLow)
+    record(27,1000)
+    record(27,1000)
+    forecast=HP.XPBeforeTame(beast,28)
+    assert(forecast.totalLow==4 and forecast.totalHigh==6)
+    local mixed=HP.XPBeforeTame({level=27,minLevel=26},28)
+    assert(mixed.minGap==1 and mixed.maxGap==2 and mixed.totalLow==2 and mixed.totalHigh==6)
+    build="70451"
+    assert(not HP.XPBeforeTame(beast,28).low,"Runs from a different build cannot drive a forecast")
+    pet.level,pet.xp=26,0
+    assert(HP.StartXPRun(pet,0))
+    pet.xp=100
+    HP.SampleXPRun(pet,15)
+    map,pet.xp=1435,500
+    HP.SampleXPRun(pet,20)
+    assert(not HP.XPRun() and HP.db.xpJournal[1].total==100 and HP.db.xpJournal[1].map==1429)
+    HP.db.xpJournal=originalLog
+    GetBuildInfo,IsInInstance,C_Map.GetBestMapForUnit=originalBuild,originalMode,originalMap
+end
+
+do
+    local previousKnows,previousExists=IsPlayerSpell,UnitExists
+    local loneWolf=false
+    UnitExists=function() return false end
+    IsPlayerSpell=function(id) return id==883 or (id==415370 and loneWolf) end
+    assert(HP.PetAvailability()=="missing")
+    loneWolf=true
+    assert(not HP.PetAvailability(),"Lone Wolf does not need a missing pet warning")
+    IsPlayerSpell,UnitExists=previousKnows,previousExists
+end
+
+print("PASS: TOC, HUD, pet goals, XP journal, stable snapshots, maps and hunter alerts")

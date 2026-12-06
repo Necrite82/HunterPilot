@@ -213,7 +213,7 @@ function HP.PetAvailability()
     local exists=Call(UnitExists,"pet")
     if exists==true then
         if Call(UnitIsDeadOrGhost,"pet")==true then return "dead" end
-    elseif exists==false and playerKnows(883) then
+    elseif exists==false and playerKnows(883) and not playerKnows(415370) then
         return "missing"
     end
 end
