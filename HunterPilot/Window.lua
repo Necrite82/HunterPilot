@@ -231,7 +231,8 @@ local function updateHUDPrediction(hud)
 end
 
 local ammoCritical, ammoLow, ammoBarMax=200,400,600
-local combatTrackWidth=157
+local combatWidth,combatHeight=276,22
+local minCombatWidth,combatSideWidth=228,119
 
 local function updateHUDAmmo(ammo)
     local kind,id,count,_,pending=HP.AmmoStock()
@@ -301,7 +302,7 @@ end
 local function resizeHUD(hud)
     if not hud.ammoY or HP.Call(InCombatLockdown)==true then return end
     local height=hud.ammoY+(hud.ammo:IsShown() and 30 or 9)
-    if isDockedAndShown(hud.combat) then height=height+24 end
+    if isDockedAndShown(hud.combat) then height=height+combatHeight+2 end
     if isDockedAndShown(hud.hawks) then height=height+3+hud.hawks:GetHeight() end
     if hud.layoutHeight~=height then
         hud.layoutHeight=height
@@ -332,15 +333,35 @@ local function rangeText(line,state,meters,lower,upper)
     return L(state=="unknown" and "Range unknown" or line.rangeShortNames[state])
 end
 
+local function stopCombatResize(line)
+    if not line.resizing then return end
+    line:StopMovingOrSizing()
+    line.resizing=false
+    HP.db.combatSize={line:GetWidth(),line:GetHeight()}
+    local point,_,relative,x,y=line:GetPoint(1)
+    HP.db.combatPosition={point,relative,x,y}
+end
+
 local function updateHUDCombat(hud, checkRange)
     local line=hud.combat
     if checkRange then
+        local enabled=HP.db.combatHUD and (HP.db.combatDetached or HP.db.hud)
+        if line.resizing and (not enabled or not HP.db.combatDetached or HP.db.lockCombatHUD
+            or HP.Call(InCombatLockdown)==true) then stopCombatResize(line) end
         local unlocked=layoutDock(line)
-        local enabled=HP.db.combatHUD and (line.detached or HP.db.hud)
+        if line.sizeDetached~=line.detached then
+            local saved=line.detached and HP.db.combatSize
+            local width=type(saved)=="table" and HP.Number(saved[1]) or combatWidth
+            local height=type(saved)=="table" and HP.Number(saved[2]) or combatHeight
+            line:SetSize(math.min(line.maxWidth,math.max(minCombatWidth,width)),
+                math.min(line.maxHeight,math.max(combatHeight,height)))
+            line.sizeDetached=line.detached
+        end
         local state,meters,lower,upper
         if enabled then state,meters,lower,upper=HP.CombatRange() end
         line.rangeState=state
         line:SetShown(enabled and (state~=nil or unlocked))
+        line.grip:SetShown(enabled and unlocked)
         line.range:SetText(rangeText(line,state,meters,lower,upper))
         tint(line.range,line.rangeColors[state] or palette.muted)
     end
@@ -353,14 +374,19 @@ local function updateHUDCombat(hud, checkRange)
     local color=line.phaseColors[phase] or (mode=="melee" and palette.green or palette.gold)
     line.time:SetText(shownTime and fmt("%s · %.1f s",caption,shownTime) or caption)
     line.time:SetTextColor(.96,.96,.96)
-    line.track:SetValue(remaining and (1-remaining/duration) or (stop and 1 or 0))
-    line.track:SetStatusBarColor(color[1]*.50,color[2]*.50,color[3]*.50,1)
+    local progress=remaining and (1-remaining/duration) or (stop and 1 or 0)
+    line.track:SetValue(progress)
+    line.track:SetStatusBarColor(color[1]*.50,color[2]*.50,color[3]*.50,stop and .32 or 1)
     line.travel:SetShown(stop~=nil)
     line.zone:SetShown(stop~=nil)
+    line.split:SetShown(stop~=nil and stop<duration)
+    line.elapsed:SetShown(stop~=nil)
     if stop then
         local zoneColor=phase=="stop" and palette.red or palette.gold
-        line.zone:SetColorTexture(zoneColor[1],zoneColor[2],zoneColor[3],.30)
-        line.zone:SetWidth(math.max(1,combatTrackWidth*stop/duration))
+        line.zone:SetColorTexture(zoneColor[1]*.59,zoneColor[2]*.49,zoneColor[3]*.35,1)
+        local width=line.track:GetWidth()
+        line.zone:SetWidth(math.max(1,width*stop/duration))
+        line.elapsed:SetWidth(math.max(1,width*progress))
     end
 end
 
@@ -736,6 +762,14 @@ function HP.CreateUI()
     hud:SetScript("OnEvent",updatePetPortrait)
     hud.label=font(hud,"GameFontNormalLarge",44,12,190);hud.label:SetWordWrap(false)
     tint(hud.label,{.94,.95,.98})
+    hud.levelBadge=surface("Frame",hud)
+    hud.levelBadge:SetSize(43,18)
+    hud.levelBadge:SetPoint("TOPLEFT",hud,"TOPLEFT",44,-12)
+    hud.levelBadge.label=hud.levelBadge:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    hud.levelBadge.label:SetAllPoints()
+    hud.levelBadge.label:SetJustifyH("CENTER")
+    tint(hud.levelBadge.label,palette.gold)
+    hud.levelBadge:Hide()
     hud.eta=font(hud,"GameFontHighlightSmall",9,114,226);hud.eta:SetWordWrap(false)
     tint(hud.eta,palette.gold);hud.eta:Hide()
     hud.health=hudVital(hud,40,19,L("Health"),palette.green)
@@ -858,24 +892,65 @@ function HP.CreateUI()
     shade(combat,palette.side)
     combat:SetFrameStrata("MEDIUM")
     combat:SetFrameLevel(hud:GetFrameLevel()+1)
-    combat:SetSize(276,22)
+    combat:SetSize(combatWidth,combatHeight)
+    combat:SetResizable(true)
+    combat:SetDontSavePosition(true)
+    combat.maxWidth=math.max(combatWidth,HP.Number(UIParent:GetWidth()) or combatWidth)
+    combat.maxHeight=math.max(combatHeight,HP.Number(UIParent:GetHeight()) or combatHeight)
+    combat:SetResizeBounds(minCombatWidth,combatHeight,combat.maxWidth,combat.maxHeight)
     installDock(combat,{detached="combatDetached",locked="lockCombatHUD",position="combatPosition",
         point="TOPLEFT",anchor=ammo,relative="BOTTOMLEFT",x=0,y=-3,fallback=-140})
-    combat.range=font(combat,"GameFontHighlightSmall",170,5,98)
+    combat.range=font(combat,"GameFontHighlightSmall",0,0,90)
+    combat.range:ClearAllPoints()
+    combat.range:SetPoint("RIGHT",combat,"RIGHT",-19,0)
     combat.range:SetWordWrap(false)
     combat.range:SetJustifyH("RIGHT")
-    combat.track=bar(combat,combatTrackWidth)
-    combat.track:SetHeight(16);combat.track:SetPoint("LEFT",combat,"LEFT",4,0)
-    combat.time=font(combat.track,"GameFontHighlightSmall",5,2,combatTrackWidth-10)
+    combat.track=bar(combat,combatWidth-combatSideWidth)
+    combat.track:SetHeight(combatHeight-6);combat.track:SetPoint("LEFT",combat,"LEFT",4,0)
+    combat.time=font(combat.track,"GameFontHighlightSmall",5,2,combatWidth-combatSideWidth-10)
+    combat.time:ClearAllPoints()
+    combat.time:SetPoint("LEFT",combat.track,"LEFT",5,0)
     combat.time:SetDrawLayer("OVERLAY",2)
     combat.time:SetWordWrap(false)
     combat.track:SetMinMaxValues(0,1)
     combat.travel=combat.track:CreateTexture(nil,"BACKGROUND",nil,1)
     combat.travel:SetAllPoints()
-    combat.travel:SetColorTexture(.16,.29,.24,1)
-    combat.zone=combat.track:CreateTexture(nil,"OVERLAY")
+    combat.travel:SetColorTexture(.13,.36,.25,1)
+    combat.zone=combat.track:CreateTexture(nil,"BACKGROUND",nil,2)
     combat.zone:SetPoint("TOPRIGHT",combat.track,"TOPRIGHT")
     combat.zone:SetPoint("BOTTOMRIGHT",combat.track,"BOTTOMRIGHT")
+    combat.split=combat.track:CreateTexture(nil,"OVERLAY",nil,1)
+    combat.split:SetPoint("TOP",combat.zone,"TOPLEFT")
+    combat.split:SetPoint("BOTTOM",combat.zone,"BOTTOMLEFT")
+    combat.split:SetWidth(2)
+    combat.split:SetColorTexture(.99,.88,.66,1)
+    combat.elapsed=combat.track:CreateTexture(nil,"OVERLAY")
+    combat.elapsed:SetPoint("BOTTOMLEFT",combat.track,"BOTTOMLEFT")
+    combat.elapsed:SetHeight(2)
+    combat.elapsed:SetColorTexture(.96,.97,1,.95)
+    combat:SetScript("OnSizeChanged",function(self,width,height)
+        self.track:SetSize(width-combatSideWidth,height-6)
+        self.time:SetWidth(width-combatSideWidth-10)
+    end)
+    local grip=CreateFrame("Button",nil,combat)
+    combat.grip=grip
+    grip:SetSize(15,15)
+    grip:SetPoint("BOTTOMRIGHT",combat,"BOTTOMRIGHT",-1,1)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown",function(_,mouse)
+        if mouse~="LeftButton" or not combat.unlocked or HP.Call(InCombatLockdown)==true then return end
+        hideTooltip()
+        combat:StartSizing("BOTTOMRIGHT")
+        combat.resizing=true
+    end)
+    grip:SetScript("OnMouseUp",function(_,mouse)
+        if mouse=="LeftButton" then stopCombatResize(combat) end
+    end)
+    grip:SetScript("OnEnter",function(self) tooltip(self,{title=L("Drag corner to resize")}) end)
+    grip:SetScript("OnLeave",hideTooltip)
+    grip:Hide()
     combat.rangeShortNames={shot="Shot range",melee="Melee range",out="Out of range",unknown="Distance"}
     combat.rangeColors={shot=palette.green,melee=palette.gold,out=palette.red,unknown=palette.muted}
     combat.timerNames={shot="Auto Shot",melee="Melee swing",waiting="Waiting for shot",idle="Ranged"}
@@ -1750,7 +1825,11 @@ local function settingsPage()
         {"beastTooltips","Show taming abilities in tooltips"},{"recordOwnTames","Record my tames locally"}}) do
         settingToggle(item[1],item[2])
     end
-    section(L("Combat bar"),L("Move on green. Stand still on amber. Stop moving if the bar turns red."))
+    local combatHelp=L("Move on green. Stand still on amber. Stop moving if the bar turns red.")
+    if HP.db.combatDetached and not HP.db.lockCombatHUD then
+        combatHelp=combatHelp.."\n"..L("Drag corner to resize")
+    end
+    section(L("Combat bar"),combatHelp)
     settingToggle("combatHUD","Show combat info")
     if HP.db.combatHUD then
         dockSettings(U.hud.combat,"Combat bar docked","Combat bar detached","Dock combat bar","Detach combat bar",
@@ -1866,6 +1945,15 @@ local function renderHUD(pet)
         updatePetPortrait(hud)
     end
     hud.label:SetText(pet and pet.name or L("No active pet"))
+    local petLevel=pet and pet.level
+    local showLevel=petLevel~=nil and petLevel>0
+    if hud.levelBadge:IsShown()~=showLevel then
+        hud.levelBadge:SetShown(showLevel)
+        hud.label:ClearAllPoints()
+        hud.label:SetPoint("TOPLEFT",hud,"TOPLEFT",showLevel and 94 or 44,-12)
+        hud.label:SetWidth(showLevel and 140 or 190)
+    end
+    if showLevel then hud.levelBadge.label:SetText(fmt(L("Lv. %d"),petLevel)) end
     local extra=pet and HP.session and HP.session.last and fmt(L("+%s XP"),num(HP.session.last))
     local detail=project and fmt(L("Dream pet · %s"),project.name)
     hud.detail=detail and (detail..(extra and (" · "..extra) or "")) or extra

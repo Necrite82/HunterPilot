@@ -27,7 +27,8 @@ function methods:SetFrameStrata(strata) self.strata=strata end
 function methods:GetFrameLevel() return 1 end
 function methods:EnableMouse(on) self.mouseEnabled=on end
 function methods:StartMoving() self.moving=true end
-function methods:StopMovingOrSizing() self.moving=false end
+function methods:StartSizing(point) self.sizingPoint=point end
+function methods:StopMovingOrSizing() self.moving=false;self.sizingPoint=nil end
 function methods:Raise() self.raised=true end
 function methods:SetShown(on) self.shown=on end
 function methods:IsShown() return self.shown end
@@ -42,8 +43,13 @@ function methods:GetStringHeight() return 14 end
 function methods:SetValue(value) self.value=value end
 function methods:SetPoint(...) self.anchor={...} end
 function methods:GetPoint() return unpackValues(self.anchor) end
-function methods:SetSize(w,h) self.width=w;self.height=h end
+function methods:SetSize(w,h)
+    local changed=self.width~=w or self.height~=h
+    self.width,self.height=w,h
+    if changed and self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self,w,h) end
+end
 function methods:SetWidth(w) self.width=w end
+function methods:GetWidth() return self.width end
 function methods:SetHeight(h) self.height=h end
 function methods:GetHeight() return self.height end
 function methods:SetTexture(file) self.file=file end
@@ -58,6 +64,7 @@ end
 
 tinsert=table.insert
 UIParent=CreateFrame("Frame")
+UIParent:SetSize(1024,768)
 Minimap=CreateFrame("Frame")
 GameTooltip=CreateFrame("GameTooltip",nil,UIParent)
 function GameTooltip:SetOwner() self.lines={} end
@@ -162,6 +169,21 @@ handler(nil,"PLAYER_LOGIN")
 assert(HunterPilotWindow and HunterPilotHUD:IsShown() and HunterPilotMinimap:IsShown())
 assert(HP.pet.rank==4 and HP.pet.points==18 and HP.pet.mood==3)
 assert(HunterPilotHUD.label.text=="Mithril" and HunterPilotHUD.portrait.file=="portrait:Pet-1")
+local petLevelBadge=HunterPilotHUD.levelBadge
+assert(petLevelBadge:IsVisible() and petLevelBadge.label.text=="St. 12")
+do
+    local savedName=HP.pet.name
+    HP.pet.name="EinBegleiterMitEinemSehrLangenNamen"
+    HP.Render()
+    assert(HunterPilotHUD.label.text==HP.pet.name and petLevelBadge.label.text=="St. 12"
+        and HunterPilotHUD.label.anchor[4]>petLevelBadge.anchor[4]+petLevelBadge.width)
+    HP.pet.name=savedName
+    HP.pet.level=0
+    HP.Render()
+    assert(not petLevelBadge:IsShown() and HunterPilotHUD.label.width==190)
+    handler(nil,"UNIT_LEVEL","pet")
+    assert(petLevelBadge:IsShown() and petLevelBadge.label.text=="St. 12")
+end
 assert(HunterPilotHUD.loyalty.track.value==4 and HunterPilotHUD.loyalty.track.range[2]==6)
 assert(HunterPilotHUD.loyalty.label.text=="Treue 4/6")
 HunterPilotHUD.loyalty.scripts.OnEnter(HunterPilotHUD.loyalty)
@@ -288,11 +310,21 @@ do
 
     handler(nil,"START_AUTOREPEAT_SPELL")
     tick(.05)
-    assert(combat.time.text=="Stillstehen" and combat.track.value==0 and not combat.zone:IsShown())
+    assert(combat.time.text=="Stillstehen" and combat.track.value==0 and not combat.zone:IsShown()
+        and not combat.split:IsShown())
     handler(nil,"PLAYER_SWING",2.4,2)
     stamp=stamp+1.2;tick(.1)
     assert(combat.time.text=="Bewegen · 0.6 s" and math.abs(combat.track.value-.5)<.001
-        and combat.zone:IsShown() and math.abs(combat.zone.width-combat.track.width*.6/2.4)<.001)
+        and combat.zone:IsShown() and math.abs(combat.zone.width-combat.track.width*.6/2.4)<.001
+        and combat.split:IsShown() and combat.split.width==2 and combat.split.anchor[2]==combat.zone
+        and math.abs(combat.elapsed.width-combat.track.width*.5)<.001)
+    HP.db.combatSize={520,40}
+    HP.db.combatDetached=true
+    HP.Render()
+    assert(combat.track.width==401 and combat.track.height==34
+        and math.abs(combat.zone.width-401*.6/2.4)<.001,"The boundary keeps its timing after resizing")
+    HP.db.combatDetached,HP.db.combatSize=false,nil
+    HP.Render()
     handler(nil,"PLAYER_STARTED_MOVING")
     stamp=stamp+.7;tick(.05)
     assert(combat.time.text=="Anhalten · 0.5 s" and combat.track.barColor[1]>combat.track.barColor[2]*2)
@@ -465,8 +497,9 @@ HunterPilotHUD.scripts.OnUpdate(HunterPilotHUD,10)
 assert(HunterPilotHUD.eta.text=="EP-Messung pausiert")
 stamp=160
 xp,goal,petLevel=15,700,13
-handler(nil,"UNIT_PET_EXPERIENCE","pet")
+handler(nil,"UNIT_LEVEL","pet")
 assert(HP.session.last==340 and HP.session.total==415,"Count the tail of the old level once")
+assert(petLevelBadge.label.text=="St. 13","A level-up updates the badge")
 xp=nil;handler(nil,"UNIT_PET_EXPERIENCE","pet")
 xp=180;handler(nil,"UNIT_PET_EXPERIENCE","pet")
 assert(HP.session.total==415,"Gaps must not manufacture a gain")
@@ -476,6 +509,7 @@ guid=nil;handler(nil,"UNIT_PET","player")
 assert(not HP.pet and not HP.session and HunterPilotHUD:IsShown())
 assert(ammoPanel:IsVisible() and not HunterPilotHUD.health:IsShown() and HunterPilotHUD.height==71)
 assert(not HunterPilotHUD.happiness:IsVisible() and not HunterPilotHUD.loyalty:IsVisible())
+assert(not petLevelBadge:IsVisible())
 guid="Pet-2";handler(nil,"UNIT_PET","player")
 assert(HunterPilotHUD.health:IsVisible() and ammoPanel:IsVisible() and HunterPilotHUD.height<=188)
 assert(HunterPilotHUD.portrait.file=="portrait:Pet-2")
@@ -761,6 +795,14 @@ local combatLine=HunterPilotCombatHUD
 click(buttonByText("Lösen"),"Lösen")
 assert(HP.db.combatDetached and not HP.db.lockCombatHUD and combatLine:IsShown()
     and combatLine.time.text=="Kampfzeile hier ziehen")
+local resizeGrip=combatLine.grip
+assert(resizeGrip:IsVisible())
+resizeGrip.scripts.OnMouseDown(resizeGrip,"LeftButton")
+assert(combatLine.resizing and combatLine.sizingPoint=="BOTTOMRIGHT")
+combatLine:SetSize(420,38)
+resizeGrip.scripts.OnMouseUp(resizeGrip,"LeftButton")
+assert(not combatLine.resizing and not combatLine.sizingPoint and HP.db.combatSize[1]==420 and HP.db.combatSize[2]==38)
+assert(combatLine.track.width==301 and combatLine.track.height==32)
 combatLine.scripts.OnDragStart(combatLine)
 assert(combatLine.moving and combatLine.mouseEnabled)
 combatLine:SetPoint("TOP",UIParent,"TOP",12,-60)
@@ -768,13 +810,14 @@ combatLine.scripts.OnDragStop(combatLine)
 assert(HP.db.combatPosition[3]==12 and HP.db.combatPosition[4]==-60)
 click(buttonByText("Fixieren"),"Fixieren")
 combatLine.scripts.OnDragStart(combatLine)
-assert(HP.db.lockCombatHUD and not combatLine.moving and not combatLine:IsShown())
+assert(HP.db.lockCombatHUD and not combatLine.moving and not combatLine:IsShown() and not resizeGrip:IsVisible())
 click(buttonByText("Andocken"),"Andocken")
-assert(not HP.db.combatDetached and combatLine.anchor[2]==ammoPanel)
+assert(not HP.db.combatDetached and combatLine.anchor[2]==ammoPanel and combatLine.width==276 and combatLine.height==22)
 click(buttonByText("Lösen"),"Lösen")
 assert(HP.db.lockCombatHUD and combatLine.anchor[4]==12 and combatLine.anchor[5]==-60)
+assert(combatLine.width==420 and combatLine.height==38)
 click(buttonByText("Andocken"),"Andocken")
-HP.db.combatPosition=nil
+HP.db.combatPosition,HP.db.combatSize=nil,nil
 local alerts=HunterPilotAdvisoryHUD
 assert(alerts.anchor[2]==HunterPilotHUD)
 click(buttonByText("Leiste lösen"),"Leiste lösen")
