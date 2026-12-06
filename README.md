@@ -55,6 +55,8 @@ Fehler und falsche Tierdaten kannst du unter [GitHub Issues](https://github.com/
 
 `lua5.1 tests/run.lua` startet die Tests mit nachgebildeten WoW-Schnittstellen. `python tools/build.py` erstellt das Addon-ZIP. `python tools/build.py --check` gleicht es mit den Quellen ab.
 
+Der GitHub-Workflow **Release** prüft das ZIP und veröffentlicht die Version aus der TOC. Die Auswahl im Workflow startet GitHub und CurseForge zusammen oder einzeln. Für CurseForge braucht der Runner die Projekt-ID in der TOC oder als Repository-Variable `CF_PROJECT_ID` und einen Autoren-Token als Repository-Secret `CF_API_TOKEN`.
+
 ## Lizenz
 
 Die zusammen ausgelieferte Fassung steht unter der [GNU GPL Version 3](LICENSE). Die [Datenquellen](DATA_SOURCES.md) und [Lizenzhinweise](ThirdParty/NOTICE.txt) dokumentieren die Originalquellen, Revisionen und Lizenzen.
