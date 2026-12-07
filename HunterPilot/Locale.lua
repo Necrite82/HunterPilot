@@ -1,6 +1,17 @@
 local _, HP = ...
 local german = GetLocale and GetLocale() == "deDE"
 local de = {
+    ["Warn at this ammo count"]="Warnen ab dieser Schusszahl",
+    ["The ammo bar shows time and a vendor shortcut at this count."]="Ab diesem Restbestand erscheinen Restzeit und Händler.",
+    ["Refill to this ammo count"]="Auffüllen auf diese Schusszahl",
+    ["Combat timer display"]="Kampftimer-Anzeige", ["Automatic"]="Automatisch", ["Both timers"]="Beide Timer",
+    ["Melee"]="Nahkampf", ["Melee / shot"]="Nah/Fern",
+    ["Auto Shot and main-hand swing run separately."]="Autoschuss und Haupthandschwung laufen getrennt.",
+    ["Switch between the shot and the main-hand swing."]="Wechselt zwischen Autoschuss und Haupthandschwung.",
+    ["Show aspect warning banner"]="Aspekt-Warnbanner anzeigen", ["Aspect warning banner"]="Aspekt-Warnbanner",
+    ["Preview the banner and drag it when unlocked."]="Banner als Vorschau zeigen und entriegelt verschieben.",
+    ["Test warning"]="Warnung testen", ["Hide preview"]="Vorschau schließen", ["Lock warning position"]="Warnposition fixieren",
+    ["Aspect of the Cheetah active"]="Aspekt des Geparden aktiv", ["Aspect of the Pack active"]="Aspekt des Rudels aktiv",
     ["Goal"]="Ziel", ["Done"]="Fertig", ["Training goal"]="Lernziel",
     ["Set training goal"]="Lernziel setzen", ["Remove training goal"]="Lernziel entfernen",
     ["Show training goal on HUD"]="Lernziel in der Jägerinfo anzeigen",

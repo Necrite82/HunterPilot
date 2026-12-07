@@ -31,6 +31,7 @@ local function identify(aura,groups)
 end
 
 function HP.ObserveAspect()
+    local previouslyMissing=aspect and aspect.missing
     aspect=nil
     if not HP.db.aspectWarnings then return end
     local api=C_UnitAuras
@@ -47,7 +48,7 @@ function HP.ObserveAspect()
             complete=false
         end
     end
-    if complete and Call(InCombatLockdown)~=true then
+    if complete and (previouslyMissing or Call(InCombatLockdown)~=true) then
         for _,entry in ipairs(aspects) do
             if knownSpell(entry[1]) then aspect={missing=true};return end
         end
@@ -58,7 +59,7 @@ function HP.AspectAdvisory()
     if not aspect or Call(UnitIsDeadOrGhost,"player")==true then return end
     if aspect.missing then return 13165,"No hunter aspect active" end
     if aspect.entry[3] and (Call(UnitAffectingCombat,"player")==true or Call(InCombatLockdown)==true) then
-        return aspect.spell,"Movement aspect active in combat"
+        return aspect.spell,aspect.entry[1]==5118 and "Aspect of the Cheetah active" or "Aspect of the Pack active"
     end
 end
 

@@ -57,7 +57,7 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "1.0.0"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "1.1.0"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
@@ -70,7 +70,7 @@ local function initialize()
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
     HP.db.ammoHUD,HP.db.ammoPosition=nil,nil
     for _, key in ipairs({"hud","combatHUD","hawkTimers","lockHUD","lockCombatHUD","lockHawkHUD","minimap",
-        "beastTooltips","autoPetFood","ammoStrip","petGoalHUD","portraitMood"}) do
+        "beastTooltips","autoPetFood","ammoStrip","petGoalHUD","portraitMood","aspectBanner","lockAspectBanner"}) do
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
     HP.db.combatDetached=HP.db.combatDetached==true
@@ -82,6 +82,9 @@ local function initialize()
     HP.db.protectedFood=type(HP.db.protectedFood)=="table" and HP.db.protectedFood or {}
     local goal=Number(HP.db.ammoRefillGoal) or 1200
     HP.db.ammoRefillGoal=math.max(1,math.min(9999,math.floor(goal)))
+    local warning=Number(HP.db.ammoWarnAt) or 200
+    HP.db.ammoWarnAt=math.max(1,math.min(9999,math.floor(warning)))
+    HP.db.combatMode=HP.db.combatMode=="both" and "both" or "auto"
     HP.db.cooldownSpells=type(HP.db.cooldownSpells)=="table" and HP.db.cooldownSpells or {}
     for _, entry in ipairs(HP.UtilitySpells) do
         if type(HP.db.cooldownSpells[entry[1]])~="boolean" then HP.db.cooldownSpells[entry[1]]=true end
@@ -131,7 +134,10 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         return
     end
     if event=="UNIT_AURA" then
-        if unit=="player" then HP.ObserveAspect() end
+        if unit=="player" then
+            HP.ObserveAspect()
+            HP.RefreshAspectBanner()
+        end
         if unit=="target" then HP.ObserveTargetAuras() end
         HP.ObserveFreezingTrap(unit,...)
         return
@@ -151,6 +157,7 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         HP.SetAutoShot(event=="START_AUTOREPEAT_SPELL")
         return
     end
+    if event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then HP.RefreshAspectBanner() end
     if event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_LEAVE_COMBAT" or event=="PLAYER_ENTERING_WORLD" then
         HP.ResetSwingTimers()
         HP.SetAutoShot(false)

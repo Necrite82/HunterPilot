@@ -16,6 +16,9 @@ methods.CreateTexture=methods.CreateFontString
 function methods:SetScript(event,fn) self.scripts[event]=fn end
 function methods:GetScript(event) return self.scripts[event] end
 function methods:SetText(text) self.text=text end
+function methods:GetNumber() return tonumber(self.text) or 0 end
+function methods:SetJustifyH(value) self.justifyH=value end
+function methods:SetFont(file,size,style) self.fontStyle=style;self.fontSize=size end
 function methods:GetText() return self.text end
 function methods:SetTextColor(r,g,b) self.textColor={r,g,b} end
 function methods:SetFormattedText(format,...) self.text=format:format(...) end
@@ -204,6 +207,7 @@ assert(not moodArt:IsShown() and HunterPilotHUD.happiness:IsVisible(),"Turning o
 HP.db.portraitMood=true;HP.Render()
 local ammoPanel=HunterPilotHUD.ammo
 assert(ammoPanel:IsVisible() and ammoPanel.parent==HunterPilotHUD and ammoPanel.stock.text=="Pfeile 41" and ammoPanel.time.text=="~2 Min.")
+assert(ammoPanel.stock.justifyH=="CENTER" and ammoPanel.stock.fontStyle=="OUTLINE" and ammoPanel.stock.anchor[5]==0)
 assert(not HunterPilotAmmoHUD and HP.db.ammoHUD==nil and HP.db.ammoPosition==nil)
 assert(ammoPanel.stock.textColor[2]==.45 and ammoPanel.vendor:IsShown())
 assert(ammoPanel.track.value==41 and ammoPanel.track.range[2]==600 and not ammoPanel.track:IsShown())
@@ -212,6 +216,9 @@ assert(ammoPanel.stock.text=="Pfeile 200" and ammoPanel.time.text=="~9 Min." and
 carried[2515]=201;handler(nil,"BAG_UPDATE_DELAYED")
 assert(ammoPanel.stock.text=="Pfeile 201" and ammoPanel.stock.textColor[2]==.816 and not ammoPanel.vendor:IsShown())
 assert(ammoPanel.time.text=="" and ammoPanel.track:IsShown() and ammoPanel.width<200)
+HP.db.ammoWarnAt=300;HP.Render()
+assert(ammoPanel.vendor:IsShown() and ammoPanel.track.range[2]==900 and HP.db.ammoRefillGoal==1200)
+HP.db.ammoWarnAt=200;HP.Render()
 carried[2515]=800;handler(nil,"BAG_UPDATE_DELAYED")
 assert(ammoPanel.stock.text=="Pfeile 800" and ammoPanel.stock.textColor[2]==.847 and ammoPanel.track.value==600)
 local rangedSpeed=UnitRangedDamage
@@ -335,6 +342,18 @@ do
     assert(combat.time.text=="Stillstehen" and combat.zone:IsShown() and combat.track.value==1)
     handler(nil,"PLAYER_SWING",2.4,2)
     assert(math.abs(HP.ShotFeedback()-.1)<.001)
+    assert(combat.time.justifyH=="CENTER" and combat.time.fontStyle=="OUTLINE" and combat.elapsed.height==4)
+    HP.db.combatMode="both"
+    handler(nil,"PLAYER_SWING",4,0)
+    tick(.2)
+    assert(combat.melee:IsVisible() and combat.height==46 and hud.height==height+48)
+    stamp=stamp+.3;tick(.2)
+    assert(combat.time.text=="Bewegen · 1.5 s" and combat.melee.caption.text=="Nahkampfschwung · 3.7 s")
+    far,near=false,true
+    tick(.2)
+    assert(combat.time.text=="Autoschuss · 2.1 s" and combat.melee.caption.text=="Nahkampfschwung · 3.7 s")
+    HP.db.combatMode="auto";HP.Render()
+    assert(not combat.melee:IsShown() and combat.height==22 and combat.time.text=="Nahkampfschwung · 3.7 s")
     handler(nil,"STOP_AUTOREPEAT_SPELL")
     far,near=false,true
     handler(nil,"PLAYER_SWING",2,0)
@@ -791,6 +810,32 @@ local function buttonByText(text)
     end
 end
 HP.Open("settings")
+do
+    local row=assert(rowByTitle("Warnen ab dieser Schusszahl"))
+    local field
+    for _,frame in ipairs(frames) do
+        if frame.anchor and frame.anchor[2]==row and frame.scripts.OnEnterPressed then field=frame;break end
+    end
+    assert(field and field.text=="200")
+    field:SetText("350")
+    field.scripts.OnEnterPressed(field)
+    assert(HP.db.ammoWarnAt==350 and HP.db.ammoRefillGoal==1200)
+    HP.db.ammoWarnAt=200
+    click(buttonByText("Warnung testen"),"Warnung testen")
+    local banner=HunterPilotAspectBanner
+    assert(banner:IsVisible() and not banner.mouseEnabled)
+    local lock=assert(rowByTitle("[x] Warnposition fixieren"))
+    lock.scripts.OnClick(lock)
+    assert(banner.mouseEnabled)
+    banner.scripts.OnDragStart(banner)
+    banner:SetPoint("CENTER",UIParent,"CENTER",42,132)
+    banner.scripts.OnDragStop(banner)
+    assert(HP.db.aspectBannerPosition[3]==42 and HP.db.aspectBannerPosition[4]==132)
+    lock=assert(rowByTitle("[ ] Warnposition fixieren"))
+    lock.scripts.OnClick(lock)
+    click(buttonByText("Vorschau schließen"),"Vorschau schließen")
+    assert(not banner:IsVisible())
+end
 local combatLine=HunterPilotCombatHUD
 click(buttonByText("Lösen"),"Lösen")
 assert(HP.db.combatDetached and not HP.db.lockCombatHUD and combatLine:IsShown()
@@ -803,6 +848,10 @@ combatLine:SetSize(420,38)
 resizeGrip.scripts.OnMouseUp(resizeGrip,"LeftButton")
 assert(not combatLine.resizing and not combatLine.sizingPoint and HP.db.combatSize[1]==420 and HP.db.combatSize[2]==38)
 assert(combatLine.track.width==301 and combatLine.track.height==32)
+click(buttonByText("Automatisch"),"Automatisch")
+assert(combatLine.melee:IsVisible() and combatLine.height==78 and combatLine.melee.height==32)
+click(buttonByText("Beide Timer"),"Beide Timer")
+assert(not combatLine.melee:IsShown() and combatLine.height==38)
 combatLine.scripts.OnDragStart(combatLine)
 assert(combatLine.moving and combatLine.mouseEnabled)
 combatLine:SetPoint("TOP",UIParent,"TOP",12,-60)
@@ -1281,6 +1330,18 @@ do
     assert(not HP.AspectAdvisory(),"Cheetah is not a warning out of combat")
     locked=true
     assert(HP.AspectAdvisory()==5118,"Cheetah in combat raises an aspect warning")
+    handler(nil,"PLAYER_REGEN_DISABLED")
+    local banner=HunterPilotAspectBanner
+    assert(banner:IsVisible() and banner.text.text=="Aspekt des Geparden aktiv" and not banner.mouseEnabled)
+    local expires=banner.expires
+    handler(nil,"UNIT_AURA","player")
+    assert(banner.expires==expires,"Repeated aura updates must not extend the banner")
+    buffs={{spellId=13165,name="Aspect of the Hawk"}}
+    handler(nil,"UNIT_AURA","player")
+    assert(not banner:IsVisible(),"Fixing the aspect dismisses the banner immediately")
+    buffs={{spellId=13159,name="Aspect of the Pack"}}
+    handler(nil,"UNIT_AURA","player")
+    assert(banner:IsVisible() and banner.text.text=="Aspekt des Rudels aktiv")
     handler(nil,"UNIT_AURA","target")
     local spell,seconds=HP.TargetAdvisory(1978,stamp)
     assert(spell==1978 and seconds==9)
@@ -1295,6 +1356,20 @@ do
     handler(nil,"UNIT_AURA","player")
     local _,label=HP.AspectAdvisory()
     assert(label=="No hunter aspect active","A known aspect is missing from a readable player aura list")
+    locked=true
+    handler(nil,"PLAYER_REGEN_DISABLED")
+    assert(banner:IsVisible() and banner.text.text=="Kein Jägeraspekt aktiv")
+    handler(nil,"UNIT_AURA","player")
+    assert(banner:IsVisible(),"A readable refresh preserves a confirmed missing aspect")
+    local previousStamp=stamp
+    stamp=stamp+3.1
+    banner.scripts.OnUpdate(banner)
+    assert(not banner:IsVisible())
+    HP.RefreshAspectBanner()
+    assert(not banner:IsVisible(),"An expired warning must stay dismissed for the fight")
+    stamp=previousStamp
+    locked=false
+    handler(nil,"PLAYER_REGEN_ENABLED")
     HP.db.aspectWarnings=false
     handler(nil,"UNIT_AURA","player")
     assert(not HP.AspectAdvisory())
