@@ -51,18 +51,23 @@ function HP.SetMoving(state)
     moving=state
 end
 
-function HP.SwingTiming()
+function HP.ShotTiming()
     local now=HP.Now()
-    local shot,melee=timers[ranged],timers[mainHand]
+    local shot=timers[ranged]
     if shot and shot.ends>now then
         local remaining=shot.ends-now
         local phase=remaining>shot.stop and "move" or moving and "stop" or "hold"
         return "shot",remaining,shot.duration,phase,shot.stop
     end
-    if melee and melee.ends>now then return "melee",melee.ends-now,melee.duration end
     if autoShot then
         return "waiting",nil,shot and shot.duration,moving and "stop" or "hold",shot and shot.stop
     end
+end
+
+function HP.MeleeTiming()
+    local melee=timers[mainHand]
+    local now=HP.Now()
+    if melee and melee.ends>now then return melee.ends-now,melee.duration end
 end
 
 local function inRange(kind,spell)
@@ -79,13 +84,14 @@ function HP.CombatRange()
     if Call(UnitExists,"target")~=true or Call(UnitCanAttack,"player","target")~=true
         or Call(UnitIsDeadOrGhost,"target")==true then return end
     local shot=HP.AmmoStock() and inRange(ranged,75)
-    local state=shot==true and "shot" or inRange(mainHand,2974)==true and "melee"
+    local melee=inRange(mainHand,2974)==true
+    local state=shot==true and "shot" or melee and "melee"
         or shot==false and "out" or "unknown"
 
     local squared,checked=Call(UnitDistanceSquared,"target")
     squared=Number(squared)
     if checked==true and squared and squared>=0 then
-        return state,math.sqrt(squared)*metersPerYard
+        return state,math.sqrt(squared)*metersPerYard,nil,nil,melee
     end
 
     -- Successful interaction checks narrow the estimate. A failed check may
@@ -110,7 +116,7 @@ function HP.CombatRange()
         end
     end
     if upper and (not lower or lower<upper) then
-        return state,nil,lower and lower*metersPerYard,upper*metersPerYard
+        return state,nil,lower and lower*metersPerYard,upper*metersPerYard,melee
     end
-    return state
+    return state,nil,nil,nil,melee
 end

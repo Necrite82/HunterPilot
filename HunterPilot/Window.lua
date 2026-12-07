@@ -11,7 +11,7 @@ local icon = "Interface\\AddOns\\HunterPilot\\Media\\HunterPilot"
 local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
 local pages = {{"pet","Pet"},{"journal","Beast journal"},{"wish","My dream pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
     {"ranged","Ranged"},{"settings","Settings"}}
-local U = {rows={},nav={}}
+local U = {rows={},nav={},ammoInputs={}}
 
 local function tint(object, color)
     object:SetTextColor(color[1],color[2],color[3])
@@ -35,6 +35,15 @@ local function font(parent, template, x, y, width)
     label:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y)
     label:SetWidth(width)
     label:SetJustifyH("LEFT")
+    return label
+end
+
+local function strongLabel(parent,width,size)
+    local label=parent:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+    label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",size,"OUTLINE")
+    label:SetWidth(width)
+    label:SetWordWrap(false)
+    label:SetJustifyH("CENTER")
     return label
 end
 
@@ -230,15 +239,16 @@ local function updateHUDPrediction(hud)
     hud.eta:SetShown(message~="")
 end
 
-local ammoCritical, ammoLow, ammoBarMax=200,400,600
 local combatWidth,combatHeight=276,22
 local minCombatWidth,combatSideWidth=228,119
+local combatRowGap=2
 
 local function updateHUDAmmo(ammo)
     local kind,id,count,_,pending=HP.AmmoStock()
     local rounds=L(kind=="arrow" and "Arrows" or "Bullets")
     local empty=kind and not id and not pending
-    local critical=empty or (count~=nil and count<=ammoCritical)
+    local threshold=HP.db.ammoWarnAt
+    local critical=empty or (count~=nil and count<=threshold)
     local showVendor=kind~=nil and critical==true
     ammo.item=id
     ammo.vendor:SetShown(showVendor)
@@ -248,11 +258,12 @@ local function updateHUDAmmo(ammo)
 
     local color=palette.muted
     if count~=nil then
-        color=critical and palette.red or count<=ammoLow and palette.gold or palette.green
+        color=critical and palette.red or count<=threshold*2 and palette.gold or palette.green
     elseif empty then color=palette.red end
     tint(ammo.stock,color)
     ammo.track:SetStatusBarColor(color[1],color[2],color[3],1)
-    ammo.track:SetValue(math.min(count or 0,ammoBarMax))
+    ammo.track:SetMinMaxValues(0,threshold*3)
+    ammo.track:SetValue(math.min(count or 0,threshold*3))
 
     local detail=not kind and L(pending and "Unknown ranged data" or "No compatible ranged weapon")
         or pending and L("Ammo data unavailable") or empty and L("No compatible ammo loaded")
@@ -262,6 +273,7 @@ local function updateHUDAmmo(ammo)
         or fmt(L("%d min"),math.ceil(seconds/60))))
     ammo.stock:SetText(kind and (rounds.." "..num(empty and 0 or count))
         or L(pending and "Ammo" or "No ranged weapon"))
+    ammo.stock:SetWidth(kind and 111 or 166)
     ammo.time:SetText(time or "")
     ammo.track:SetShown(not time)
     ammo.detail=detail or ammo.stock:GetText()..(time and (" · "..time) or "")
@@ -302,7 +314,7 @@ end
 local function resizeHUD(hud)
     if not hud.ammoY or HP.Call(InCombatLockdown)==true then return end
     local height=hud.ammoY+(hud.ammo:IsShown() and 30 or 9)
-    if isDockedAndShown(hud.combat) then height=height+combatHeight+2 end
+    if isDockedAndShown(hud.combat) then height=height+hud.combat:GetHeight()+2 end
     if isDockedAndShown(hud.hawks) then height=height+3+hud.hawks:GetHeight() end
     if hud.layoutHeight~=height then
         hud.layoutHeight=height
@@ -337,9 +349,65 @@ local function stopCombatResize(line)
     if not line.resizing then return end
     line:StopMovingOrSizing()
     line.resizing=false
-    HP.db.combatSize={line:GetWidth(),line:GetHeight()}
+    local height=line:GetHeight()
+    HP.db.combatSize={line:GetWidth(),line.dual and (height-combatRowGap)/2 or height}
     local point,_,relative,x,y=line:GetPoint(1)
     HP.db.combatPosition={point,relative,x,y}
+end
+
+local function newAspectBanner()
+    local banner=surface("Frame",UIParent,"HunterPilotAspectBanner")
+    banner:SetSize(352,48)
+    banner:SetFrameStrata("DIALOG")
+    banner:SetBackdropColor(.075,.085,.105,.97)
+    position(banner,"aspectBannerPosition","CENTER",0,160)
+    banner.text=strongLabel(banner,326,17)
+    banner.text:SetPoint("CENTER",banner,"CENTER",0,0)
+    draggable(banner,"aspectBannerPosition",function()
+        return HP.db.lockAspectBanner or not banner.preview
+    end)
+    banner:SetScript("OnHide",function(self)
+        if self.dragging then self:GetScript("OnDragStop")(self) end
+    end)
+    banner:SetScript("OnUpdate",function(self)
+        if not self.preview and HP.Now()>=(self.expires or 0) then self:Hide() end
+    end)
+    banner:EnableMouse(false)
+    banner:Hide()
+    return banner
+end
+
+function HP.RefreshAspectBanner()
+    local banner=U.aspectBanner
+    if not banner then return end
+    local inFight=HP.Call(UnitAffectingCombat,"player")==true or HP.Call(InCombatLockdown)==true
+    local preview=not inFight and U.aspectPreview and U.page=="settings" and U.window:IsShown()
+    if not preview then U.aspectPreview=nil end
+    banner.preview=preview
+    local warning,title
+    if inFight and HP.db.aspectBanner and HP.db.aspectWarnings then warning,title=HP.AspectAdvisory() end
+    if not inFight then banner.seen=nil end
+    if preview then
+        title="Aspect of the Cheetah active"
+    elseif warning then
+        banner.seen=banner.seen or {}
+        if warning~=banner.warning then
+            banner.expires=not banner.seen[warning] and HP.Now()+3 or nil
+            banner.seen[warning]=true
+        end
+    else
+        banner.expires=nil
+    end
+    banner.warning=warning
+    local show=preview or (warning and banner.expires and HP.Now()<banner.expires)
+    if show then
+        local color=title=="No hunter aspect active" and palette.gold or palette.red
+        banner.text:SetText(L(title))
+        tint(banner.text,color)
+        banner:SetBackdropBorderColor(color[1],color[2],color[3],1)
+    end
+    banner:EnableMouse(preview and not HP.db.lockAspectBanner or false)
+    banner:SetShown(not not show)
 end
 
 local function updateHUDCombat(hud, checkRange)
@@ -349,44 +417,66 @@ local function updateHUDCombat(hud, checkRange)
         if line.resizing and (not enabled or not HP.db.combatDetached or HP.db.lockCombatHUD
             or HP.Call(InCombatLockdown)==true) then stopCombatResize(line) end
         local unlocked=layoutDock(line)
-        if line.sizeDetached~=line.detached then
+        local dual=HP.db.combatMode=="both"
+        if line.sizeDetached~=line.detached or line.dual~=dual then
             local saved=line.detached and HP.db.combatSize
             local width=type(saved)=="table" and HP.Number(saved[1]) or combatWidth
             local height=type(saved)=="table" and HP.Number(saved[2]) or combatHeight
+            line.dual=dual
+            line.melee:SetShown(dual)
+            local minHeight=dual and combatHeight*2+combatRowGap or combatHeight
+            local actualHeight=dual and height*2+combatRowGap or height
+            local maxHeight=math.max(minHeight,line.maxHeight)
+            line:SetResizeBounds(minCombatWidth,minHeight,line.maxWidth,maxHeight)
             line:SetSize(math.min(line.maxWidth,math.max(minCombatWidth,width)),
-                math.min(line.maxHeight,math.max(combatHeight,height)))
+                math.min(maxHeight,math.max(minHeight,actualHeight)))
             line.sizeDetached=line.detached
         end
-        local state,meters,lower,upper
-        if enabled then state,meters,lower,upper=HP.CombatRange() end
-        line.rangeState=state
+        local state,meters,lower,upper,melee
+        if enabled then state,meters,lower,upper,melee=HP.CombatRange() end
+        line.rangeState,line.meleeRange=state,melee
         line:SetShown(enabled and (state~=nil or unlocked))
         line.grip:SetShown(enabled and unlocked)
-        line.range:SetText(rangeText(line,state,meters,lower,upper))
-        tint(line.range,line.rangeColors[state] or palette.muted)
+        local displayRange=state=="shot" and melee and "both" or state
+        line.range:SetText(rangeText(line,displayRange,meters,lower,upper))
+        tint(line.range,line.rangeColors[displayRange] or palette.muted)
     end
     if not line:IsShown() then return end
-    local mode,remaining,duration,phase,stop=HP.SwingTiming()
+    local mode,remaining,duration,phase,stop=HP.ShotTiming()
+    local meleeRemaining,meleeDuration=HP.MeleeTiming()
+    local meleeLabel=line.track:GetWidth()<140 and "Melee" or "Melee swing"
+    if line.dual then
+        local progress=line.rangeState and meleeRemaining and (1-meleeRemaining/meleeDuration) or 0
+        line.melee:SetValue(progress)
+        line.melee.caption:SetText(line.rangeState and meleeRemaining
+            and fmt("%s · %.1f s",L(meleeLabel),meleeRemaining) or L(meleeLabel))
+    elseif line.rangeState=="melee" or (line.meleeRange and meleeRemaining)
+        or (line.rangeState~="shot" and meleeRemaining and not remaining)
+        or (not mode and meleeRemaining) then
+        mode,remaining,duration,phase,stop="melee",meleeRemaining,meleeDuration,nil,nil
+    end
     if line.rangeState~="shot" then phase,stop=nil,nil end
     if not line.rangeState then mode,remaining=nil,nil end
-    local caption=L(line.rangeState and (line.phaseNames[phase] or line.timerNames[mode or "idle"]) or "Drag combat bar")
+    local idle=line.dual and "Auto Shot" or "Ranged"
+    local caption=L(line.rangeState and (line.phaseNames[phase] or (mode=="melee" and meleeLabel) or line.timerNames[mode] or idle)
+        or "Drag combat bar")
     local shownTime=phase=="move" and remaining-stop or remaining
-    local color=line.phaseColors[phase] or (mode=="melee" and palette.green or palette.gold)
+    local color=line.phaseColors[phase] or (mode=="melee" and line.meleeColor or palette.gold)
     line.time:SetText(shownTime and fmt("%s · %.1f s",caption,shownTime) or caption)
     line.time:SetTextColor(.96,.96,.96)
     local progress=remaining and (1-remaining/duration) or (stop and 1 or 0)
     line.track:SetValue(progress)
-    line.track:SetStatusBarColor(color[1]*.50,color[2]*.50,color[3]*.50,stop and .32 or 1)
+    line.track:SetStatusBarColor(color[1]*.83,color[2]*.83,color[3]*.83,stop and .82 or 1)
     line.travel:SetShown(stop~=nil)
     line.zone:SetShown(stop~=nil)
     line.split:SetShown(stop~=nil and stop<duration)
-    line.elapsed:SetShown(stop~=nil)
+    line.elapsed:SetShown(progress>0)
+    local width=line.track:GetWidth()
+    if progress>0 then line.elapsed:SetWidth(width*progress) end
     if stop then
         local zoneColor=phase=="stop" and palette.red or palette.gold
         line.zone:SetColorTexture(zoneColor[1]*.59,zoneColor[2]*.49,zoneColor[3]*.35,1)
-        local width=line.track:GetWidth()
         line.zone:SetWidth(math.max(1,width*stop/duration))
-        line.elapsed:SetWidth(math.max(1,width*progress))
     end
 end
 
@@ -713,6 +803,7 @@ function HP.CreateUI()
     frame:SetScript("OnHide",function()
         if U.map then U.map:Hide() end
         if U.journal then U.journal.search:ClearFocus() end
+        HP.RefreshAspectBanner()
     end)
 
     local side=surface("Frame",frame)
@@ -868,13 +959,14 @@ function HP.CreateUI()
     ammo:SetScript("OnClick",function() HP.Open("ranged") end)
     ammo.iconArt=ammo:CreateTexture(nil,"ARTWORK")
     ammo.iconArt:SetSize(15,15);ammo.iconArt:SetPoint("LEFT",ammo,"LEFT",4,0)
-    ammo.stock=font(ammo,"GameFontHighlightSmall",24,5,111);ammo.stock:SetWordWrap(false)
-    ammo.time=font(ammo,"GameFontHighlightSmall",136,5,59);ammo.time:SetWordWrap(false)
+    ammo.stock=strongLabel(ammo,111,12)
+    ammo.stock:SetPoint("LEFT",ammo,"LEFT",23,0)
+    ammo.time=strongLabel(ammo,59,12)
+    ammo.time:SetPoint("LEFT",ammo,"LEFT",135,0)
     tint(ammo.time,palette.gold)
     ammo.track=bar(ammo,55)
     ammo.track:SetHeight(4)
     ammo.track:SetPoint("LEFT",ammo,"LEFT",135,0)
-    ammo.track:SetMinMaxValues(0,ammoBarMax)
     ammo:SetScript("OnEnter",function(owner)
         tooltip(owner,{title=HP.ItemName(owner.item,L("Ammo")),item=owner.item,detail=owner.detail})
     end)
@@ -901,15 +993,14 @@ function HP.CreateUI()
     installDock(combat,{detached="combatDetached",locked="lockCombatHUD",position="combatPosition",
         point="TOPLEFT",anchor=ammo,relative="BOTTOMLEFT",x=0,y=-3,fallback=-140})
     combat.range=font(combat,"GameFontHighlightSmall",0,0,90)
-    combat.range:ClearAllPoints()
-    combat.range:SetPoint("RIGHT",combat,"RIGHT",-19,0)
     combat.range:SetWordWrap(false)
     combat.range:SetJustifyH("RIGHT")
     combat.track=bar(combat,combatWidth-combatSideWidth)
-    combat.track:SetHeight(combatHeight-6);combat.track:SetPoint("LEFT",combat,"LEFT",4,0)
-    combat.time=font(combat.track,"GameFontHighlightSmall",5,2,combatWidth-combatSideWidth-10)
-    combat.time:ClearAllPoints()
-    combat.time:SetPoint("LEFT",combat.track,"LEFT",5,0)
+    combat.track:SetHeight(combatHeight-6);combat.track:SetPoint("TOPLEFT",combat,"TOPLEFT",4,-3)
+    combat.range:ClearAllPoints()
+    combat.range:SetPoint("LEFT",combat.track,"RIGHT",6,0)
+    combat.time=strongLabel(combat.track,combatWidth-combatSideWidth-10,12)
+    combat.time:SetPoint("CENTER",combat.track,"CENTER",0,1)
     combat.time:SetDrawLayer("OVERLAY",2)
     combat.time:SetWordWrap(false)
     combat.track:SetMinMaxValues(0,1)
@@ -926,11 +1017,23 @@ function HP.CreateUI()
     combat.split:SetColorTexture(.99,.88,.66,1)
     combat.elapsed=combat.track:CreateTexture(nil,"OVERLAY")
     combat.elapsed:SetPoint("BOTTOMLEFT",combat.track,"BOTTOMLEFT")
-    combat.elapsed:SetHeight(2)
-    combat.elapsed:SetColorTexture(.96,.97,1,.95)
+    combat.elapsed:SetHeight(4)
+    combat.elapsed:SetColorTexture(1,1,1,1)
+    combat.meleeColor={.49,.72,.98}
+    combat.melee=bar(combat,combatWidth-combatSideWidth)
+    combat.melee:SetMinMaxValues(0,1)
+    combat.melee:SetStatusBarColor(.31,.53,.78,1)
+    combat.melee.caption=strongLabel(combat.melee,combatWidth-combatSideWidth-10,12)
+    combat.melee.caption:SetPoint("CENTER",combat.melee,"CENTER")
+    combat.melee:Hide()
     combat:SetScript("OnSizeChanged",function(self,width,height)
-        self.track:SetSize(width-combatSideWidth,height-6)
+        local rowHeight=self.dual and (height-combatRowGap)/2 or height
+        self.track:SetSize(width-combatSideWidth,rowHeight-6)
         self.time:SetWidth(width-combatSideWidth-10)
+        self.melee:ClearAllPoints()
+        self.melee:SetPoint("TOPLEFT",self,"TOPLEFT",4,-(rowHeight+combatRowGap+3))
+        self.melee:SetSize(width-combatSideWidth,rowHeight-6)
+        self.melee.caption:SetWidth(width-combatSideWidth-10)
     end)
     local grip=CreateFrame("Button",nil,combat)
     combat.grip=grip
@@ -951,14 +1054,15 @@ function HP.CreateUI()
     grip:SetScript("OnEnter",function(self) tooltip(self,{title=L("Drag corner to resize")}) end)
     grip:SetScript("OnLeave",hideTooltip)
     grip:Hide()
-    combat.rangeShortNames={shot="Shot range",melee="Melee range",out="Out of range",unknown="Distance"}
-    combat.rangeColors={shot=palette.green,melee=palette.gold,out=palette.red,unknown=palette.muted}
-    combat.timerNames={shot="Auto Shot",melee="Melee swing",waiting="Waiting for shot",idle="Ranged"}
+    combat.rangeShortNames={shot="Shot range",melee="Melee range",both="Melee / shot",out="Out of range",unknown="Distance"}
+    combat.rangeColors={shot=palette.green,melee=palette.gold,both=palette.green,out=palette.red,unknown=palette.muted}
+    combat.timerNames={shot="Auto Shot",waiting="Waiting for shot"}
     combat.phaseNames={move="Move",hold="Stand still",stop="Stop moving"}
     combat.phaseColors={move=palette.green,hold=palette.gold,stop=palette.red}
     combat:Hide()
     hud.hawks=newHawkHUD(hud)
     hud.advisories=newAdvisoryStrip(hud)
+    U.aspectBanner=newAspectBanner()
 
     local driver=CreateFrame("Frame",nil,UIParent)
     local animationElapsed,rangeElapsed=0,0
@@ -1758,28 +1862,28 @@ local function dockSettings(frame,docked,detached,attachButton,detachButton,lock
     end
 end
 
-local function ammoGoalSetting()
-    local owner=row(L("Ammo reserve"),L("Enter the desired number of rounds and press Enter."))
-    local edit=U.ammoGoalInput
+local function ammoAmountSetting(key,title,detail)
+    local owner=row(L(title),L(detail))
+    local edit=U.ammoInputs[key]
     if not edit then
         edit=CreateFrame("EditBox",nil,U.body,"InputBoxTemplate")
-        U.ammoGoalInput=edit
+        U.ammoInputs[key]=edit
         edit:SetSize(92,24)
         edit:SetAutoFocus(false)
         edit:SetNumeric(true)
         edit:SetMaxLetters(4)
         edit:SetScript("OnEnterPressed",function(self)
             local amount=self:GetNumber()
-            if amount>=1 and amount<=9999 then HP.db.ammoRefillGoal=amount end
+            if amount>=1 and amount<=9999 then HP.db[key]=amount end
             self:ClearFocus()
-            HP.RefreshAmmoRefill()
+            if key=="ammoRefillGoal" then HP.RefreshAmmoRefill() end
             HP.Render()
         end)
         edit:SetScript("OnEscapePressed",function(self) self:ClearFocus();HP.Render() end)
     end
     edit:ClearAllPoints()
     edit:SetPoint("RIGHT",owner,"RIGHT",-12,0)
-    if not edit:HasFocus() then edit:SetText(tostring(HP.db.ammoRefillGoal)) end
+    if not edit:HasFocus() then edit:SetText(tostring(HP.db[key])) end
     edit:Show()
 end
 
@@ -1825,6 +1929,9 @@ local function settingsPage()
         {"beastTooltips","Show taming abilities in tooltips"},{"recordOwnTames","Record my tames locally"}}) do
         settingToggle(item[1],item[2])
     end
+    section(L("Ammo"))
+    ammoAmountSetting("ammoWarnAt","Warn at this ammo count","The ammo bar shows time and a vendor shortcut at this count.")
+    ammoAmountSetting("ammoRefillGoal","Refill to this ammo count","Enter the desired number of rounds and press Enter.")
     local combatHelp=L("Move on green. Stand still on amber. Stop moving if the bar turns red.")
     if HP.db.combatDetached and not HP.db.lockCombatHUD then
         combatHelp=combatHelp.."\n"..L("Drag corner to resize")
@@ -1832,6 +1939,14 @@ local function settingsPage()
     section(L("Combat bar"),combatHelp)
     settingToggle("combatHUD","Show combat info")
     if HP.db.combatHUD then
+        local dual=HP.db.combatMode=="both"
+        row(L("Combat timer display"),L(dual and "Auto Shot and main-hand swing run separately." or "Switch between the shot and the main-hand swing."),{
+            button=L(dual and "Both timers" or "Automatic"),selected=dual,action=function()
+                if U.hud.combat.resizing then stopCombatResize(U.hud.combat) end
+                HP.db.combatMode=dual and "auto" or "both"
+                HP.Render()
+            end,
+        })
         dockSettings(U.hud.combat,"Combat bar docked","Combat bar detached","Dock combat bar","Detach combat bar",
             "Combat bar locked","Drag combat bar")
     end
@@ -1842,6 +1957,15 @@ local function settingsPage()
             "Hawk timers locked","Drag hawk timers")
     end
     section(L("Hunter alerts"))
+    settingToggle("aspectBanner","Show aspect warning banner")
+    row(L("Aspect warning banner"),L("Preview the banner and drag it when unlocked."),{
+        button=L(U.aspectPreview and "Hide preview" or "Test warning"),action=function()
+            if HP.Call(InCombatLockdown)==true then return end
+            U.aspectPreview=not U.aspectPreview
+            HP.Render()
+        end,
+    })
+    if U.aspectPreview then settingToggle("lockAspectBanner","Lock warning position") end
     settingToggle("showAdvisories","Show hunter alerts")
     if HP.db.showAdvisories then
         dockSettings(U.hud.advisories,"Hunter alerts docked","Hunter alerts detached","Dock alerts","Detach alerts",
@@ -1856,7 +1980,6 @@ local function settingsPage()
         for _,entry in ipairs(HP.AdvisoryOptions) do
             settingToggle(entry[1],entry[2],nil,refresh[entry[1]])
         end
-        if HP.db.ammoRefill then ammoGoalSetting() end
         if HP.db.utilityCooldowns then
             for _,entry in ipairs(HP.UtilitySpells) do
                 local id,name=entry[1],HP.SpellName(entry[1],L(entry[2]))
@@ -1869,10 +1992,11 @@ local function settingsPage()
     end
     row(L("Reset window positions"),nil,{action=function()
         if HP.Call(InCombatLockdown)==true then return end
-        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition=nil,nil,nil
+        HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition,HP.db.aspectBannerPosition=nil,nil,nil,nil
         position(U.window,"windowPosition","CENTER",0,0)
         position(U.hud,"hudPosition","BOTTOM",0,178)
         if U.map then position(U.map,"mapPosition","CENTER",32,16) end
+        position(U.aspectBanner,"aspectBannerPosition","CENTER",0,160)
         for _,frame in ipairs({U.hud.combat,U.hud.hawks,U.hud.advisories}) do
             local dock=frame.dock
             HP.db[dock.position]=nil
@@ -1985,10 +2109,9 @@ function HP.Render()
     U.pet=pet
     if U.mini then U.mini:SetShown(HP.db.minimap) end
     renderHUD(pet)
+    HP.RefreshAspectBanner()
     if not U.window:IsShown() then return end
-    if U.ammoGoalInput and (U.page~="settings" or not U.showAdvisoryOptions or not HP.db.ammoRefill) then
-        U.ammoGoalInput:Hide()
-    end
+    if U.page~="settings" then for _,edit in pairs(U.ammoInputs) do edit:Hide() end end
     if U.lastPage~=U.page then
         U.scroll:SetVerticalScroll(0);U.lastPage=U.page
     end
