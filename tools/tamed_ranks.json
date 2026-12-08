@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/moody/Tamed",
-  "revision": "7b102d0fab1886aa3ac25d5c48890642a4820ee0",
+  "revision": "15315ad395ad54e7667f2989cde0eb8bb647fc51",
   "license": "MIT",
   "license_sha256": "9b04dc7fcdb0ffed1b2d4a6615c0224a44d2efd1e7c47d45cb71aea61823d213",
-  "checked": "2026-12-04",
+  "checked": "2026-12-08",
   "excluded": {
     "687": "Conflicting Savage Rend ranks in Tamed and Petopia Forever."
   },

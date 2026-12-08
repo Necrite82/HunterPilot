@@ -48,9 +48,17 @@ function HP.ResetTameObservation()
     tameCast=nil
 end
 
-local function petBook()
+local bookCache
+
+-- Beast tooltips ask for this on every hover; the pet spellbook only changes
+-- with SPELLS_CHANGED (new revision) or another pet, so keep it for a moment.
+local function petSpellCount()
     local api = C_SpellBook or {}
-    local count = Number(Call(api.HasPetSpells)) or Number(Call(HasPetSpells))
+    return Number(Call(api.HasPetSpells)) or Number(Call(HasPetSpells))
+end
+
+local function readPetBook(count)
+    local api = C_SpellBook or {}
     if not count or count < 1 then return {}, {}, false end
     local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
     local entries, current, complete = {}, {}, count<=100
@@ -75,6 +83,18 @@ local function petBook()
         end
     end
     return entries, current, #entries>0, complete
+end
+
+local function petBook(cached)
+    local guid, now, count = Text(Call(UnitGUID,"pet")), HP.Now(), petSpellCount()
+    local c = bookCache
+    if cached and c and c.guid==guid and c.count==count and c.revision==journalRevision and now-c.at<2 then
+        return c.entries, c.current, c.readable, c.complete
+    end
+    local entries, current, readable, complete = readPetBook(count)
+    bookCache = {guid=guid,count=count,revision=journalRevision,at=now,
+        entries=entries,current=current,readable=readable,complete=complete}
+    return entries, current, readable, complete
 end
 
 function HP.RememberTame(pet)
@@ -186,7 +206,7 @@ function HP.WildRankFit(rank,pet)
     return "unknown"
 end
 
-function HP.WildRanks(creatureID)
+function HP.WildRanks(creatureID, cached)
     local ranks=HP.TamingRanks(creatureID)
     if #ranks==0 then return end
     local hasPet=Call(UnitExists,"pet")==true
@@ -198,7 +218,7 @@ function HP.WildRanks(creatureID)
     else family=nil end
     local current, complete
     if hasPet then
-        local _, ranks, _, fullyRead=petBook()
+        local _, ranks, _, fullyRead=petBook(cached)
         current,complete=ranks,fullyRead
     end
     for _,rank in ipairs(ranks) do
@@ -358,7 +378,13 @@ function HP.BeastSpots(ids, playerLevel, outdoor)
             end
             if closest then
                 local minimum=teacher.minLevel or closest.level
-                closest.eligible = playerLevel~=nil and minimum>0 and minimum<=playerLevel
+                -- an own tame whose level could not be read is stored as 0: use the
+                -- reference level, and without one treat it as reachable
+                if observed and (minimum or 0)<=0 and reference then
+                    minimum=reference.minLevel or reference.level or minimum
+                    closest.level=reference.level or closest.level
+                end
+                closest.eligible = playerLevel~=nil and ((minimum or 0)<=0 and observed~=nil or minimum>0 and minimum<=playerLevel)
                 spots[#spots+1]=closest
             end
         end

@@ -9,18 +9,29 @@
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
   },
   "hankspets": {
-    "release": "https://www.curseforge.com/wow/addons/hankspets/files/9668515",
-    "version": "0.5.24",
+    "release": "https://www.curseforge.com/wow/addons/hankspets/files/9977852",
+    "version": "0.5.36",
     "client_build": "1.60.1.70425",
-    "archive_sha256": "8b683692c69506037ed3bb9c017801745aa51acc810e92da5826eb26038ce241",
+    "archive_sha256": "6e5d6e162511af6b030560889087544550802e1ebaf825bcbc0422c7a014c13b",
     "license": "MIT",
     "copyright": "Copyright (c) 2026 Hank",
     "files": {
-      "Data_Generated.lua": "7d13f0cde81d3216e4752508bacc33941bb66e61f7332c69e107956f58798e6f",
+      "Data_Generated.lua": "552c4be72f11cea831519ca008aec4c598998c4063765f757bc6317b67681704",
       "LICENSE": "75f335fbae8e697e27cae57420d4eb8e00f65982a307ac9ede1fe7d81cd53f68"
     }
   },
   "field_observations": [
+    {
+      "npc": 772,
+      "empty_conflict": true,
+      "reported_abilities": [
+        "Prowl 2",
+        "Claw 6"
+      ],
+      "source": "Forever Bestiary tooltip report",
+      "conflicting_source": "https://github.com/trevercomb/BeastScout/blob/efaa260091fd083baa8ceda9c21ac5573ab303ac/Community.lua",
+      "checked": "2026-12-05"
+    },
     {
       "npc": 685,
       "ability": "Savage Rend",
@@ -178,8 +189,8 @@
   "generated": {
     "ability_groups": 31,
     "ability_ranks": 153,
-    "teaching_beasts": 459,
-    "teaching_and_role_beasts": 563,
+    "teaching_beasts": 467,
+    "teaching_and_role_beasts": 574,
     "ammo_reference_rows": 26,
     "ammo_bags": 23
   }

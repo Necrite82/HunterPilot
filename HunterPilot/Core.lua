@@ -20,7 +20,7 @@ local refreshEvents={
     "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED", "MERCHANT_CLOSED", "PLAYER_MONEY", "SPELL_UPDATE_COOLDOWN",
     "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED_QUIET",
     "PET_INFO_UPDATE", "PET_STABLE_SHOW", "PET_STABLE_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA",
-    "CHAT_MSG_SYSTEM", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT",
+    "CHAT_MSG_SYSTEM", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT", "UPDATE_MOUSEOVER_UNIT",
 }
 
 function HP.Now()
@@ -57,7 +57,7 @@ local function initialize()
     local _, class=Call(UnitClass,"player")
     if class~="HUNTER" then return end
     active=true
-    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "1.1.0"
+    HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "?"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
@@ -65,6 +65,7 @@ local function initialize()
     HP.db.journalStable=type(HP.db.journalStable)=="table" and HP.db.journalStable or {}
     HP.db.journalSpellbooks=type(HP.db.journalSpellbooks)=="table" and HP.db.journalSpellbooks or {}
     HP.db.xpJournal=type(HP.db.xpJournal)=="table" and HP.db.xpJournal or {}
+    HP.db.attackSpeeds=type(HP.db.attackSpeeds)=="table" and HP.db.attackSpeeds or {}
     if type(HP.db.recordOwnTames)~="boolean" then HP.db.recordOwnTames=true end
     HP.db.vendors=type(HP.db.vendors)=="table" and HP.db.vendors or {}
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
@@ -142,10 +143,16 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         HP.ObserveFreezingTrap(unit,...)
         return
     end
-    if event=="NAME_PLATE_UNIT_ADDED" then HP.ObserveFreezingTrap(unit);return end
+    if event=="UPDATE_MOUSEOVER_UNIT" then HP.RecordAttackSpeed("mouseover");return end
+    if event=="NAME_PLATE_UNIT_ADDED" then
+        HP.ObserveFreezingTrap(unit)
+        HP.RecordAttackSpeed(unit)
+        return
+    end
     if event=="PLAYER_FOCUS_CHANGED" then HP.ObserveFreezingTrap("focus");return end
     if event=="PLAYER_TARGET_CHANGED" then
         HP.ObserveFreezingTrap("target")
+        HP.RecordAttackSpeed("target")
         HP.ObserveTargetAuras()
     end
     if event=="PLAYER_SWING" then HP.RecordSwing(unit,...);return end

@@ -16,13 +16,59 @@ end
 
 local traitSpeeds={
     ["Faster Attack"]={1.7,1.6,1.5,1.4,1.3,1.2,1.0},
-    ["Slower Attack"]={[2]=2.5,[3]=2.7},
+    ["Slower Attack"]={2.4,2.5,2.7},
 }
+-- Every speed a beast can have natively (2.0 without a Faster or Slower Attack passive)
+local nativeSpeeds={["1.0"]=true,["1.2"]=true,["1.3"]=true,["1.4"]=true,["1.5"]=true,["1.6"]=true,["1.7"]=true,
+    ["2.0"]=true,["2.4"]=true,["2.5"]=true,["2.7"]=true}
 
-function HP.JournalAttackSpeed(beast)
-    local trait=beast.trait
+-- A beast's attack speed after taming, and where that comes from: measured by you,
+-- measured on a tame (reference), seen in the wild (reference) or read from its trait.
+function HP.AttackSpeed(id,beast)
+    local own=id and HP.db.attackSpeeds and HP.db.attackSpeeds[id]
+    if own then return own,"own" end
+    local known=id and ref.attackSpeed and ref.attackSpeed[id]
+    if known then return known,ref.attackSpeedTamed and ref.attackSpeedTamed[id] and "tamed" or "wild" end
+    beast=beast or (id and (ref.wildlife[id] or ref.teachers[id]))
+    local trait=beast and beast.trait
     local speeds=trait and traitSpeeds[trait.name]
-    return speeds and speeds[trait.rank]
+    local speed=speeds and speeds[trait.rank]
+    if speed then return speed,"trait" end
+end
+
+function HP.JournalAttackSpeed(beast,id)
+    return HP.AttackSpeed(id,beast)
+end
+
+local speedSources={own="measured by you",tamed="measured on a tame",wild="seen in the wild",trait="from its innate trait"}
+
+function HP.AttackSpeedText(speed,source)
+    if not speed then return end
+    local text=("%.1f s"):format(speed)
+    return source and speedSources[source] and (text.." · "..L(speedSources[source])) or text
+end
+
+-- Out of combat the game tells the attack speed of a wild beast (nameplate,
+-- target, mouseover). A slow or haste effect can land on a native value too, so
+-- a speed counts only after a second sighting at least 5 s later agrees.
+local sightings={}
+function HP.RecordAttackSpeed(unit)
+    if not (HP.db and HP.db.recordOwnTames) or Call(InCombatLockdown)==true then return end
+    if Call(UnitAffectingCombat,unit)==true or Call(UnitPlayerControlled,unit)==true
+        or Call(UnitIsDeadOrGhost,unit)==true then return end
+    local id=HP.CreatureID(Call(UnitGUID,unit))
+    if not id or ref.excludedBeasts[id] or not (ref.wildlife[id] or ref.teachers[id]) then return end
+    local speed=Number(Call(UnitAttackSpeed,unit))
+    if not speed or speed<=0 then return end
+    local key=("%.1f"):format(speed)
+    if not nativeSpeeds[key] then return end
+    local now=HP.Now()
+    local seen=sightings[id]
+    if seen and seen.key==key and now-seen.at>=5 then
+        HP.db.attackSpeeds[id]=tonumber(key)
+    elseif not seen or seen.key~=key then
+        sightings[id]={key=key,at=now}
+    end
 end
 
 local function journalMaps(beast, observed)
@@ -75,7 +121,12 @@ function HP.JournalFind(filters, playerMap, playerLevel)
     for id,beast in pairs(observed) do
         if not ref.wildlife[id] then consider(id,beast) end
     end
+    if filters.fast then
+        for _,entry in ipairs(results) do entry.speed=HP.AttackSpeed(entry.id,entry.beast) or 99 end
+    end
     table.sort(results,function(a,b)
+        -- "fastest first": known speeds ascending, unknown ones at the end
+        if filters.fast and a.speed~=b.speed then return a.speed<b.speed end
         if a.here~=b.here then return a.here end
         local first,second=fold(a.name),fold(b.name)
         if first~=second then return first<second end
