@@ -1401,7 +1401,9 @@ local function wishPage(pet)
         return
     end
     local role=roleKeys[project.role] and project.role or "tank"
-    row(project.name,(project.family or "—")..(project.level and (" · "..fmt(L("Level %d"),project.level)) or ""),{
+    local speed,speedSource=HP.AttackSpeed(project.creatureID)
+    row(project.name,(project.family or "—")..(project.level and (" · "..fmt(L("Level %d"),project.level)) or "")
+        ..(speed and ("\n"..fmt(L("Attack speed after taming · %s"),HP.AttackSpeedText(speed,speedSource))) or ""),{
         button=fmt(L("Role · %s"),L(roleKeys[role])),action=function()
             project.role=role=="tank" and "damage" or role=="damage" and "pvp" or "tank"
             HP.db.wishRole=project.role;HP.Render()
@@ -1872,17 +1874,26 @@ local function ammoAmountSetting(key,title,detail)
         edit:SetAutoFocus(false)
         edit:SetNumeric(true)
         edit:SetMaxLetters(4)
-        edit:SetScript("OnEnterPressed",function(self)
+        local function apply(self)
             local amount=self:GetNumber()
-            if amount>=1 and amount<=9999 then HP.db[key]=amount end
-            self:ClearFocus()
-            if key=="ammoRefillGoal" then HP.RefreshAmmoRefill() end
+            if amount>=1 and amount<=9999 and HP.db[key]~=amount then
+                HP.db[key]=amount
+                if key=="ammoRefillGoal" then HP.RefreshAmmoRefill() end
+            end
+        end
+        edit:SetScript("OnEnterPressed",function(self) apply(self);self:ClearFocus();HP.Render() end)
+        -- clicking somewhere else keeps the number too, not only Enter
+        edit:SetScript("OnEditFocusLost",function(self)
+            if not self.cancelled then apply(self) end
+            self.cancelled=nil
             HP.Render()
         end)
-        edit:SetScript("OnEscapePressed",function(self) self:ClearFocus();HP.Render() end)
+        edit:SetScript("OnEscapePressed",function(self) self.cancelled=true;self:ClearFocus() end)
     end
     edit:ClearAllPoints()
     edit:SetPoint("RIGHT",owner,"RIGHT",-12,0)
+    -- the row is a button of its own and would catch the clicks meant for the box
+    edit:SetFrameLevel(owner:GetFrameLevel()+3)
     if not edit:HasFocus() then edit:SetText(tostring(HP.db[key])) end
     edit:Show()
 end

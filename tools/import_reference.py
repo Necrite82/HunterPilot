@@ -9,8 +9,8 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://github.com/x1ndlmeister-create/HamingwaysHunterTools-Forever"
-HANKS_RELEASE = "https://www.curseforge.com/wow/addons/hankspets/files/9668515"
-HANKS_SHA256 = "8b683692c69506037ed3bb9c017801745aa51acc810e92da5826eb26038ce241"
+HANKS_RELEASE = "https://www.curseforge.com/wow/addons/hankspets/files/9977852"
+HANKS_SHA256 = "6e5d6e162511af6b030560889087544550802e1ebaf825bcbc0422c7a014c13b"
 ROLE_FAMILIES = {"Bear", "Turtle", "Boar", "Cat", "Raptor", "Wind Serpent", "Spider", "Crocolisk", "Bat"}
 
 
@@ -97,7 +97,7 @@ def hanks_beasts(text):
         recorded = re.search(r'knowsTamed = "([^"]*)"', line)
         rows.append((int(npc), {"name": name, "family": family, "level": int(level), "spots": spots},
                      recorded[1] if recorded else ""))
-    assert len(rows) == 642
+    assert len(rows) >= 642  # 0.5.24 had 642 rows, later releases add beasts
     return rows
 
 
@@ -166,6 +166,8 @@ def forever_abilities(text, base_groups, confirmed=None):
     # Individually checked observations fill gaps in the versioned addon data.
     if confirmed:
         for observation in confirmed:
+            if "ability" not in observation:
+                continue  # an empty-spellbook conflict, handled by import_wildlife.py
             npc = observation["npc"]
             group = groups[observation["ability"]]
             if "beast" in observation:
@@ -202,7 +204,7 @@ def gear(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inputs", type=Path)
-    parser.add_argument("--hankspets", required=True, type=Path, help="Original HanksPets 0.5.24 release ZIP")
+    parser.add_argument("--hankspets", required=True, type=Path, help="Original HanksPets 0.5.36 release ZIP")
     args = parser.parse_args()
     source_files = {"PetData.lua": "Data/PetData.lua", "PetDex.lua": "Modules/PetDex.lua",
                     "AmmoList.lua": "Modules/AmmoList.lua", "NOTICE.txt": "Data/NOTICE.txt", "LICENSE": "LICENSE"}
@@ -215,7 +217,7 @@ def main():
     base_groups = abilities(pet, dex)
     base_beasts = teachers(pet, base_groups)
     if hashlib.sha256(args.hankspets.read_bytes()).hexdigest() != HANKS_SHA256:
-        raise SystemExit("HanksPets ZIP must match the pinned 0.5.24 release.")
+        raise SystemExit("HanksPets ZIP must match the pinned 0.5.36 release.")
     with ZipFile(args.hankspets) as archive:
         hanks = archive.read("HanksPets/Data_Generated.lua")
         hanks_license = archive.read("HanksPets/LICENSE")
@@ -226,7 +228,7 @@ def main():
     groups_by_name = {group["name"]: group for group in groups}
     disputed = {}
     for fact in facts:
-        if fact["rank"] is None:
+        if "ability" in fact and fact["rank"] is None:
             group = groups_by_name[fact["ability"]]
             disputed.setdefault(fact["npc"], []).append({"name": group["name"], "spell": group["ranks"][0]["spell"]})
     beasts = {npc: beast for npc, beast in modern_beasts.items()
@@ -250,7 +252,7 @@ def main():
     (ROOT / "HunterPilot/Data/Reference.lua").write_text("\n".join(out)+"\n", encoding="utf-8", newline="\n")
     manifest = {"repository": SOURCE, "commit": commit,
                 "files": {source_files[file]: hashlib.sha256(data).hexdigest() for file, data in inputs.items()},
-                "hankspets": {"release": HANKS_RELEASE, "version": "0.5.24", "client_build": "1.60.1.70425",
+                "hankspets": {"release": HANKS_RELEASE, "version": "0.5.36", "client_build": "1.60.1.70425",
                               "archive_sha256": HANKS_SHA256, "license": "MIT", "copyright": "Copyright (c) 2026 Hank",
                               "files": {"Data_Generated.lua": hashlib.sha256(hanks).hexdigest(),
                                         "LICENSE": hashlib.sha256(hanks_license).hexdigest()}},

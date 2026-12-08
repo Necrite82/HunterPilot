@@ -1,6 +1,9 @@
 local _, HP = ...
 local Call, Number=HP.Call,HP.Number
 local engineering=202
+-- Raid ammo schematics are announced but not out yet; until this time they show as "soon".
+-- Unix time 1796857200 = 2026-12-10 00:00 CET (update when Blizzard moves the date).
+local RAID_RECIPES_AT=1796857200
 -- Output item ID -> spell ID, minimum profession skill, optional schematic.
 -- Small mapping of facts; see DATA_SOURCES.md.
 local recipes={
@@ -78,7 +81,7 @@ function HP.CraftingStatus(itemID)
     end
     local now=Number(Call(GetServerTime)) or Number(Call(time)) or 0
     return {spell=recipe.spell,required=recipe.skill,book=recipe.book,skill=skill,state=state,unit=unit,age=age,
-        raid=recipe.raid,soon=recipe.raid and state~="learned" and now<1796857200,
+        raid=recipe.raid,soon=recipe.raid and state~="learned" and now<RAID_RECIPES_AT,
         batches=batches,canOpen=state=="learned" and type(api.OpenRecipe)=="function"}
 end
 

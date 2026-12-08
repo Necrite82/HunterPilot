@@ -1,33 +1,33 @@
 {
   "TSL": {
     "repository": "https://github.com/chazlander/TrueshotLodge",
-    "commit": "3a5fd22f24790a9a819f740045acac4116df5a3b",
+    "commit": "6d122f6e925e49b0e30c179917ce1056d9200cd3",
     "license": "MIT",
     "files": {
       "LICENSE": "27047eab3986aebef6e5dde1f06b72698fd0377a766bed3e692f027740f2afb5",
-      "data/NPCs.lua": "643b0c8a69e83529e100affe17c852cf7d056c0b6ff86085614bc15adad950dc",
-      "src/data.lua": "da49ae9a2e7927ee37eb392c7eb951bf46af03170bff6908bc2fbde2176c658a",
-      "data/Abilities.lua": "1943a966910bc640cce5e194febbb181acfcc3c575b10b71d9f44ab493ae7894"
+      "data/NPCs.lua": "b755d3c0930c78bd656bc99e68b91227f1e7e2b2241ed0c0a0d6eef804a54f09",
+      "src/data.lua": "4e1c9f8cf99c38eaff070d77ec3910c4f202e2141f95f1b1af112ec83b792904",
+      "data/Abilities.lua": "76d5be56c84ce4062d39e6141cb0ba28cf00d6a0cfada51948451a98b5bd8256"
     }
   },
   "FHP": {
     "repository": "https://github.com/Jazzman1976/Forever-Hunter-Pets",
-    "commit": "dc70d2495d9c51b9ac835922955f0c7cf5bd85df",
+    "commit": "9b23d9099472ccaf7ad34799d9196af9ca0447b8",
     "license": "MIT",
     "files": {
       "LICENSE": "3c2afe4e0c7c5ef9e941ba7cdedd1f657fa94fa3101122067f561f116ef22630",
-      "tools/data.json": "e998d64ed8ad406c9891a9a69b3957f26cc17193992ce5d4cce78fb0aaa94f58",
+      "tools/data.json": "f63b778b604b9995435448b2bdf3195a9836c8a07cf31e9a68de8a7e93bb2588",
       "tools/eigene/eigene-melder.json": "7f882837d9740259a9f129982830f843d9853547b7f6eccb42bcf9681d66f180",
-      "tools/eigene/beobachtungen.json": "827941187234c6d0a03cc2d600ce7b461fd38d47ae26a4356590635fd620eeec"
+      "tools/eigene/beobachtungen.json": "e9ac42e6e0ff15632642eabd0752729dd6ad462fb00c91e323a69f985a3cfaff"
     }
   },
   "BS": {
     "repository": "https://github.com/trevercomb/BeastScout",
-    "commit": "efaa260091fd083baa8ceda9c21ac5573ab303ac",
+    "commit": "7dd8ea11b1b5797068c8b2cbb340e6f45e8b92da",
     "license": "GPL-3.0",
     "files": {
       "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6",
-      "Community.lua": "1f6a2120e1405123822646e490eb9f43842a52be3bfbeb435bc79ad85c2a3a62"
+      "Community.lua": "168331812f94d0d7abe1b97567a32b89bcc1ef89c9515ea91eb4769a4f8c32c5"
     }
   },
   "HHT": {
@@ -42,7 +42,7 @@
   },
   "Tamed": {
     "repository": "https://github.com/moody/Tamed",
-    "commit": "7b102d0fab1886aa3ac25d5c48890642a4820ee0",
+    "commit": "15315ad395ad54e7667f2989cde0eb8bb647fc51",
     "license": "MIT",
     "files": {
       "LICENSE": "9b04dc7fcdb0ffed1b2d4a6615c0224a44d2efd1e7c47d45cb71aea61823d213",
@@ -65,17 +65,17 @@
       "database/npcs/forever/263935.json": "1abe3b5c750b2a84d5de37245d225832531c6a1012c187f0a4e522ecddee2312",
       "database/npcs/forever/272386.json": "eea8658bed8f929fe53fd763232d266f31ed1103f6d23245abc4259c8d1750bc"
     },
-    "checked": "2026-12-04",
+    "checked": "2026-12-08",
     "excluded": {
       "687": "Conflicting Savage Rend ranks in Tamed and Petopia Forever."
     }
   },
   "coverage": {
-    "npc_variants": 806,
-    "with_abilities": 488,
-    "observed_ranks": 225,
-    "confirmed_empty": 30,
-    "unknown_abilities": 288,
+    "npc_variants": 803,
+    "with_abilities": 495,
+    "observed_ranks": 251,
+    "confirmed_empty": 29,
+    "unknown_abilities": 279,
     "conflicts": 0,
     "maps": 53,
     "by_map": {
@@ -93,9 +93,9 @@
       },
       "1413": {
         "npc_variants": 40,
-        "with_abilities": 21,
+        "with_abilities": 22,
         "confirmed_empty": 1,
-        "unknown_abilities": 18
+        "unknown_abilities": 17
       },
       "1414": {
         "npc_variants": 6,
@@ -153,9 +153,9 @@
       },
       "1423": {
         "npc_variants": 5,
-        "with_abilities": 4,
+        "with_abilities": 5,
         "confirmed_empty": 0,
-        "unknown_abilities": 1
+        "unknown_abilities": 0
       },
       "1424": {
         "npc_variants": 18,
@@ -224,16 +224,16 @@
         "unknown_abilities": 1
       },
       "1436": {
-        "npc_variants": 19,
-        "with_abilities": 14,
+        "npc_variants": 18,
+        "with_abilities": 15,
         "confirmed_empty": 1,
-        "unknown_abilities": 4
+        "unknown_abilities": 2
       },
       "1437": {
         "npc_variants": 24,
-        "with_abilities": 20,
+        "with_abilities": 21,
         "confirmed_empty": 1,
-        "unknown_abilities": 3
+        "unknown_abilities": 2
       },
       "1438": {
         "npc_variants": 22,
@@ -256,8 +256,8 @@
       "1441": {
         "npc_variants": 21,
         "with_abilities": 14,
-        "confirmed_empty": 1,
-        "unknown_abilities": 6
+        "confirmed_empty": 0,
+        "unknown_abilities": 7
       },
       "1442": {
         "npc_variants": 10,
@@ -274,8 +274,8 @@
       "1444": {
         "npc_variants": 17,
         "with_abilities": 14,
-        "confirmed_empty": 1,
-        "unknown_abilities": 2
+        "confirmed_empty": 0,
+        "unknown_abilities": 3
       },
       "1445": {
         "npc_variants": 34,
@@ -284,8 +284,8 @@
         "unknown_abilities": 8
       },
       "1446": {
-        "npc_variants": 17,
-        "with_abilities": 14,
+        "npc_variants": 16,
+        "with_abilities": 13,
         "confirmed_empty": 0,
         "unknown_abilities": 3
       },
@@ -302,10 +302,10 @@
         "unknown_abilities": 3
       },
       "1449": {
-        "npc_variants": 10,
+        "npc_variants": 7,
         "with_abilities": 4,
         "confirmed_empty": 0,
-        "unknown_abilities": 6
+        "unknown_abilities": 3
       },
       "1450": {
         "npc_variants": 2,
@@ -321,9 +321,9 @@
       },
       "1452": {
         "npc_variants": 18,
-        "with_abilities": 10,
+        "with_abilities": 11,
         "confirmed_empty": 0,
-        "unknown_abilities": 8
+        "unknown_abilities": 7
       },
       "1453": {
         "npc_variants": 2,
@@ -369,9 +369,9 @@
       },
       "2482": {
         "npc_variants": 21,
-        "with_abilities": 9,
+        "with_abilities": 10,
         "confirmed_empty": 0,
-        "unknown_abilities": 12
+        "unknown_abilities": 11
       },
       "2521": {
         "npc_variants": 22,
@@ -387,9 +387,9 @@
       },
       "2548": {
         "npc_variants": 25,
-        "with_abilities": 21,
+        "with_abilities": 22,
         "confirmed_empty": 0,
-        "unknown_abilities": 4
+        "unknown_abilities": 3
       },
       "2652": {
         "npc_variants": 6,
@@ -399,7 +399,32 @@
       }
     }
   },
-  "excluded_untameable_or_hidden": 28,
+  "excluded_untameable_or_hidden": 31,
   "food_vendors": 167,
-  "ammo_vendor_locations": 113
+  "ammo_vendor_locations": 113,
+  "attack_speed": {
+    "TSL": {
+      "repository": "https://github.com/chazlander/TrueshotLodge",
+      "commit": "6d122f6e925e49b0e30c179917ce1056d9200cd3",
+      "license": "MIT",
+      "files": {
+        "data/NPCs.lua": "b755d3c0930c78bd656bc99e68b91227f1e7e2b2241ed0c0a0d6eef804a54f09"
+      }
+    },
+    "BS": {
+      "repository": "https://github.com/trevercomb/BeastScout",
+      "commit": "7dd8ea11b1b5797068c8b2cbb340e6f45e8b92da",
+      "license": "GPL-3.0",
+      "files": {
+        "Community.lua": "168331812f94d0d7abe1b97567a32b89bcc1ef89c9515ea91eb4769a4f8c32c5",
+        "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6"
+      }
+    },
+    "HanksPets": {
+      "archive_sha256": "6e5d6e162511af6b030560889087544550802e1ebaf825bcbc0422c7a014c13b",
+      "license": "MIT"
+    },
+    "beasts": 715,
+    "measured_on_tame": 448
+  }
 }

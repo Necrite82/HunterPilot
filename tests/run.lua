@@ -361,7 +361,7 @@ do
     assert(combat.time.text=="Nahkampfschwung · 1.0 s" and combat.range.text=="Nah")
 
     trade=true;tick(.2)
-    assert(combat.range.text=="Nah · ~≤8 m")
+    assert(combat.range.text=="Nah · ~≤11 m") -- trade distance is about 11 yards
     trade=false
     near=false;tick(.2)
     assert(combat.range.text=="Außer Reichw.")
@@ -550,6 +550,8 @@ assert(not byID[17253].hunterKnown and byID[17255].hunterKnown,
 assert(byID[17255].wildLevel==8 and HP.RankSourceText(byID[17255]):find("Bekanntes Lehrtier ab etwa Stufe 8",1,true))
 assert(byID[17256].state==5)
 local function wildTooltip(id,kind)
+    -- these tests swap the pet spellbook without the SPELLS_CHANGED the game would send
+    HP.InvalidateJournalRanks()
     GameTooltip:SetOwner()
     unitPostCall(GameTooltip,{guid=(kind or "Creature").."-0-1-2-3-"..id.."-ABC"})
     return table.concat(GameTooltip.lines,"\n")
@@ -1464,6 +1466,38 @@ do
     loneWolf=true
     assert(not HP.PetAvailability(),"Lone Wolf does not need a missing pet warning")
     IsPlayerSpell,UnitExists=previousKnows,previousExists
+end
+
+do
+    -- attack speed: reference, trait fallback, own sightings and "fastest first"
+    local speed,source=HP.AttackSpeed(118)
+    assert(speed==1.5 and (source=="tamed" or source=="wild"),"Prowler attacks every 1.5 s")
+    local saved=HP.Reference.attackSpeed[118]
+    HP.Reference.attackSpeed[118]=nil
+    speed,source=HP.AttackSpeed(118)
+    assert(speed==1.5 and source=="trait","Faster Attack 3 is 1.5 s")
+    HP.Reference.attackSpeed[118]=saved
+    assert(HP.AttackSpeedText(1.5,"own")=="1.5 s · selbst gemessen")
+    local previous={UnitGUID,UnitAttackSpeed,UnitAffectingCombat,UnitPlayerControlled,UnitIsDeadOrGhost,InCombatLockdown}
+    UnitGUID=function() return "Creature-0-1-2-3-43-ABC" end
+    UnitAttackSpeed=function() return 1.6 end
+    UnitAffectingCombat,UnitPlayerControlled,UnitIsDeadOrGhost,InCombatLockdown=
+        function() return false end,function() return false end,function() return false end,function() return false end
+    HP.db.attackSpeeds[43]=nil
+    HP.RecordAttackSpeed("target")
+    assert(HP.db.attackSpeeds[43]==nil,"One sighting is not enough")
+    stamp=stamp+6
+    HP.RecordAttackSpeed("target")
+    assert(HP.db.attackSpeeds[43]==1.6,"A second sighting confirms the speed")
+    assert(select(2,HP.AttackSpeed(43))=="own")
+    UnitAttackSpeed=function() return 1.85 end
+    stamp=stamp+6;HP.RecordAttackSpeed("target");stamp=stamp+6;HP.RecordAttackSpeed("target")
+    assert(HP.db.attackSpeeds[43]==1.6,"A slowed or hasted beast is ignored")
+    UnitGUID,UnitAttackSpeed,UnitAffectingCombat,UnitPlayerControlled,UnitIsDeadOrGhost,InCombatLockdown=unpackValues(previous)
+    HP.db.attackSpeeds[43]=nil
+    local results=HP.JournalFind({query="",fast=true},nil,60)
+    assert(results[1].speed<=results[#results].speed and results[1].speed<2,"Fastest beasts come first")
+    assert(wildTooltip(118):find("Angriffstempo gezähmt · 1.5 s",1,true),"The tooltip names the attack speed")
 end
 
 print("PASS: TOC, HUD, pet goals, XP journal, stable snapshots, maps and hunter alerts")

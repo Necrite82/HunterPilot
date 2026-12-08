@@ -99,7 +99,7 @@ function HP.CombatRange()
     local upper
     if Call(InCombatLockdown)~=true then
         if Call(CheckInteractDistance,"target",2)==true then
-            upper=8
+            upper=11 -- trade distance, about 11 yards
         elseif Call(CheckInteractDistance,"target",1)==true then
             upper=28
         end

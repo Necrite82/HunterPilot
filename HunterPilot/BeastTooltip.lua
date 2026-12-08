@@ -47,12 +47,20 @@ end
 
 function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
     if not HP.db.beastTooltips or HP.Reference.excludedBeasts[creatureID] then return end
-    local ranks=HP.WildRanks(creatureID)
+    -- cached: a tooltip shows on every hover, the pet's spellbook rarely changes
+    local ranks=HP.WildRanks(creatureID,true)
     local disputed=HP.Reference.disputed[creatureID]
     local beast=HP.Reference.wildlife[creatureID]
     if not ranks and not disputed and not showMissing and not beast and not HP.Reference.teachers[creatureID] then return end
     tooltip:AddLine(" ")
     tooltip:AddLine("HunterPilot · "..L("Skills from taming"),.94,.82,.54)
+    local speed,source=HP.AttackSpeed(creatureID,beast)
+    if speed then
+        -- faster than the usual 2.0 in green, slower in orange
+        local r,g,b=.70,.73,.76
+        if speed<2 then r,g,b=.55,.88,.65 elseif speed>2 then r,g,b=.96,.75,.42 end
+        tooltip:AddLine(L("Attack speed after taming · %s"):format(HP.AttackSpeedText(speed,source)),r,g,b,true)
+    end
     local pinned,petName=HP.PinnedTameRank(ranks)
     if pinned then
         local goal=L("Taming goal · %s"):format(pinned.name.." · "..L("Rank %d"):format(pinned.rank))

@@ -121,8 +121,8 @@ local function showDetail(view,entry)
         end)
         view.name:SetText(entry.name)
         view.meta:SetText(familyName(beast.family).." · "..beastLevel(beast))
-        local speed=HP.JournalAttackSpeed(beast)
-        view.speed:SetText(speed and L("Attack speed after taming · ~%.1f s"):format(speed)
+        local speed,source=HP.JournalAttackSpeed(beast,entry.id)
+        view.speed:SetText(speed and L("Attack speed after taming · %s"):format(HP.AttackSpeedText(speed,source))
             or L("Attack speed unconfirmed"))
         view.status:SetText(HP.JournalTamingStatus(entry.id,ranks))
         color(view.status, #ranks>0 and accent or dim)
@@ -185,7 +185,9 @@ local function drawList(view)
         button:SetShown(entry~=nil)
         if entry then
             button.name:SetText(entry.name)
-            button.meta:SetText(familyName(entry.beast.family).." · "..beastLevel(entry.beast))
+            local speed=HP.AttackSpeed(entry.id,entry.beast)
+            button.meta:SetText(familyName(entry.beast.family).." · "..beastLevel(entry.beast)
+                ..(speed and (" · "..HP.AttackSpeedText(speed)) or ""))
             button.selected:SetShown(view.selection==entry.id)
             view.ui.highlight(button,view.selection==entry.id)
         end
@@ -209,7 +211,7 @@ function HP.RenderJournal(view,pet)
     local level=Number(Call(UnitLevel,"player"))
     local f=view.filters
     local key=table.concat({map or 0,level or 0,f.family or "",f.zone and 1 or 0,f.level and 1 or 0,
-        f.newRank and 1 or 0,HP.JournalDataRevision(),f.query or ""},"\31")
+        f.newRank and 1 or 0,f.fast and 1 or 0,HP.JournalDataRevision(),f.query or ""},"\31")
     if key~=view.searchKey then
         view.results=HP.JournalFind(f,map,level)
         view.searchKey=key
@@ -232,6 +234,7 @@ end
 local function appendFilters(view,family,ui)
     local filters={
         {"zone","In my zone",100}, {"level","At my level",96}, {"newRank","Unconfirmed hunter ranks",162},
+        {"fast","Fastest",74},
     }
     local x=0
     for _,definition in ipairs(filters) do
@@ -304,7 +307,7 @@ function HP.CreateJournalView(parent,width,ui)
     local family
     if MenuUtil then
         family=CreateFrame("DropdownButton",nil,view,"WowStyle1DropdownTemplate")
-        family:SetSize(width-376,24)
+        family:SetSize(width-456,24)
         family:SetDefaultText(L("All families"))
         family:SetupMenu(function(_,root)
             root:CreateRadio(L("All families"),function() return view.filters.family==nil end,function() chooseFamily(nil) end)
@@ -314,7 +317,7 @@ function HP.CreateJournalView(parent,width,ui)
         end)
     else
         local index=0
-        family=ui.button(view,width-376,24,L("All families"),function(self)
+        family=ui.button(view,width-456,24,L("All families"),function(self)
             index=(index+1)%(#families+1)
             chooseFamily(families[index])
             self:SetText(index==0 and L("All families") or familyName(families[index]))
