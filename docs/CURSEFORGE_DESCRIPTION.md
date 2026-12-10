@@ -1,0 +1,189 @@
+# HunterPilot
+
+**Everything a hunter needs in WoW Forever – your pet, its skills and your ammo, in one place.** HunterPilot finds the beast that teaches the rank you want, plans the way there step by step, keeps pet and ammo in view and times your shots.
+
+🇩🇪 Deutsche Beschreibung weiter unten · 💬 [Discord](https://discord.gg/DpsBkHtQS) · 📦 [GitHub](https://github.com/Necrite82/HunterPilot)
+
+### 🌍 Languages
+English · German
+
+### 💬 Feedback, bugs & ideas
+Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub account needed. Or open an [issue on GitHub](https://github.com/Necrite82/HunterPilot/issues).
+
+## ✨ Features
+
+### Beast journal
+- **Every tameable beast:** search by name, family, zone or ability rank – "only my zone", "only my level" and "only ranks I don't know yet" with one click.
+- **Where to find it:** known spawn points on a map, one click for a waypoint (Blizzard's or TomTom).
+- **What it teaches:** every taming rank, whether your hunter already knows it and whether your pet could use it – plus innate traits like a faster attack.
+- **Your own tames count:** HunterPilot records which skills a beast you tamed really brought along.
+- **In the tooltip:** hover a wild beast and see its taming skills – "upgrade", "your pet knows it" or "from pet level 30".
+
+### Skills & training goals
+- **What your pet can learn now:** ready to teach, training points missing, pet level required – read straight from Beast Training.
+- **Training plan:** every rank your pet can still get, from the pet trainer or from wild beasts, grouped so you tame as few beasts as possible.
+- **Training goal:** pick a rank for a specific pet and follow it step by step – stable your pet, tame the teaching beast, use its ability, fetch your pet back, teach the rank. The next step also shows in the hunter info.
+- **Stable at a glance:** your stabled pets with their skills, free slots and the last stable you visited.
+
+### Dream pet & recommendations
+- **Your dream pet:** save a beast as your goal, see where it lives, which of its skills your hunter already knows and what it can learn later.
+- **Pet recommendations** for tanking, damage and PvP – with the nearest beasts of each family at your level.
+
+### Pet levels
+- **Pet XP journal:** XP per hour, time to the next level and your own recorded runs.
+- **Catch-up guide:** how long a low-level pet needs to catch up with you – estimated from your own comparable runs – and whether your current target still gives your pet experience.
+
+### Hunter info (HUD)
+- **Your pet at a glance:** portrait coloured by happiness, level, health, focus, XP and loyalty.
+- **Care button:** left-click feeds the cheapest suitable food from your bags (by auction or vendor price – food you lock stays out of it), right-click casts Mend Pet.
+- **Out of food?** The nearest food vendor for your pet's diet or a nearby creature that drops it (with QuestieDB).
+- **Training goal and ammo** in the same small frame – movable, lockable.
+
+### Ammo
+- **How long it lasts:** rounds left and the time that buys you in combat, measured from your own shooting.
+- **Refill at the vendor:** one click buys up to your target count of the ammo you have equipped – warning threshold and target are yours to set.
+- **Nearest ammo vendor** for your faction, with waypoint.
+- **Best ammo and quiver** for your level, the next upgrade, and craftable ammo with material costs (Engineering, works with CraftPilot).
+
+### Combat
+- **Shot timer:** marks when you can still move and when you must stand still, with your latency taken into account – docked, free or resized, with Auto Shot and melee swing switching automatically or side by side. With two one-handers the off hand gets its own row.
+- **Range:** shot, melee, **dead zone** (too close to shoot, too far to strike) or too far – with the distance when the game tells it.
+- **Shot timing feedback:** how late your last Auto Shot went off, to practise a clean rhythm.
+- **Hawk timers:** one countdown for every hawk you summon.
+- **Warnings:** missing or dead pet, Growl on in a dungeon, your pet on a different target, Freezing Trap watch, cooldowns of Feign Death, Deterrence and Rapid Fire, your stings and Hunter's Mark.
+- **Aspect banner:** no aspect active – or still Cheetah or Pack in combat.
+
+### Tracking bar
+- **Your target's creature type** – humanoid, beast, dragonkin… – and whether your tracking fits. The right one blinks green.
+- **Switch with one click,** also in combat. Find Herbs, Find Minerals and Find Treasure can sit on the left too.
+- **Wrong tracking?** When you attack a target and another tracking would fit, a short warning blinks in the middle of the screen – duration and colour are yours to choose (also for red-green colour blindness).
+
+### Pet bar
+- **All ten pet actions:** attack, follow, stay, passive / defensive / aggressive and your pet's abilities, with cooldowns and autocast.
+- **More than ten?** Abilities without a place on the bar, like Cower, get extra buttons.
+- **Right-click** turns autocast on or off.
+- Tracking bar and pet bar **dock to the hunter info** or can be detached, moved, locked and **scaled** by dragging their corner.
+
+## 🧭 Getting started
+1. Log in on a hunter.
+2. **Left-click** the minimap button or type `/hunterpilot` – **right-click** opens the settings.
+3. Start with **Pet** or **Beast journal**, set a **training goal** – the hunter info shows the next step.
+
+## ⌨️ Commands
+| Command | What it does |
+|---|---|
+| `/hunterpilot` or `/hpilot` | Open or close HunterPilot |
+
+## 📦 Requirements
+| Addon | | What for |
+|---|---|---|
+| **Auctionator** | optional | Prices for pet food and ammo |
+| **TomTom** | optional | An arrow for every waypoint |
+| **CraftPilot** | optional | Craftable ammo with recipes and material costs |
+| **QuestieDB** | optional | Ammo vendors and creatures that drop pet food |
+
+## 🛡️ Fair play
+- **Never acts on its own** – feeding, Mend Pet and buying ammo only happen when you click.
+- **Never sends messages** and needs no internet: all data ships with the addon or comes from your game.
+- **Only Blizzard's addon interface** – no automation, nothing that bends the rules.
+
+## 📚 Data & license
+Beasts, taming ranks and spawn points: HanksPets, TrueshotLodge, Forever Hunter Pets and Tamed (MIT), Hamingway's HunterTools and BeastScout (GPL-3.0), checked against Petopia Forever and your own tames – details in [DATA_SOURCES](https://github.com/Necrite82/HunterPilot/blob/main/DATA_SOURCES.md). HunterPilot itself: GPL-3.0, source on [GitHub](https://github.com/Necrite82/HunterPilot).
+
+## 🧩 Pilot Addons
+**[GearPilot Forever](https://www.curseforge.com/wow/addons/gearpilot-forever)** – better gear and the quests worth your time. **[CraftPilot](https://www.curseforge.com/wow/addons/craftpilot)** – level your professions the cheapest way. **[LegacyPilot](https://www.curseforge.com/wow/addons/legacypilot)** – Legacy challenges, rewards and an exploration map. Same look, and they work together.
+
+---
+
+# 🇩🇪 HunterPilot
+
+**Alles, was ein Jäger in WoW Forever braucht – Begleiter, Fähigkeiten und Munition an einem Ort.** HunterPilot findet das Wildtier, das den gewünschten Rang beibringt, plant den Weg dorthin Schritt für Schritt, behält Begleiter und Munition im Blick und taktet deine Schüsse.
+
+### 🌍 Sprachen
+Deutsch · Englisch
+
+### 💬 Feedback, Fehler & Ideen
+Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum – auch ohne GitHub-Konto. Oder als [Issue auf GitHub](https://github.com/Necrite82/HunterPilot/issues).
+
+## ✨ Funktionen
+
+### Wildtier-Journal
+- **Jedes zähmbare Wildtier:** Suche nach Name, Familie, Gebiet oder Fähigkeitsrang – „nur meine Zone“, „nur meine Stufe“ und „nur Ränge, die ich noch nicht kenne“ per Klick.
+- **Wo es lebt:** bekannte Fundorte auf der Karte, ein Klick für den Wegpunkt (Blizzard oder TomTom).
+- **Was es beibringt:** jeder Zähmrang, ob dein Jäger ihn schon kennt und ob dein Begleiter ihn nutzen kann – dazu angeborene Eigenschaften wie schnellere Angriffe.
+- **Eigene Zähmungen zählen:** HunterPilot merkt sich, welche Fähigkeiten ein von dir gezähmtes Tier wirklich mitgebracht hat.
+- **Im Tooltip:** über ein Wildtier fahren und seine Zähmfähigkeiten sehen – „Upgrade“, „dein Begleiter kann es schon“ oder „ab Begleiterstufe 30“.
+
+### Fertigkeiten & Lernziele
+- **Was dein Begleiter jetzt lernen kann:** bereit zum Beibringen, fehlende Trainingspunkte, nötige Stufe – direkt aus der Tierausbildung gelesen.
+- **Ausbildungsplan:** jeder Rang, den dein Begleiter noch bekommen kann, beim Tierausbilder oder von Wildtieren, so gebündelt, dass du möglichst wenige Tiere zähmen musst.
+- **Lernziel:** einen Rang für einen bestimmten Begleiter wählen und Schritt für Schritt folgen – Begleiter in den Stall, Lehrtier zähmen, seine Fähigkeit einsetzen, Begleiter zurückholen, Rang beibringen. Der nächste Schritt steht auch in der Jägerinfo.
+- **Stall im Blick:** deine Stalltiere mit ihren Fähigkeiten, freie Plätze und der zuletzt besuchte Stall.
+
+### Wunschbegleiter & Empfehlungen
+- **Dein Wunschbegleiter:** ein Tier als Ziel merken, sehen, wo es lebt, welche seiner Fähigkeiten dein Jäger schon kennt und was es später lernen kann.
+- **Pet-Empfehlungen** für Tank, Schaden und PvP – mit den nächsten Tieren jeder Familie auf deiner Stufe.
+
+### Begleiter leveln
+- **Begleiter-EP-Tagebuch:** EP pro Stunde, Zeit bis zur nächsten Stufe und deine eigenen aufgezeichneten Läufe.
+- **Aufholguide:** wie lange ein niedriger Begleiter braucht, um zu dir aufzuschließen – geschätzt aus deinen eigenen vergleichbaren Läufen – und ob dein aktuelles Ziel deinem Begleiter noch EP bringt.
+
+### Jägerinfo (HUD)
+- **Dein Begleiter auf einen Blick:** Porträt nach Zufriedenheit gefärbt, Stufe, Leben, Fokus, EP und Treue.
+- **Pflege-Knopf:** Linksklick füttert das günstigste passende Futter aus deinen Taschen (nach Auktions- oder Händlerpreis – gesperrtes Futter bleibt außen vor), Rechtsklick wirkt Tier heilen.
+- **Kein Futter mehr?** Der nächste Futterhändler für die Ernährung deines Begleiters oder eine Kreatur in der Nähe, die es fallen lässt (mit QuestieDB).
+- **Lernziel und Munition** im selben kleinen Fenster – verschiebbar, fixierbar.
+
+### Munition
+- **Wie lange sie reicht:** Restschuss und die Zeit, die sie dir im Kampf gibt – gemessen an deinem eigenen Schießen.
+- **Auffüllen beim Händler:** ein Klick kauft die eingelegte Munition bis zu deiner Zielmenge – Warnschwelle und Ziel stellst du selbst ein.
+- **Nächster Munitionshändler** deiner Fraktion, mit Wegpunkt.
+- **Beste Munition und Köcher** für deine Stufe, das nächste Upgrade und herstellbare Munition mit Materialkosten (Ingenieurskunst, arbeitet mit CraftPilot).
+
+### Kampf
+- **Schusstimer:** zeigt, wann du dich noch bewegen darfst und wann du stehen musst, mit deiner Latenz eingerechnet – angedockt, frei oder in der Größe verändert, Autoschuss und Nahkampfschwung wechseln automatisch oder stehen nebeneinander. Mit zwei Einhändern bekommt die Nebenhand eine eigene Zeile.
+- **Reichweite:** Schuss, Nahkampf, **Totzone** (zu nah zum Schießen, zu weit zum Schlagen) oder zu weit – mit Entfernung, wenn das Spiel sie verrät.
+- **Schussfeedback:** wie spät dein letzter Autoschuss kam – zum Üben eines sauberen Rhythmus.
+- **Falken-Balken:** ein Countdown für jeden gerufenen Falken.
+- **Warnungen:** Begleiter fehlt oder ist tot, Knurren in Dungeons an, Begleiter auf einem anderen Ziel, Eisfallenwache, Abklingzeiten von Totstellen, Abschreckung und Schnellfeuer, deine Stiche und Mal des Jägers.
+- **Aspekt-Banner:** kein Aspekt aktiv – oder im Kampf noch Gepard oder Rudel.
+
+### Aufspür-Leiste
+- **Der Kreaturentyp deines Ziels** – Humanoid, Wildtier, Drachkin … – und ob dein Aufspüren passt. Das richtige blinkt grün.
+- **Mit einem Klick wechseln,** auch im Kampf. Kräuter-, Mineralien- und Schatzsuche können ganz links mit dabei sein.
+- **Falsches Aufspüren?** Greifst du ein Ziel an und ein anderes Aufspüren würde passen, blinkt kurz eine Warnung in der Bildschirmmitte – Dauer und Farbe wählst du selbst (auch bei Rot-Grün-Schwäche).
+
+### Begleiterleiste
+- **Alle zehn Tieraktionen:** Angreifen, Folgen, Bleiben, Passiv / Defensiv / Aggressiv und die Fähigkeiten deines Begleiters, mit Abklingzeiten und Autocast.
+- **Mehr als zehn?** Fähigkeiten ohne Platz auf der Leiste, wie Ducken, bekommen Zusatzknöpfe.
+- **Rechtsklick** schaltet Autocast ein oder aus.
+- Aufspür- und Begleiterleiste **docken an die Jägerinfo** an oder lassen sich lösen, verschieben, fixieren und an der Ecke **skalieren**.
+
+## 🧭 Loslegen
+1. Mit einem Jäger einloggen.
+2. **Linksklick** auf den Minimap-Button oder `/hunterpilot` – **Rechtsklick** öffnet die Einstellungen.
+3. Mit **Begleiter** oder **Wildtier-Journal** anfangen, ein **Lernziel** setzen – die Jägerinfo zeigt den nächsten Schritt.
+
+## ⌨️ Befehle
+| Befehl | Was er macht |
+|---|---|
+| `/hunterpilot` oder `/hpilot` | HunterPilot öffnen oder schließen |
+
+## 📦 Voraussetzungen
+| Addon | | Wofür |
+|---|---|---|
+| **Auctionator** | optional | Preise für Tierfutter und Munition |
+| **TomTom** | optional | Ein Pfeil für jeden Wegpunkt |
+| **CraftPilot** | optional | Herstellbare Munition mit Rezepten und Materialkosten |
+| **QuestieDB** | optional | Munitionshändler und Kreaturen, die Tierfutter fallen lassen |
+
+## 🛡️ Fair Play
+- **Handelt nie von selbst** – Füttern, Tier heilen und Munitionskauf passieren nur auf deinen Klick.
+- **Sendet keine Nachrichten** und braucht kein Internet: alle Daten kommen mit dem Addon oder aus deinem Spiel.
+- **Nur Blizzards Addon-Schnittstelle** – keine Automatisierung, nichts, was die Regeln biegt.
+
+## 📚 Daten & Lizenz
+Wildtiere, Zähmränge und Fundorte: HanksPets, TrueshotLodge, Forever Hunter Pets und Tamed (MIT), Hamingway's HunterTools und BeastScout (GPL-3.0), abgeglichen mit Petopia Forever und deinen eigenen Zähmungen – Details in [DATA_SOURCES](https://github.com/Necrite82/HunterPilot/blob/main/DATA_SOURCES.md). HunterPilot selbst: GPL-3.0, Quellcode auf [GitHub](https://github.com/Necrite82/HunterPilot).
+
+## 🧩 Pilot Addons
+**[GearPilot Forever](https://www.curseforge.com/wow/addons/gearpilot-forever)** – bessere Ausrüstung und die Quests, die sich lohnen. **[CraftPilot](https://www.curseforge.com/wow/addons/craftpilot)** – Berufe am günstigsten skillen. **[LegacyPilot](https://www.curseforge.com/wow/addons/legacypilot)** – Legacy-Herausforderungen, Belohnungen und Erkundungskarte. Gleicher Look, und sie arbeiten zusammen.
