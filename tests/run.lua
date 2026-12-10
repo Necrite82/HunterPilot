@@ -11,8 +11,8 @@ function CreateFrame(_,name,parent,template)
     if name then _G[name]=frame end
     return frame
 end
-function methods:CreateFontString() return CreateFrame(nil,nil,self) end
-methods.CreateTexture=methods.CreateFontString
+function methods:CreateFontString() local label=CreateFrame(nil,nil,self);label.objectType="FontString";return label end
+function methods:CreateTexture() return CreateFrame(nil,nil,self) end
 function methods:SetScript(event,fn) self.scripts[event]=fn end
 function methods:GetScript(event) return self.scripts[event] end
 function methods:SetText(text) self.text=text end
@@ -46,6 +46,20 @@ function methods:GetStringHeight() return 14 end
 function methods:SetValue(value) self.value=value end
 function methods:SetPoint(...) self.anchor={...} end
 function methods:GetPoint() return unpackValues(self.anchor) end
+function methods:SetScale(value) self.scale=value end
+function methods:GetScale() return self.scale or 1 end
+function methods:GetObjectType() return self.objectType or "Frame" end
+function methods:GetFont() return "Fonts\\FRIZQT__.TTF",self.fontSize or 10,self.fontStyle or "" end
+function methods:GetRegions()
+    local list={}
+    for _,frame in ipairs(frames) do if frame.parent==self and frame.objectType=="FontString" then list[#list+1]=frame end end
+    return unpackValues(list)
+end
+function methods:GetChildren()
+    local list={}
+    for _,frame in ipairs(frames) do if frame.parent==self and frame.objectType~="FontString" then list[#list+1]=frame end end
+    return unpackValues(list)
+end
 function methods:SetSize(w,h)
     local changed=self.width~=w or self.height~=h
     self.width,self.height=w,h
@@ -170,6 +184,8 @@ hunter=true
 HunterPilotDB={ammoHUD=false,ammoPosition={"CENTER","CENTER",25,25}}
 handler(nil,"PLAYER_LOGIN")
 assert(HunterPilotWindow and HunterPilotHUD:IsShown() and HunterPilotMinimap:IsShown())
+assert(HunterPilotCombatHUD.distance.fontStyle=="OUTLINE" and HunterPilotHUD.ammo.stock.fontStyle=="OUTLINE"
+    and HunterPilotHUD.label.fontStyle~="OUTLINE","Combat and ammo texts are outlined, the pet's are not")
 assert(HP.pet.rank==4 and HP.pet.points==18 and HP.pet.mood==3)
 assert(HunterPilotHUD.label.text=="Mithril" and HunterPilotHUD.portrait.file=="portrait:Pet-1")
 local petLevelBadge=HunterPilotHUD.levelBadge
@@ -206,13 +222,13 @@ HP.db.portraitMood=false;HP.Render()
 assert(not moodArt:IsShown() and HunterPilotHUD.happiness:IsVisible(),"Turning off the accent keeps the tooltip")
 HP.db.portraitMood=true;HP.Render()
 local ammoPanel=HunterPilotHUD.ammo
-assert(ammoPanel:IsVisible() and ammoPanel.parent==HunterPilotHUD and ammoPanel.stock.text=="Pfeile 41" and ammoPanel.time.text=="~2 Min.")
+assert(ammoPanel:IsVisible() and ammoPanel.parent==HunterPilotHUD and ammoPanel.stock.text=="Pfeile 41" and ammoPanel.time.text=="ca. 2 Min.")
 assert(ammoPanel.stock.justifyH=="CENTER" and ammoPanel.stock.fontStyle=="OUTLINE" and ammoPanel.stock.anchor[5]==0)
 assert(not HunterPilotAmmoHUD and HP.db.ammoHUD==nil and HP.db.ammoPosition==nil)
 assert(ammoPanel.stock.textColor[2]==.45 and ammoPanel.vendor:IsShown())
 assert(ammoPanel.track.value==41 and ammoPanel.track.range[2]==600 and not ammoPanel.track:IsShown())
 carried[2515]=200;handler(nil,"BAG_UPDATE_DELAYED")
-assert(ammoPanel.stock.text=="Pfeile 200" and ammoPanel.time.text=="~9 Min." and ammoPanel.vendor:IsShown())
+assert(ammoPanel.stock.text=="Pfeile 200" and ammoPanel.time.text=="ca. 9 Min." and ammoPanel.vendor:IsShown())
 carried[2515]=201;handler(nil,"BAG_UPDATE_DELAYED")
 assert(ammoPanel.stock.text=="Pfeile 201" and ammoPanel.stock.textColor[2]==.816 and not ammoPanel.vendor:IsShown())
 assert(ammoPanel.time.text=="" and ammoPanel.track:IsShown() and ammoPanel.width<200)
@@ -238,9 +254,9 @@ weapon=93;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
 assert(ammoPanel:IsVisible() and requestedWeapon==93 and not ammoPanel.vendor:IsShown())
 itemData[93]={2,18,25}
 handler(nil,"ITEM_DATA_LOAD_RESULT")
-assert(ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Pfeile 41" and ammoPanel.time.text=="~2 Min.")
+assert(ammoPanel.vendor:IsShown() and ammoPanel.stock.text=="Pfeile 41" and ammoPanel.time.text=="ca. 2 Min.")
 weapon,ammo=2,3033;handler(nil,"PLAYER_EQUIPMENT_CHANGED")
-assert(ammoPanel.stock.text=="Kugeln 80" and ammoPanel.time.text=="~4 Min.")
+assert(ammoPanel.stock.text=="Kugeln 80" and ammoPanel.time.text=="ca. 4 Min.")
 ammoPanel.scripts.OnEnter(ammoPanel)
 assert(GameTooltip.itemID==3033,"The ammo tooltip shows the exact equipped item")
 ammo=2515
@@ -277,7 +293,7 @@ do
     local height=hud.height
     local originalExists,originalCanAttack,originalDead=UnitExists,UnitCanAttack,UnitIsDeadOrGhost
     local target,dead=true,false
-    local near,far=false,true
+    local near,far,deadZone=false,true,false
     local inspect,trade=false,false
     local squared,checked
     local savedStamp=stamp
@@ -286,7 +302,9 @@ do
     function UnitIsDeadOrGhost(unit) return unit=="target" and dead end
     C_SwingTimer={IsTargetWithinSwingRange=function(kind) if kind==0 then return near end end}
     C_Spell.IsSpellInRange=function(id,unit)
-        assert(unit=="target" and id==75)
+        assert(unit=="target")
+        if id==1293241 then return deadZone end
+        assert(id==75)
         return far
     end
     local oldSpellInfo=C_Spell.GetSpellInfo
@@ -305,14 +323,14 @@ do
     end
     function GetNetStats() return 0,0,500,200 end
     handler(nil,"PLAYER_TARGET_CHANGED")
-    assert(combat:IsVisible() and combat.range.text=="Fern · ~7–33 m" and hud.height==height+24
+    assert(combat:IsVisible() and combat.range.text=="Schuss" and combat.distance.text=="7–33 m" and hud.height==height+24
         and combat.anchor[2]==hud.ammo and not combat.mouseEnabled)
     inspect=true
     tick(.2)
-    assert(combat.range.text=="Fern · ~7–26 m")
+    assert(combat.range.text=="Schuss" and combat.distance.text=="7–26 m")
     checked,squared=true,900
     tick(.2)
-    assert(combat.range.text=="Fern · 27 m")
+    assert(combat.distance.text=="27 m")
     checked,inspect=false,false
 
     handler(nil,"START_AUTOREPEAT_SPELL")
@@ -358,13 +376,27 @@ do
     far,near=false,true
     handler(nil,"PLAYER_SWING",2,0)
     stamp=stamp+1;tick(.2)
-    assert(combat.time.text=="Nahkampfschwung · 1.0 s" and combat.range.text=="Nah")
+    assert(combat.time.text=="Nahkampfschwung · 1.0 s" and combat.range.text=="Nahkampf" and combat.distance.text=="")
+    C_PaperDollInfo={OffhandHasWeapon=function() return true end}
+    handler(nil,"PLAYER_SWING",2,0);handler(nil,"PLAYER_SWING",1.5,1)
+    stamp=stamp+.5;tick(.2)
+    assert(combat.offhand:IsShown() and combat.height==46,"Two one-handers add the off-hand row")
+    assert(combat.time.text=="Haupthand · 1.5 s" and combat.offhand.caption.text=="Nebenhand · 1.0 s")
+    HP.db.combatMode="both";HP.Render();tick(.2)
+    assert(combat.height==70 and combat.melee.caption.text=="Haupthand · 1.5 s"
+        and combat.offhand.anchor[5]<combat.melee.anchor[5],"Shot, main hand and off hand in three rows")
+    HP.db.combatMode="auto";C_PaperDollInfo={OffhandHasWeapon=function() return false end};HP.Render();tick(.2)
+    assert(not combat.offhand:IsShown() and combat.height==22,"A two-hander keeps one melee row")
+    C_PaperDollInfo=nil
 
     trade=true;tick(.2)
-    assert(combat.range.text=="Nah · ~≤11 m") -- trade distance is about 11 yards
+    assert(combat.range.text=="Nahkampf" and combat.distance.text=="bis 11 m") -- trade distance is about 11 yards
     trade=false
     near=false;tick(.2)
-    assert(combat.range.text=="Außer Reichw.")
+    assert(combat.range.text=="Zu weit")
+    far,deadZone=false,true;tick(.2)
+    assert(combat.range.text=="Totzone" and combat.distance.text=="4–8 m","Between blow and shot is the dead zone")
+    far,deadZone=false,false
     far=nil;tick(.2)
     assert(combat.range.text=="Reichweite offen")
     handler(nil,"PLAYER_SWING",{},0)
@@ -374,7 +406,7 @@ do
     HP.db.combatDetached=true;HP.db.hud=false;HP.Render()
     assert(combat:IsVisible() and combat.anchor[2]==UIParent and not hud:IsShown())
     far=true;tick(.2)
-    assert(combat.range.text=="Fern · ~7–33 m","Detached range updates independently of the pet HUD")
+    assert(combat.distance.text=="7–33 m","Detached range updates independently of the pet HUD")
     HP.db.combatDetached=false;HP.Render()
     assert(not combat:IsShown())
     HP.db.hud=true;HP.Render()
@@ -719,7 +751,7 @@ for i=1,4 do
     handler(nil,"BAG_UPDATE_DELAYED")
 end
 local estimate,measured=HP.AmmoRunTime(3033,76)
-assert(estimate==152 and measured and ammoPanel.stock.text=="Kugeln 76" and ammoPanel.time.text=="~3 Min.")
+assert(estimate==152 and measured and ammoPanel.stock.text=="Kugeln 76" and ammoPanel.time.text=="ca. 3 Min.")
 stamp=stamp+17
 estimate,measured=HP.AmmoRunTime(3033,76)
 assert(estimate==190 and not measured)
@@ -1208,18 +1240,18 @@ do
     handler(nil,"UNIT_SPELLCAST_FAILED","player","hawk-failed",1293241)
     assert(#HP.ActiveHawks(stamp)==0)
     handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","hawk-1",1293525)
-    assert(line.bars[1]:IsVisible() and line.bars[1].label.text=="Falke 1" and line.bars[1].time.text=="~18 Sek.")
+    assert(line.bars[1]:IsVisible() and line.bars[1].label.text=="Falke 1" and line.bars[1].time.text=="ca. 18 Sek.")
     handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","hawk-1",1293525)
     assert(#HP.ActiveHawks(stamp)==1,"The same cast event must not add another hawk")
     stamp=2002
     handler(nil,"PLAYER_REGEN_ENABLED")
-    assert(line.bars[1]:IsVisible() and line.bars[1].time.text=="~16 Sek.","Leaving combat keeps the first timer")
+    assert(line.bars[1]:IsVisible() and line.bars[1].time.text=="ca. 16 Sek.","Leaving combat keeps the first timer")
 
     stamp=2006
     slots[3]={active=true,name="Falke",started=stamp,ends=stamp+18,id=654321}
     handler(nil,"PLAYER_TOTEM_UPDATE",3)
     handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","hawk-2",1293525)
-    assert(line.bars[1].label.text=="Falke 1" and line.bars[1].time.text=="~12 Sek.")
+    assert(line.bars[1].label.text=="Falke 1" and line.bars[1].time.text=="ca. 12 Sek.")
     assert(line.bars[2].label.text=="Falke 2" and line.bars[2].time.text=="18 Sek.")
     assert(#HP.ActiveHawks(stamp)==2,"A native slot update before the cast event must not duplicate a hawk")
     slots[4]={active=true,started=2000,ends=2018,id=1312637}
@@ -1498,6 +1530,188 @@ do
     local results=HP.JournalFind({query="",fast=true},nil,60)
     assert(results[1].speed<=results[#results].speed and results[1].speed<2,"Fastest beasts come first")
     assert(wildTooltip(118):find("Angriffstempo gezähmt · 1.5 s",1,true),"The tooltip names the attack speed")
+end
+
+do
+    local bar=_G.HunterPilotTracking
+    assert(bar,"The tracking bar exists")
+    local saved={IsPlayerSpell,UnitExists,UnitCreatureType,C_Minimap,InCombatLockdown,UnitIsDeadOrGhost}
+    local known={[1494]=true,[19883]=true,[19884]=true}
+    local active,combat=1494,false
+    IsPlayerSpell=function(id) return known[id]==true end
+    UnitExists=function(unit) return unit=="target" end
+    UnitIsDeadOrGhost=function() return false end
+    UnitCreatureType=function() return "Humanoid",7 end
+    InCombatLockdown=function() return combat end
+    C_Minimap={GetNumTrackingTypes=function() return 2 end,GetTrackingInfo=function(index)
+        local spell=index==1 and 1494 or 19883
+        return {spellID=spell,active=spell==active}
+    end}
+    HP.db.trackingBar=true
+    HP.CreateTrackingBar()
+    HP.InvalidateTracking()
+    local shownButtons,secure={},0
+    for _,frame in ipairs(frames) do
+        if frame.parent==bar and frame.template and frame.template:find("SecureActionButtonTemplate",1,true) then
+            secure=secure+1
+            if frame.shown then shownButtons[#shownButtons+1]=frame end
+            assert(frame.attributes.type=="spell" and frame.attributes.spell,"Each symbol casts its tracking")
+        end
+    end
+    assert(secure==11 and #shownButtons==3,"Only known tracking is shown")
+    assert(bar.shown,"The bar is shown")
+    assert(bar.target.text=="Humanoid","The target type is named")
+    assert(bar.state.text:find("^> "),"The matching tracking is suggested")
+    active=19883
+    HP.RefreshTrackingBar()
+    assert(bar.state.text=="Aufspüren passt","A matching tracking is confirmed")
+    UnitCreatureType=function() return "Mechanisch",9 end
+    HP.RefreshTrackingBar()
+    assert(bar.state.text=="Kein Aufspüren für dieses Ziel","No tracking for mechanical targets")
+    combat=true
+    known[19880]=true
+    HP.db.trackingBar=false
+    HP.RefreshTrackingBar()
+    assert(bar.shown,"The secure bar is not hidden in combat")
+    combat=false
+    HP.RefreshTrackingBar()
+    assert(not bar.shown,"It hides after combat")
+    HP.db.trackingBar=true
+    HP.InvalidateTracking()
+    local count=0
+    for _,frame in ipairs(frames) do
+        if frame.parent==bar and frame.template and frame.template:find("Secure",1,true) and frame.shown then count=count+1 end
+    end
+    assert(count==4,"Newly learned tracking appears after combat")
+    known[2383]=true
+    HP.db.trackingGathering=false
+    HP.InvalidateTracking()
+    count=0
+    for _,frame in ipairs(frames) do
+        if frame.parent==bar and frame.template and frame.template:find("Secure",1,true) and frame.shown then count=count+1 end
+    end
+    assert(count==4,"Herb search can be switched off")
+    HP.db.trackingGathering=true
+    HP.InvalidateTracking()
+    count=0
+    for _,frame in ipairs(frames) do
+        if frame.parent==bar and frame.template and frame.template:find("Secure",1,true) and frame.shown then count=count+1 end
+    end
+    assert(count==5,"Herbalists get their herb search")
+    assert(not bar.detached and bar.anchor[2]==HunterPilotHUD,"The bar docks under the HUD")
+    HP.db.trackingDetached,HP.db.lockTracking,HP.db.trackingScale=true,false,1.5
+    HP.InvalidateTracking()
+    assert(bar.detached and bar.unlocked and bar.scale==1.5,"Detached, unlocked and scaled")
+    assert(bar.grip.shown,"The corner grip scales an unlocked bar")
+    do
+        local grip=bar.grip
+        local previousCursor,previousScale=GetCursorPosition,UIParent.GetEffectiveScale
+        bar.GetLeft,bar.GetTop=function() return 200 end,function() return 400 end
+        bar.GetWidth,bar.GetHeight=function() return 150 end,function() return 52 end
+        UIParent.GetEffectiveScale=function() return 1 end
+        GetCursorPosition=function() return 200*1.5+150*2,400*1.5-52*1.4 end
+        grip.scripts.OnMouseDown(grip,"LeftButton")
+        grip.scripts.OnUpdate(grip,.02)
+        assert(bar.scale==2,"The dragged corner follows the mouse")
+        assert(bar.anchor[1]=="TOPLEFT" and bar.anchor[2]==UIParent and bar.anchor[3]=="BOTTOMLEFT"
+            and bar.anchor[4]==150 and bar.anchor[5]==300,"The top left corner stays put")
+        grip.scripts.OnMouseUp(grip,"LeftButton")
+        assert(HP.db.trackingScale==2 and HP.db.trackingPosition[1]=="TOPLEFT" and HP.db.trackingPosition[3]==150)
+        bar.GetLeft,bar.GetTop,bar.GetWidth,bar.GetHeight=nil,nil,nil,nil
+        GetCursorPosition,UIParent.GetEffectiveScale=previousCursor,previousScale
+        HP.db.trackingScale=1.5
+        HP.InvalidateTracking()
+    end
+    HP.db.lockTracking=true
+    HP.RefreshTrackingBar()
+    assert(not bar.grip.shown,"A locked bar has no grip")
+    HP.db.trackingDetached,HP.db.lockTracking,HP.db.trackingScale=false,false,nil
+    do
+        local before={UnitAffectingCombat,UnitCanAttack,UnitGUID}
+        UnitAffectingCombat=function(unit) return unit=="player" end
+        UnitCanAttack=function() return true end
+        UnitGUID=function() return "Creature-0-1-2-3-100-A" end
+        UnitCreatureType=function() return "Humanoid",7 end
+        active=1494
+        HP.db.trackingWarning=true
+        HP.CheckTrackingWarning()
+        local warning=_G.HunterPilotTrackingWarning
+        assert(warning and warning.shown and warning.text.text:find("^Falsches Aufspüren!"),"Wrong tracking warns")
+        assert(warning.text.textColor[1]==1 and warning.text.textColor[3]<.5,"Red by default")
+        HP.db.trackingWarningColor="blue"
+        HP.ShowTrackingWarning(19883)
+        assert(warning.text.textColor[3]==1 and warning.text.textColor[1]<.5,"The colour can be changed")
+        HP.db.trackingWarningColor=nil
+        warning:Hide()
+        HP.CheckTrackingWarning()
+        assert(not warning.shown,"Only once per target")
+        UnitGUID=function() return "Creature-0-1-2-3-100-B" end
+        HP.CheckTrackingWarning()
+        assert(warning.shown,"A new target warns again")
+        active=19883
+        HP.CheckTrackingWarning()
+        assert(not warning.shown,"Switching to the right tracking ends the warning")
+        stamp=stamp+10
+        UnitAffectingCombat,UnitCanAttack,UnitGUID=unpackValues(before)
+    end
+    IsPlayerSpell,UnitExists,UnitCreatureType,C_Minimap,InCombatLockdown,UnitIsDeadOrGhost=unpackValues(saved)
+end
+
+do
+    local bar=assert(_G.HunterPilotPetBar,"The pet bar exists")
+    local savedInfo,savedCombat=GetPetActionInfo,InCombatLockdown
+    local combat=false
+    InCombatLockdown=function() return combat end
+    GetPetActionInfo=function(slot)
+        if slot==1 then return "PET_ACTION_ATTACK","PET_ATTACK_TEXTURE",true,false,false,false end
+        if slot==4 then return "Klaue",132140,false,false,true,true,16827 end
+        if slot==5 then return "Knurren",132270,false,false,true,false,2649 end
+        if slot==10 then return "PET_MODE_DEFENSIVE","PET_DEFENSIVE_TEXTURE",true,true,false,false end
+    end
+    PET_ATTACK_TEXTURE,PET_DEFENSIVE_TEXTURE="attack-icon","defensive-icon"
+    HP.db.petBar=true
+    HP.InvalidatePetBar()
+    local attack,claw,growl,stance=HunterPilotPetBarButton1,HunterPilotPetBarButton4,HunterPilotPetBarButton5,HunterPilotPetBarButton10
+    assert(attack.attributes.type1=="pet" and attack.attributes.action==1,"Left click uses the pet action")
+    assert(claw.attributes.type2=="macro" and claw.attributes.macrotext2=="/petautocasttoggle Klaue","Right click toggles autocast")
+    assert(attack.attributes.type2==nil,"Attack has no autocast")
+    assert(claw.autocast.shown and not growl.autocast.shown,"Autocast is marked")
+    assert(bar.attributes["state-visibility"],"Shown with the pet by a state driver")
+    assert(not bar.detached and bar.anchor[2]==HunterPilotHUD and bar.anchor[3]=="TOP","Docked above the HUD")
+    combat=true
+    GetPetActionInfo=function(slot) if slot==4 then return "Biss",132278,false,false,true,false end end
+    HP.InvalidatePetBar()
+    assert(claw.attributes.macrotext2=="/petautocasttoggle Klaue","No secure changes in combat")
+    combat=false
+    HP.RefreshPetBar()
+    assert(claw.attributes.macrotext2=="/petautocasttoggle Biss","After combat the new ability is set")
+    do
+        local savedBook,savedEnum,savedSpell=C_SpellBook,Enum,C_Spell
+        Enum=setmetatable({SpellBookSpellBank={Pet=1},SpellBookItemType={Spell=1,PetAction=3}},{__index=savedEnum})
+        C_SpellBook={HasPetSpells=function() return 5,"PET" end,GetSpellBookItemInfo=function(index,bank)
+            assert(bank==1)
+            return ({{itemType=3,name="Angreifen",actionID=2},{itemType=1,name="Biss",spellID=17253,iconID=1},
+                {itemType=1,name="Spurt",spellID=23099,iconID=2},{itemType=1,name="Großer Ausdauer",spellID=4195,isPassive=true},
+                {itemType=3,name="Ducken",actionID=1742,iconID=3}})[index]
+        end}
+        C_Spell=setmetatable({GetSpellAutoCast=function(spell) return spell==23099,false end,
+            GetSpellName=function(spell) return ({[1742]="Ducken",[23099]="Spurt",[17253]="Biss"})[spell] end},{__index=savedSpell})
+        GetPetActionInfo=function(slot) if slot==4 then return "Biss",132278,false,false,true,false,17253 end end
+        HP.InvalidatePetBar()
+        local extra=HunterPilotPetBarExtra1
+        assert(extra.shown and extra.attributes.type1=="spell" and extra.attributes.spell1=="Spurt","Spurt gets its own button")
+        assert(extra.attributes.macrotext2=="/petautocasttoggle Spurt","Autocast for Spurt")
+        assert(HunterPilotPetBarExtra2.shown and HunterPilotPetBarExtra2.attributes.spell1=="Ducken"
+            and not HunterPilotPetBarExtra3.shown,"Cower listed as a pet action gets a button, Attack does not")
+        assert(bar.width>10*26+9*3+10,"The bar grows for extra buttons")
+        C_SpellBook,Enum,C_Spell=savedBook,savedEnum,savedSpell
+    end
+    HP.db.petBarDetached,HP.db.lockPetBar=true,false
+    HP.RefreshPetBar()
+    assert(bar.detached and bar.unlocked and bar.grip.shown,"Detached, it moves and scales")
+    HP.db.petBarDetached=false
+    HP.RefreshPetBar()
+    GetPetActionInfo,InCombatLockdown=savedInfo,savedCombat
 end
 
 print("PASS: TOC, HUD, pet goals, XP journal, stable snapshots, maps and hunter alerts")

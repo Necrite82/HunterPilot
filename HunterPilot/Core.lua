@@ -71,9 +71,13 @@ local function initialize()
     HP.db.ammoVendorSpots=type(HP.db.ammoVendorSpots)=="table" and HP.db.ammoVendorSpots or {}
     HP.db.ammoHUD,HP.db.ammoPosition=nil,nil
     for _, key in ipairs({"hud","combatHUD","hawkTimers","lockHUD","lockCombatHUD","lockHawkHUD","minimap",
-        "beastTooltips","autoPetFood","ammoStrip","petGoalHUD","portraitMood","aspectBanner","lockAspectBanner"}) do
+        "beastTooltips","autoPetFood","ammoStrip","petGoalHUD","portraitMood","aspectBanner","lockAspectBanner","trackingBar","trackingGathering","trackingWarning","petBar"}) do
         if type(HP.db[key])~="boolean" then HP.db[key]=true end
     end
+    HP.db.lockTracking=HP.db.lockTracking==true
+    HP.db.trackingDetached=HP.db.trackingDetached==true
+    HP.db.petBarDetached=HP.db.petBarDetached==true
+    HP.db.lockPetBar=HP.db.lockPetBar==true
     HP.db.combatDetached=HP.db.combatDetached==true
     HP.db.hawksDetached=HP.db.hawksDetached==true
     HP.db.advisoriesDetached=HP.db.advisoriesDetached==true
@@ -94,6 +98,8 @@ local function initialize()
         if type(HP.db[option[1]])~="boolean" then HP.db[option[1]]=true end
     end
     HP.CreateUI()
+    HP.CreateTrackingBar()
+    HP.CreatePetBar()
     HP.RegisterBeastTooltip()
     for _, event in ipairs(refreshEvents) do pcall(events.RegisterEvent,events,event) end
     SLASH_HUNTERPILOT1="/hunterpilot"

@@ -90,7 +90,8 @@ local de = {
     ["Drag corner to resize"]="Größe an der unteren rechten Ecke ändern",
     ["Move"]="Bewegen", ["Stand still"]="Stillstehen", ["Stop moving"]="Anhalten",
     ["Move on green. Stand still on amber. Stop moving if the bar turns red."]="Bei Grün bewegen, bei Gelb stillstehen. Wenn der Balken rot wird, anhalten.",
-    ["Shot range"]="Fern", ["Melee range"]="Nah", ["Out of range"]="Außer Reichw.", ["Distance"]="Abstand",
+    ["In shot range"]="Schuss", ["In melee range"]="Nahkampf", ["Melee and shot"]="Nah + Schuss",
+    ["Dead zone"]="Totzone", ["Too far"]="Zu weit", ["Distance"]="Abstand", ["up to %d m"]="bis %d m", ["about %s"]="ca. %s",
     ["Hunter alerts"]="Jägerhinweise", ["Show hunter alerts"]="Hinweisleiste einblenden",
     ["Hunter alerts docked"]="Hinweise an Jägerinfo angedockt", ["Hunter alerts detached"]="Hinweisleiste frei platziert",
     ["Dock alerts"]="Leiste andocken", ["Detach alerts"]="Leiste lösen",
@@ -303,6 +304,35 @@ local de = {
     ["Drag the HUD with the left mouse button when unlocked. Click to open HunterPilot."] =
         "Die freie Begleiteranzeige mit der linken Maustaste ziehen. Ein Klick öffnet HunterPilot.",
     ["Right-click for settings"] = "Rechtsklick für Einstellungen",
+    ["Tracking bar"]="Aufspür-Leiste", ["Show tracking bar"]="Aufspür-Leiste anzeigen", 
+    ["Shows your target's creature type and the matching tracking. Click a symbol to switch, also in combat."]=
+        "Zeigt den Kreaturentyp deines Ziels und das passende Aufspüren. Ein Klick auf ein Symbol wechselt, auch im Kampf.",
+    ["Click a symbol to switch tracking, also in combat."]="Ein Klick auf ein Symbol wechselt das Aufspüren, auch im Kampf.",
+    ["Drag to move. Lock it in the settings."]="Zum Verschieben ziehen, an der Ecke skalieren. In den Einstellungen fixierbar.",
+    ["No target"]="Kein Ziel", ["Unknown"]="Unbekannt", ["Tracking matches"]="Aufspüren passt",
+    ["No tracking for this target"]="Kein Aufspüren für dieses Ziel",
+    ["Tracking bar docked"]="Aufspür-Leiste angedockt", ["Tracking bar detached"]="Aufspür-Leiste frei platziert",
+    ["Dock tracking bar"]="Andocken", ["Detach tracking bar"]="Lösen", ["Tracking bar locked"]="Aufspür-Leiste fixiert",
+    ["Drag tracking bar"]="Aufspür-Leiste hier ziehen",
+    ["Show herb and mineral search"]="Kräuter- und Mineraliensuche zeigen",
+    ["Wrong tracking!"]="Falsches Aufspüren!", ["Warn about the wrong tracking"]="Vor falschem Aufspüren warnen",
+    ["A short red warning in the middle of the screen when you attack a target and another tracking would fit."]=
+        "Kurze rote Warnung in der Bildschirmmitte, wenn du ein Ziel angreifst und ein anderes Aufspüren passen würde.",
+    ["Warning shows for %s s"]="Warnung %s Sek. lang zeigen", ["Change"]="Ändern", ["Tracking warning"]="Aufspür-Warnung", ["Show test warning"]="Probe zeigen",
+    ["Pet bar"]="Begleiterleiste", ["Show pet bar"]="Begleiterleiste anzeigen",
+    ["Your pet's actions: attack, follow, stay, its stances and abilities. Right click turns autocast on or off."]=
+        "Die Aktionen deines Begleiters: Angreifen, Folgen, Bleiben, Haltungen und Fähigkeiten. Rechtsklick schaltet Autocast ein oder aus.",
+    ["Pet bar docked"]="Begleiterleiste angedockt", ["Pet bar detached"]="Begleiterleiste frei platziert",
+    ["Dock pet bar"]="Andocken", ["Detach pet bar"]="Lösen", ["Pet bar locked"]="Begleiterleiste fixiert",
+    ["Drag pet bar"]="Begleiterleiste hier ziehen",
+    ["Warning colour: %s"]="Warnfarbe: %s", ["Blue, yellow or white for red-green colour blindness."]=
+        "Blau, Gelb oder Weiß bei Rot-Grün-Schwäche.",
+    ["Red"]="Rot", ["Orange"]="Orange", ["Yellow"]="Gelb", ["Blue"]="Blau", ["Magenta"]="Magenta", ["White"]="Weiß",
+    ["Find Herbs"]="Kräutersuche", ["Find Minerals"]="Mineraliensuche", ["Find Treasure"]="Schatzsuche",
+    ["Main hand"]="Haupthand", ["Off hand"]="Nebenhand", ["MH"]="HH", ["OH"]="NH",
+    ["Track Beasts"]="Wildtiere aufspüren", ["Track Humanoids"]="Humanoide aufspüren", ["Track Undead"]="Untote aufspüren",
+    ["Track Demons"]="Dämonen aufspüren", ["Track Elementals"]="Elementare aufspüren", ["Track Giants"]="Riesen aufspüren",
+    ["Track Dragonkin"]="Drachkin aufspüren", ["Track Hidden"]="Verborgenes aufspüren",
 }
 function HP.L(key)
     return german and de[key] or key
