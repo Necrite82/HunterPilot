@@ -269,7 +269,7 @@ local function updateHUDAmmo(ammo)
         or pending and L("Ammo data unavailable") or empty and L("No compatible ammo loaded")
         or count==nil and L("Ammo count unavailable")
     local seconds=critical and count and HP.AmmoRunTime(id,count)
-    local time=seconds and ("~"..(seconds<60 and fmt(L("%d sec"),math.max(1,math.ceil(seconds)))
+    local time=seconds and fmt(L("about %s"),(seconds<60 and fmt(L("%d sec"),math.max(1,math.ceil(seconds)))
         or fmt(L("%d min"),math.ceil(seconds/60))))
     ammo.stock:SetText(kind and (rounds.." "..num(empty and 0 or count))
         or L(pending and "Ammo" or "No ranged weapon"))
@@ -332,17 +332,94 @@ local function installDock(line,dock)
     end)
 end
 
+-- Drag the corner to scale a whole bar, buttons included: its top left
+-- corner stays put and the dragged corner follows the mouse.
+local function scaleGrip(frame,scaleKey,positionKey)
+    local grip=CreateFrame("Button",nil,frame)
+    grip:SetSize(12,12)
+    grip:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-1,1)
+    grip:SetFrameLevel(frame:GetFrameLevel()+5)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    -- The top left corner stays where it is and the dragged corner follows
+    -- the mouse. (Scaled around its anchor the bar grew away from the cursor.)
+    local function cursor()
+        local x,y=HP.Call(GetCursorPosition)
+        local ui=HP.Number(UIParent:GetEffectiveScale()) or 1
+        return (HP.Number(x) or 0)/ui,(HP.Number(y) or 0)/ui
+    end
+    local function pin(value)
+        frame:SetScale(value)
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",grip.left/value,grip.top/value)
+    end
+    grip:SetScript("OnMouseDown",function(_,mouse)
+        if mouse~="LeftButton" or not frame.unlocked or HP.Call(InCombatLockdown)==true then return end
+        local left,top=HP.Number(frame:GetLeft()),HP.Number(frame:GetTop())
+        if not left or not top then return end
+        hideTooltip()
+        local current=frame:GetScale()
+        grip.left,grip.top=left*current,top*current
+        grip.width,grip.height=frame:GetWidth(),frame:GetHeight()
+        grip.sizing=true
+        grip:SetScript("OnUpdate",function()
+            if HP.Call(InCombatLockdown)==true then grip:GetScript("OnMouseUp")(grip,"LeftButton");return end
+            local x,y=cursor()
+            local value=math.max((x-grip.left)/grip.width,(grip.top-y)/grip.height)
+            value=math.floor(math.max(.6,math.min(2,value))*100+.5)/100
+            if value~=frame:GetScale() then pin(value) end
+        end)
+    end)
+    grip:SetScript("OnMouseUp",function(_,mouse)
+        if mouse~="LeftButton" or not grip.sizing then return end
+        grip:SetScript("OnUpdate",nil)
+        grip.sizing=nil
+        local value=frame:GetScale()
+        HP.db[scaleKey]=value
+        HP.db[positionKey]={"TOPLEFT","BOTTOMLEFT",grip.left/value,grip.top/value}
+    end)
+    grip:SetScript("OnEnter",function(self) tooltip(self,{title=L("Drag corner to resize")}) end)
+    grip:SetScript("OnLeave",hideTooltip)
+    grip:Hide()
+    return grip
+end
+
+-- On the bars you play with, every text gets the same clean outlined font
+-- as the timers; Blizzard's small fonts look thin and blurry over the world.
+local function crisp(frame)
+    if not frame or type(frame.GetRegions)~="function" then return end
+    for _,region in ipairs({frame:GetRegions()}) do
+        if type(region)=="table" and region.GetObjectType and region:GetObjectType()=="FontString" then
+            local _,size,flags=region:GetFont()
+            size=HP.Number(size)
+            if size and not (type(flags)=="string" and flags:find("OUTLINE",1,true)) then
+                region:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",math.max(10,size),"OUTLINE")
+                region:SetShadowOffset(0,0)
+            end
+        end
+    end
+    if type(frame.GetChildren)=="function" then
+        for _,child in ipairs({frame:GetChildren()}) do crisp(child) end
+    end
+end
+
+HP.Style={palette=palette,surface=surface,position=position,installDock=installDock,layoutDock=layoutDock,
+    tooltip=tooltip,hideTooltip=hideTooltip,crisp=crisp,scaleGrip=scaleGrip,hud=function() return U.hud end}
+
+-- what the range is ("Shot range") and, apart from it, how far ("7–33 m")
 local function rangeText(line,state,meters,lower,upper)
-    if not state then return "" end
+    if not state then return "","" end
     local distance
     if meters then
         distance=fmt("%d m",math.floor(meters+.5))
     elseif upper then
-        distance=lower and lower>0 and fmt("~%d–%d m",math.floor(lower),math.ceil(upper))
-            or fmt("~≤%d m",math.ceil(upper))
+        -- a range of whole metres needs no "about" sign (the font draws ~ high up)
+        distance=lower and lower>0 and fmt("%d–%d m",math.floor(lower),math.ceil(upper))
+            or fmt(L("up to %d m"),math.ceil(upper))
     end
-    if distance then return L(line.rangeShortNames[state]).." · "..distance end
-    return L(state=="unknown" and "Range unknown" or line.rangeShortNames[state])
+    if distance then return L(line.rangeShortNames[state]),distance end
+    return L(state=="unknown" and "Range unknown" or line.rangeShortNames[state]),""
 end
 
 local function stopCombatResize(line)
@@ -350,7 +427,8 @@ local function stopCombatResize(line)
     line:StopMovingOrSizing()
     line.resizing=false
     local height=line:GetHeight()
-    HP.db.combatSize={line:GetWidth(),line.dual and (height-combatRowGap)/2 or height}
+    local rows=line.rows or 1
+    HP.db.combatSize={line:GetWidth(),(height-combatRowGap*(rows-1))/rows}
     local point,_,relative,x,y=line:GetPoint(1)
     HP.db.combatPosition={point,relative,x,y}
 end
@@ -418,18 +496,24 @@ local function updateHUDCombat(hud, checkRange)
             or HP.Call(InCombatLockdown)==true) then stopCombatResize(line) end
         local unlocked=layoutDock(line)
         local dual=HP.db.combatMode=="both"
-        if line.sizeDetached~=line.detached or line.dual~=dual then
+        -- two one-handers get their own off-hand row
+        local offhand=HP.DualWield()
+        local rows=1+(dual and 1 or 0)+(offhand and 1 or 0)
+        if line.sizeDetached~=line.detached or line.dual~=dual or line.rows~=rows then
+            if line.resizing then stopCombatResize(line) end
             local saved=line.detached and HP.db.combatSize
             local width=type(saved)=="table" and HP.Number(saved[1]) or combatWidth
             local height=type(saved)=="table" and HP.Number(saved[2]) or combatHeight
-            line.dual=dual
+            line.dual,line.rows,line.hasOffhand=dual,rows,offhand
             line.melee:SetShown(dual)
-            local minHeight=dual and combatHeight*2+combatRowGap or combatHeight
-            local actualHeight=dual and height*2+combatRowGap or height
+            line.offhand:SetShown(offhand)
+            local minHeight=combatHeight*rows+combatRowGap*(rows-1)
+            local actualHeight=height*rows+combatRowGap*(rows-1)
             local maxHeight=math.max(minHeight,line.maxHeight)
             line:SetResizeBounds(minCombatWidth,minHeight,line.maxWidth,maxHeight)
             line:SetSize(math.min(line.maxWidth,math.max(minCombatWidth,width)),
                 math.min(maxHeight,math.max(minHeight,actualHeight)))
+            line:GetScript("OnSizeChanged")(line,line:GetWidth(),line:GetHeight())
             line.sizeDetached=line.detached
         end
         local state,meters,lower,upper,melee
@@ -438,13 +522,16 @@ local function updateHUDCombat(hud, checkRange)
         line:SetShown(enabled and (state~=nil or unlocked))
         line.grip:SetShown(enabled and unlocked)
         local displayRange=state=="shot" and melee and "both" or state
-        line.range:SetText(rangeText(line,displayRange,meters,lower,upper))
+        local label,distance=rangeText(line,displayRange,meters,lower,upper)
+        line.range:SetText(label)
+        line.distance:SetText(distance)
         tint(line.range,line.rangeColors[displayRange] or palette.muted)
     end
     if not line:IsShown() then return end
     local mode,remaining,duration,phase,stop=HP.ShotTiming()
     local meleeRemaining,meleeDuration=HP.MeleeTiming()
-    local meleeLabel=line.track:GetWidth()<140 and "Melee" or "Melee swing"
+    local narrow=line.track:GetWidth()<140
+    local meleeLabel=line.hasOffhand and (narrow and "MH" or "Main hand") or narrow and "Melee" or "Melee swing"
     if line.dual then
         local progress=line.rangeState and meleeRemaining and (1-meleeRemaining/meleeDuration) or 0
         line.melee:SetValue(progress)
@@ -454,6 +541,13 @@ local function updateHUDCombat(hud, checkRange)
         or (line.rangeState~="shot" and meleeRemaining and not remaining)
         or (not mode and meleeRemaining) then
         mode,remaining,duration,phase,stop="melee",meleeRemaining,meleeDuration,nil,nil
+    end
+    if line.hasOffhand then
+        local offRemaining,offDuration=HP.OffhandTiming()
+        local active=line.rangeState and offRemaining and (line.dual or mode=="melee" or not remaining)
+        local label=narrow and "OH" or "Off hand"
+        line.offhand:SetValue(active and (1-offRemaining/offDuration) or 0)
+        line.offhand.caption:SetText(active and fmt("%s · %.1f s",L(label),offRemaining) or L(label))
     end
     if line.rangeState~="shot" then phase,stop=nil,nil end
     if not line.rangeState then mode,remaining=nil,nil end
@@ -535,7 +629,7 @@ local function updateHUDHawks(hud, sample)
             track:SetMinMaxValues(0,hawk.duration)
             track:SetValue(left)
             local seconds=fmt(L("%d sec"),math.ceil(left))
-            track.time:SetText(hawk.estimated and "~"..seconds or seconds)
+            track.time:SetText(hawk.estimated and fmt(L("about %s"),seconds) or seconds)
             local color=left<=3 and palette.red or left<=6 and palette.gold or palette.green
             track:SetStatusBarColor(color[1]*.48,color[2]*.48,color[3]*.48,1)
         end
@@ -626,7 +720,7 @@ end
 
 local function updateAdvisoryStrip(hud)
     local strip=hud.advisories
-    local unlocked=layoutDock(strip)
+    local unlocked=layoutDock(strip,HP.PetBarDockAnchor and HP.PetBarDockAnchor() or nil)
     local enabled=HP.db.showAdvisories and (strip.detached or HP.db.hud)
     if not enabled then strip:Hide();return end
     local now=HP.Now()
@@ -992,13 +1086,17 @@ function HP.CreateUI()
     combat:SetResizeBounds(minCombatWidth,combatHeight,combat.maxWidth,combat.maxHeight)
     installDock(combat,{detached="combatDetached",locked="lockCombatHUD",position="combatPosition",
         point="TOPLEFT",anchor=ammo,relative="BOTTOMLEFT",x=0,y=-3,fallback=-140})
-    combat.range=font(combat,"GameFontHighlightSmall",0,0,90)
-    combat.range:SetWordWrap(false)
-    combat.range:SetJustifyH("RIGHT")
     combat.track=bar(combat,combatWidth-combatSideWidth)
     combat.track:SetHeight(combatHeight-6);combat.track:SetPoint("TOPLEFT",combat,"TOPLEFT",4,-3)
-    combat.range:ClearAllPoints()
-    combat.range:SetPoint("LEFT",combat.track,"RIGHT",6,0)
+    -- the side panel: range in its colour, the distance below it (or beside it on a single row)
+    combat.side=CreateFrame("Frame",nil,combat)
+    combat.side:SetPoint("TOPLEFT",combat.track,"TOPRIGHT",6,0)
+    combat.side:SetPoint("BOTTOMRIGHT",combat,"BOTTOMRIGHT",-5,3)
+    combat.range=strongLabel(combat.side,combatSideWidth-12,13)
+    combat.range:SetShadowColor(0,0,0,1)
+    combat.range:SetShadowOffset(1,-1)
+    combat.distance=strongLabel(combat.side,combatSideWidth-12,11)
+    combat.distance:SetTextColor(.86,.87,.89)
     combat.time=strongLabel(combat.track,combatWidth-combatSideWidth-10,12)
     combat.time:SetPoint("CENTER",combat.track,"CENTER",0,1)
     combat.time:SetDrawLayer("OVERLAY",2)
@@ -1026,14 +1124,42 @@ function HP.CreateUI()
     combat.melee.caption=strongLabel(combat.melee,combatWidth-combatSideWidth-10,12)
     combat.melee.caption:SetPoint("CENTER",combat.melee,"CENTER")
     combat.melee:Hide()
+    combat.offhand=bar(combat,combatWidth-combatSideWidth)
+    combat.offhand:SetMinMaxValues(0,1)
+    combat.offhand:SetStatusBarColor(.47,.40,.78,1)
+    combat.offhand.caption=strongLabel(combat.offhand,combatWidth-combatSideWidth-10,12)
+    combat.offhand.caption:SetPoint("CENTER",combat.offhand,"CENTER")
+    combat.offhand:Hide()
     combat:SetScript("OnSizeChanged",function(self,width,height)
-        local rowHeight=self.dual and (height-combatRowGap)/2 or height
+        local rows=self.rows or 1
+        local rowHeight=(height-combatRowGap*(rows-1))/rows
         self.track:SetSize(width-combatSideWidth,rowHeight-6)
+        self.range:ClearAllPoints()
+        self.distance:ClearAllPoints()
+        if rows>1 then
+            self.range:SetPoint("BOTTOM",self.side,"CENTER",0,1)
+            self.range:SetJustifyH("CENTER")
+            self.distance:SetPoint("TOP",self.side,"CENTER",0,-2)
+            self.distance:SetJustifyH("CENTER")
+            self.range:SetWidth(combatSideWidth-12)
+        else
+            self.range:SetPoint("LEFT",self.side,"LEFT",0,0)
+            self.range:SetJustifyH("LEFT")
+            self.distance:SetPoint("RIGHT",self.side,"RIGHT",0,0)
+            self.distance:SetJustifyH("RIGHT")
+            self.range:SetWidth(60)
+        end
         self.time:SetWidth(width-combatSideWidth-10)
-        self.melee:ClearAllPoints()
-        self.melee:SetPoint("TOPLEFT",self,"TOPLEFT",4,-(rowHeight+combatRowGap+3))
-        self.melee:SetSize(width-combatSideWidth,rowHeight-6)
-        self.melee.caption:SetWidth(width-combatSideWidth-10)
+        local row=1
+        for _,extra in ipairs({self.dual and self.melee or false,self.hasOffhand and self.offhand or false}) do
+            if extra then
+                extra:ClearAllPoints()
+                extra:SetPoint("TOPLEFT",self,"TOPLEFT",4,-(row*(rowHeight+combatRowGap)+3))
+                extra:SetSize(width-combatSideWidth,rowHeight-6)
+                extra.caption:SetWidth(width-combatSideWidth-10)
+                row=row+1
+            end
+        end
     end)
     local grip=CreateFrame("Button",nil,combat)
     combat.grip=grip
@@ -1054,8 +1180,10 @@ function HP.CreateUI()
     grip:SetScript("OnEnter",function(self) tooltip(self,{title=L("Drag corner to resize")}) end)
     grip:SetScript("OnLeave",hideTooltip)
     grip:Hide()
-    combat.rangeShortNames={shot="Shot range",melee="Melee range",both="Melee / shot",out="Out of range",unknown="Distance"}
-    combat.rangeColors={shot=palette.green,melee=palette.gold,both=palette.green,out=palette.red,unknown=palette.muted}
+    combat.rangeShortNames={shot="In shot range",melee="In melee range",both="Melee and shot",dead="Dead zone",
+        out="Too far",unknown="Distance"}
+    combat.rangeColors={shot=palette.green,melee=palette.gold,both=palette.green,dead={1,.55,.25},out=palette.red,
+        unknown=palette.muted}
     combat.timerNames={shot="Auto Shot",waiting="Waiting for shot"}
     combat.phaseNames={move="Move",hold="Stand still",stop="Stop moving"}
     combat.phaseColors={move=palette.green,hold=palette.gold,stop=palette.red}
@@ -1063,6 +1191,8 @@ function HP.CreateUI()
     hud.hawks=newHawkHUD(hud)
     hud.advisories=newAdvisoryStrip(hud)
     U.aspectBanner=newAspectBanner()
+    -- (the pet's name, health and focus keep the game's own font)
+    for _,frame in ipairs({hud.ammo,hud.combat,hud.hawks,hud.advisories,U.aspectBanner}) do crisp(frame) end
 
     local driver=CreateFrame("Frame",nil,UIParent)
     local animationElapsed,rangeElapsed=0,0
@@ -1967,6 +2097,50 @@ local function settingsPage()
         dockSettings(U.hud.hawks,"Hawk timers docked","Hawk timers detached","Dock combat bar","Detach combat bar",
             "Hawk timers locked","Drag hawk timers")
     end
+    section(L("Tracking bar"),L("Shows your target's creature type and the matching tracking. Click a symbol to switch, also in combat."))
+    settingToggle("trackingBar","Show tracking bar",nil,HP.RefreshTrackingBar)
+    local tracking=_G.HunterPilotTracking
+    if HP.db.trackingBar and tracking then
+        settingToggle("trackingGathering","Show herb and mineral search",nil,HP.InvalidateTracking)
+        dockSettings(tracking,"Tracking bar docked","Tracking bar detached","Dock tracking bar","Detach tracking bar",
+            "Tracking bar locked","Drag tracking bar")
+    end
+    section(L("Pet bar"),L("Your pet's actions: attack, follow, stay, its stances and abilities. Right click turns autocast on or off."))
+    settingToggle("petBar","Show pet bar",nil,HP.InvalidatePetBar)
+    local petBar=_G.HunterPilotPetBar
+    if HP.db.petBar and petBar then
+        dockSettings(petBar,"Pet bar docked","Pet bar detached","Dock pet bar","Detach pet bar","Pet bar locked","Drag pet bar")
+    end
+    section(L("Tracking warning"))
+    settingToggle("trackingWarning","Warn about the wrong tracking",
+        L("A short red warning in the middle of the screen when you attack a target and another tracking would fit."))
+    if HP.db.trackingWarning then
+        local seconds=HP.WarningSeconds()
+        row(fmt(L("Warning shows for %s s"),(("%.1f"):format(seconds):gsub("%.0$",""))),nil,{
+            button=L("Change"),action=function()
+                local times=HP.TrackingWarningTimes
+                local nextTime=times[1]
+                for index,value in ipairs(times) do
+                    if value==seconds then nextTime=times[index%#times+1] end
+                end
+                HP.db.trackingWarningTime=nextTime
+                HP.Render()
+            end,
+        })
+        local color=HP.WarningColor()
+        row(fmt(L("Warning colour: %s"),L(color[2])),L("Blue, yellow or white for red-green colour blindness."),{
+            button=L("Change"),action=function()
+                local colors=HP.TrackingWarningColors
+                for index,entry in ipairs(colors) do
+                    if entry==color then HP.db.trackingWarningColor=colors[index%#colors+1][1] end
+                end
+                local warningFrame=_G.HunterPilotTrackingWarning
+                if warningFrame and warningFrame:IsShown() then HP.ShowTrackingWarning(warningFrame.spell) end
+                HP.Render()
+            end,
+        })
+        row(L("Tracking warning"),nil,{button=L("Show test warning"),action=function() HP.ShowTrackingWarning(19883) end})
+    end
     section(L("Hunter alerts"))
     settingToggle("aspectBanner","Show aspect warning banner")
     row(L("Aspect warning banner"),L("Preview the banner and drag it when unlocked."),{
@@ -2008,7 +2182,11 @@ local function settingsPage()
         position(U.hud,"hudPosition","BOTTOM",0,178)
         if U.map then position(U.map,"mapPosition","CENTER",32,16) end
         position(U.aspectBanner,"aspectBannerPosition","CENTER",0,160)
-        for _,frame in ipairs({U.hud.combat,U.hud.hawks,U.hud.advisories}) do
+        local docks={U.hud.combat,U.hud.hawks,U.hud.advisories}
+        for _,name in ipairs({"HunterPilotTracking","HunterPilotPetBar"}) do
+            if _G[name] then docks[#docks+1]=_G[name] end
+        end
+        for _,frame in ipairs(docks) do
             local dock=frame.dock
             HP.db[dock.position]=nil
             if frame.detached then position(frame,dock.position,"CENTER",0,dock.fallback) end
@@ -2121,6 +2299,8 @@ function HP.Render()
     if U.mini then U.mini:SetShown(HP.db.minimap) end
     renderHUD(pet)
     HP.RefreshAspectBanner()
+    if HP.RefreshTrackingBar then HP.RefreshTrackingBar() end
+    if HP.RefreshPetBar then HP.RefreshPetBar() end
     if not U.window:IsShown() then return end
     if U.page~="settings" then for _,edit in pairs(U.ammoInputs) do edit:Hide() end end
     if U.lastPage~=U.page then

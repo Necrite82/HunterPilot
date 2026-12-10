@@ -1,7 +1,8 @@
 local _, HP = ...
 local Call, Number=HP.Call,HP.Number
 local swingType=Enum and Enum.PlayerSwingType
-local mainHand,ranged=swingType and swingType.MainHand or 0,swingType and swingType.Ranged or 2
+local mainHand,offHand,ranged=swingType and swingType.MainHand or 0,swingType and swingType.OffHand or 1,
+    swingType and swingType.Ranged or 2
 local timers={}
 local autoShot=false
 local moving
@@ -17,7 +18,7 @@ end
 function HP.RecordSwing(duration,kind)
     kind=Number(kind)
     if kind==nil then timers={};return end
-    if kind~=ranged and kind~=mainHand then return end
+    if kind~=ranged and kind~=mainHand and kind~=offHand then return end
     duration=Number(duration)
     if duration and duration>0 then
         local now=HP.Now()
@@ -70,6 +71,21 @@ function HP.MeleeTiming()
     if melee and melee.ends>now then return melee.ends-now,melee.duration end
 end
 
+function HP.OffhandTiming()
+    local swing=timers[offHand]
+    local now=HP.Now()
+    if swing and swing.ends>now then return swing.ends-now,swing.duration end
+end
+
+-- two one-handers: the off hand swings on its own timer
+function HP.DualWield()
+    local paperDoll=C_PaperDollInfo
+    local equipped=Call(paperDoll and paperDoll.OffhandHasWeapon)
+    if type(equipped)=="boolean" then return equipped end
+    local _,offSpeed=Call(UnitAttackSpeed,"player")
+    return (Number(offSpeed) or 0)>0
+end
+
 local function inRange(kind,spell)
     local native=C_SwingTimer and Call(C_SwingTimer.IsTargetWithinSwingRange,kind)
     if type(native)=="boolean" then return native end
@@ -80,13 +96,32 @@ local function inRange(kind,spell)
     if legacy==1 or legacy==0 then return legacy==1 end
 end
 
+local function spellInRange(spell)
+    if C_Spell and type(C_Spell.IsSpellInRange)=="function" then
+        return Call(C_Spell.IsSpellInRange,spell,"target")
+    end
+    local legacy=Call(IsSpellInRange,HP.SpellName(spell),"target")
+    if legacy==1 or legacy==0 then return legacy==1 end
+end
+
+-- Too close to shoot, too far to strike: a spell that reaches from 0 to
+-- 35 yards (Summon Hawk; Scatter Shot, Scare Beast) still reaches the target.
+local DEAD_ZONE_PROBES={1293241,19503,1513}
+local function inDeadZone()
+    for _,spell in ipairs(DEAD_ZONE_PROBES) do
+        if spellInRange(spell)==true then return true end
+    end
+    if Call(InCombatLockdown)~=true then return Call(CheckInteractDistance,"target",2)==true end
+    return false
+end
+
 function HP.CombatRange()
     if Call(UnitExists,"target")~=true or Call(UnitCanAttack,"player","target")~=true
         or Call(UnitIsDeadOrGhost,"target")==true then return end
     local shot=HP.AmmoStock() and inRange(ranged,75)
     local melee=inRange(mainHand,2974)==true
     local state=shot==true and "shot" or melee and "melee"
-        or shot==false and "out" or "unknown"
+        or shot==false and (inDeadZone() and "dead" or "out") or "unknown"
 
     local squared,checked=Call(UnitDistanceSquared,"target")
     squared=Number(squared)
@@ -105,6 +140,12 @@ function HP.CombatRange()
         end
     end
     local lower
+    if state=="dead" then
+        -- past the reach of a blow (5 yards), short of the shot's minimum
+        local info=Call(C_Spell and C_Spell.GetSpellInfo,75)
+        local minRange=type(info)=="table" and Number(info.minRange) or 8
+        return state,nil,5*metersPerYard,math.max(6,minRange)*metersPerYard,melee
+    end
     if state=="shot" then
         local info=Call(C_Spell and C_Spell.GetSpellInfo,75)
         if type(info)=="table" then
