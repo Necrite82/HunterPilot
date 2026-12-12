@@ -10,10 +10,17 @@ English · German
 ### 💬 Feedback, bugs & ideas
 Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub account needed. Or open an [issue on GitHub](https://github.com/Necrite82/HunterPilot/issues).
 
+## 🆕 New in 2.0
+- **New window in Blizzard's look:** four tabs below the window – Pet, Taming, Skills, Ranged – with their pages as red buttons in the header. Settings sit behind the gear, split into General, Pet food, HUD & bars and Alerts. The old dark window is still there as "Classic".
+- **Goal page:** training goal, pinned taming rank and dream pet on one page.
+- **"Rare only"** in the beast journal: 84 rare and rare elite beasts, combinable with level, zone and family.
+- **Bars that match your UI:** tracking bar and pet bar use your Masque skin, ElvUI's look or Blizzard's action buttons. Hunter info, combat bar, hawk timers and alerts follow along. Button spacing is adjustable.
+- **Wrong tracking warning** only with Improved Tracking (Survival) – without the talent the wrong tracking costs no damage.
+
 ## ✨ Features
 
 ### Beast journal
-- **Every tameable beast:** search by name, family, zone or ability rank – "only my zone", "only my level" and "only ranks I don't know yet" with one click.
+- **Every tameable beast:** search by name, family, zone or ability rank – "only my zone", "only my level", "only ranks I don't know yet" and "only rares" with one click.
 - **Where to find it:** known spawn points on a map, one click for a waypoint (Blizzard's or TomTom).
 - **What it teaches:** every taming rank, whether your hunter already knows it and whether your pet could use it – plus innate traits like a faster attack.
 - **Your own tames count:** HunterPilot records which skills a beast you tamed really brought along.
@@ -56,7 +63,7 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 ### Tracking bar
 - **Your target's creature type** – humanoid, beast, dragonkin… – and whether your tracking fits. The right one blinks green.
 - **Switch with one click,** also in combat. Find Herbs, Find Minerals and Find Treasure can sit on the left too.
-- **Wrong tracking?** When you attack a target and another tracking would fit, a short warning blinks in the middle of the screen – duration and colour are yours to choose (also for red-green colour blindness).
+- **Wrong tracking?** With Improved Tracking learned: when you attack a target and another tracking would fit, a short warning blinks in the middle of the screen – duration and colour are yours to choose (also for red-green colour blindness).
 
 ### Pet bar
 - **All ten pet actions:** attack, follow, stay, passive / defensive / aggressive and your pet's abilities, with cooldowns and autocast.
@@ -73,6 +80,7 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 | Command | What it does |
 |---|---|
 | `/hunterpilot` or `/hpilot` | Open or close HunterPilot |
+| `/hpilot goal`, `journal`, `skills`, `plan`, `ranged`, `craft`, `settings` … | Open a page directly |
 
 ## 📦 Requirements
 | Addon | | What for |
@@ -105,10 +113,17 @@ Deutsch · Englisch
 ### 💬 Feedback, Fehler & Ideen
 Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum – auch ohne GitHub-Konto. Oder als [Issue auf GitHub](https://github.com/Necrite82/HunterPilot/issues).
 
+## 🆕 Neu in 2.0
+- **Neues Fenster im Blizzard-Look:** vier Reiter unter dem Fenster – Begleiter, Zähmen, Fähigkeiten, Fernkampf – mit ihren Seiten als rote Knöpfe im Kopf. Die Einstellungen liegen hinter dem Zahnrad, aufgeteilt in Allgemein, Futter, HUD & Leisten und Hinweise. Das dunkle Fenster gibt es weiter als „Klassisch“.
+- **Ziel-Seite:** Lernziel, angeheftete Zähm-Bestie und Wunschbegleiter auf einer Seite.
+- **„Nur rare“** im Wildtier-Journal: 84 rare und rar-elite Wildtiere, kombinierbar mit Stufe, Zone und Familie.
+- **Leisten passend zu deiner Oberfläche:** Aufspür- und Begleiterleiste nutzen deinen Masque-Skin, den ElvUI-Look oder Blizzards Aktionsknöpfe. Jägerinfo, Kampfzeile, Falken-Timer und Hinweise ziehen mit. Der Knopfabstand ist einstellbar.
+- **Aufspür-Warnung** nur mit „Verbessertes Aufspüren“ (Überleben) – ohne das Talent kostet falsches Aufspüren keinen Schaden.
+
 ## ✨ Funktionen
 
 ### Wildtier-Journal
-- **Jedes zähmbare Wildtier:** Suche nach Name, Familie, Gebiet oder Fähigkeitsrang – „nur meine Zone“, „nur meine Stufe“ und „nur Ränge, die ich noch nicht kenne“ per Klick.
+- **Jedes zähmbare Wildtier:** Suche nach Name, Familie, Gebiet oder Fähigkeitsrang – „nur meine Zone“, „nur meine Stufe“, „nur Ränge, die ich noch nicht kenne“ und „nur rare“ per Klick.
 - **Wo es lebt:** bekannte Fundorte auf der Karte, ein Klick für den Wegpunkt (Blizzard oder TomTom).
 - **Was es beibringt:** jeder Zähmrang, ob dein Jäger ihn schon kennt und ob dein Begleiter ihn nutzen kann – dazu angeborene Eigenschaften wie schnellere Angriffe.
 - **Eigene Zähmungen zählen:** HunterPilot merkt sich, welche Fähigkeiten ein von dir gezähmtes Tier wirklich mitgebracht hat.
@@ -151,7 +166,7 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 ### Aufspür-Leiste
 - **Der Kreaturentyp deines Ziels** – Humanoid, Wildtier, Drachkin … – und ob dein Aufspüren passt. Das richtige blinkt grün.
 - **Mit einem Klick wechseln,** auch im Kampf. Kräuter-, Mineralien- und Schatzsuche können ganz links mit dabei sein.
-- **Falsches Aufspüren?** Greifst du ein Ziel an und ein anderes Aufspüren würde passen, blinkt kurz eine Warnung in der Bildschirmmitte – Dauer und Farbe wählst du selbst (auch bei Rot-Grün-Schwäche).
+- **Falsches Aufspüren?** Mit „Verbessertes Aufspüren“: Greifst du ein Ziel an und ein anderes Aufspüren würde passen, blinkt kurz eine Warnung in der Bildschirmmitte – Dauer und Farbe wählst du selbst (auch bei Rot-Grün-Schwäche).
 
 ### Begleiterleiste
 - **Alle zehn Tieraktionen:** Angreifen, Folgen, Bleiben, Passiv / Defensiv / Aggressiv und die Fähigkeiten deines Begleiters, mit Abklingzeiten und Autocast.
@@ -168,6 +183,7 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 | Befehl | Was er macht |
 |---|---|
 | `/hunterpilot` oder `/hpilot` | HunterPilot öffnen oder schließen |
+| `/hpilot ziel`, `journal`, `fähigkeiten`, `lernplan`, `fernkampf`, `herstellen`, `einstellungen` … | Seite direkt öffnen |
 
 ## 📦 Voraussetzungen
 | Addon | | Wofür |
