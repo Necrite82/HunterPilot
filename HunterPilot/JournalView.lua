@@ -120,7 +120,8 @@ local function showDetail(view,entry)
             return a.rank<b.rank
         end)
         view.name:SetText(entry.name)
-        view.meta:SetText(familyName(beast.family).." · "..beastLevel(beast))
+        view.meta:SetText(familyName(beast.family).." · "..beastLevel(beast)
+            ..(beast.class and (" · "..L(beast.class)) or ""))
         local speed,source=HP.JournalAttackSpeed(beast,entry.id)
         view.speed:SetText(speed and L("Attack speed after taming · %s"):format(HP.AttackSpeedText(speed,source))
             or L("Attack speed unconfirmed"))
@@ -187,7 +188,10 @@ local function drawList(view)
             button.name:SetText(entry.name)
             local speed=HP.AttackSpeed(entry.id,entry.beast)
             button.meta:SetText(familyName(entry.beast.family).." · "..beastLevel(entry.beast)
+                ..(entry.beast.class and (" · "..L(entry.beast.class)) or "")
                 ..(speed and (" · "..HP.AttackSpeedText(speed)) or ""))
+            -- rare beasts in the silver of their portrait dragon
+            if entry.beast.class then button.name:SetTextColor(.78,.85,1) else button.name:SetTextColor(1,1,1) end
             button.selected:SetShown(view.selection==entry.id)
             view.ui.highlight(button,view.selection==entry.id)
         end
@@ -211,7 +215,7 @@ function HP.RenderJournal(view,pet)
     local level=Number(Call(UnitLevel,"player"))
     local f=view.filters
     local key=table.concat({map or 0,level or 0,f.family or "",f.zone and 1 or 0,f.level and 1 or 0,
-        f.newRank and 1 or 0,f.fast and 1 or 0,HP.JournalDataRevision(),f.query or ""},"\31")
+        f.newRank and 1 or 0,f.fast and 1 or 0,f.rare and 1 or 0,HP.JournalDataRevision(),f.query or ""},"\31")
     if key~=view.searchKey then
         view.results=HP.JournalFind(f,map,level)
         view.searchKey=key
@@ -233,8 +237,8 @@ end
 
 local function appendFilters(view,family,ui)
     local filters={
-        {"zone","In my zone",100}, {"level","At my level",96}, {"newRank","Unconfirmed hunter ranks",162},
-        {"fast","Fastest",74},
+        {"zone","In my zone",92}, {"level","At my level",90}, {"newRank","Unconfirmed hunter ranks",140},
+        {"fast","Fastest",70}, {"rare","Rare only",64},
     }
     local x=0
     for _,definition in ipairs(filters) do
@@ -249,7 +253,6 @@ local function appendFilters(view,family,ui)
         view.filterButtons[key]=option
         x=x+width+6
     end
-    family:SetPoint("TOPLEFT",view,"TOPLEFT",x,-34)
 end
 
 function HP.CreateJournalView(parent,width,ui)
@@ -260,7 +263,8 @@ function HP.CreateJournalView(parent,width,ui)
     view.filters,view.list,view.detailRows,view.filterButtons,view.offset={},{},{},{},0
     local searchBox=ui.surface("Frame",view)
     searchBox:SetPoint("TOPLEFT")
-    searchBox:SetSize(width-162,29)
+    -- the family choice sits up here, the row below is full of filter buttons
+    searchBox:SetSize(width-298,29)
     local search=CreateFrame("EditBox",nil,searchBox)
     view.search=search
     search:SetPoint("TOPLEFT",searchBox,"TOPLEFT",8,-2)
@@ -268,7 +272,7 @@ function HP.CreateJournalView(parent,width,ui)
     search:SetAutoFocus(false)
     search:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
     search:SetMaxLetters(80)
-    local placeholder=ui.font(searchBox,"GameFontDisableSmall",9,7,width-169)
+    local placeholder=ui.font(searchBox,"GameFontDisableSmall",9,7,width-305)
     placeholder:SetText(L("Search beasts, zones or ranks"))
     search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
@@ -307,7 +311,7 @@ function HP.CreateJournalView(parent,width,ui)
     local family
     if MenuUtil then
         family=CreateFrame("DropdownButton",nil,view,"WowStyle1DropdownTemplate")
-        family:SetSize(width-456,24)
+        family:SetSize(130,26)
         family:SetDefaultText(L("All families"))
         family:SetupMenu(function(_,root)
             root:CreateRadio(L("All families"),function() return view.filters.family==nil end,function() chooseFamily(nil) end)
@@ -317,13 +321,14 @@ function HP.CreateJournalView(parent,width,ui)
         end)
     else
         local index=0
-        family=ui.button(view,width-456,24,L("All families"),function(self)
+        family=ui.button(view,130,26,L("All families"),function(self)
             index=(index+1)%(#families+1)
             chooseFamily(families[index])
             self:SetText(index==0 and L("All families") or familyName(families[index]))
         end)
     end
     view.family=family
+    family:SetPoint("TOPLEFT",searchBox,"TOPRIGHT",6,-1)
     appendFilters(view,family,ui)
     local list=ui.surface("Frame",view)
     list:SetSize(207,378)
@@ -336,6 +341,9 @@ function HP.CreateJournalView(parent,width,ui)
             drawList(view)
             showDetail(view,self.entry)
         end)
+        -- list entries stay plain panels, also in the Blizzard layout
+        button.plain=true
+        if button.red then HP.RedButton(button,false) end
         button:SetPoint("TOPLEFT",list,"TOPLEFT",6,-6-(i-1)*rowHeight)
         button.name=ui.font(button,"GameFontHighlightSmall",8,5,179)
         button.name:SetWordWrap(false)

@@ -320,6 +320,28 @@ local de = {
         "Kurze rote Warnung in der Bildschirmmitte, wenn du ein Ziel angreifst und ein anderes Aufspüren passen würde.",
     ["Warning shows for %s s"]="Warnung %s Sek. lang zeigen", ["Change"]="Ändern", ["Tracking warning"]="Aufspür-Warnung", ["Show test warning"]="Probe zeigen",
     ["Pet bar"]="Begleiterleiste", ["Show pet bar"]="Begleiterleiste anzeigen",
+    ["Improved Tracking is learned: the warning is active."]="Verbessertes Aufspüren ist geskillt: die Warnung ist aktiv.",
+    ["Only with Improved Tracking (Survival): without the talent the wrong tracking costs no damage."]=
+        "Nur mit Verbessertes Aufspüren (Überleben): ohne das Talent kostet falsches Aufspüren keinen Schaden.",
+    ["Crafting and quiver"]="Herstellen & Köcher",
+    ["No craftable ammo known for you"]="Keine herstellbare Munition für dich bekannt",
+    ["Your goals"]="Deine Ziele", ["Work from top to bottom: the HUD always shows the next step."]=
+        "Von oben nach unten abarbeiten: das HUD zeigt immer den nächsten Schritt.",
+    ["Commands: /hpilot pet, goal, catchup, journal, roles, skills, plan, ranged, craft, settings"]=
+        "Befehle: /hpilot begleiter, ziel, aufholen, journal, empfehlungen, fähigkeiten, lernplan, fernkampf, herstellen, einstellungen",
+    ["Button spacing · %d px"]="Knopfabstand · %d px",
+    ["Space between the buttons of the tracking bar and the pet bar."]="Abstand zwischen den Knöpfen von Aufspür- und Begleiterleiste.",
+    ["Rare only"]="Nur rare", ["Rare"]="Rar", ["Rare Elite"]="Rar-Elite",
+    ["Taming"]="Zähmen", ["Overview"]="Übersicht", ["Ammo and crafting"]="Munition und Herstellen",
+    ["General"]="Allgemein", ["Pet food"]="Futter", ["HUD and bars"]="HUD & Leisten", ["Alerts"]="Hinweise",
+    ["Window layout"]="Fensterlayout", ["Use classic layout"]="Klassisch", ["Use Blizzard layout"]="Blizzard-Stil",
+    ["Blizzard frame with tabs below the window."]="Blizzard-Rahmen mit Reitern unter dem Fenster.",
+    ["Dark window with the page list on the left."]="Dunkles Fenster mit Seitenliste links.",
+    ["Bar look"]="Aussehen der Leisten", ["Button look"]="Knopfstil", ["Blizzard"]="Blizzard", ["Compact"]="Kompakt",
+    ["How the tracking bar and the pet bar draw their buttons."]="Wie Aufspür- und Begleiterleiste ihre Knöpfe zeichnen.",
+    ["Found: %s"]="Erkannt: %s", ["Looks like Blizzard's action bars."]="Sieht aus wie Blizzards Aktionsleisten.",
+    ["The dark HunterPilot buttons."]="Die dunklen HunterPilot-Knöpfe.",
+    ["The new look shows after a reload."]="Der neue Stil erscheint nach einem Neuladen.", ["Reload"]="Neu laden",
     ["Your pet's actions: attack, follow, stay, its stances and abilities. Right click turns autocast on or off."]=
         "Die Aktionen deines Begleiters: Angreifen, Folgen, Bleiben, Haltungen und Fähigkeiten. Rechtsklick schaltet Autocast ein oder aus.",
     ["Pet bar docked"]="Begleiterleiste angedockt", ["Pet bar detached"]="Begleiterleiste frei platziert",

@@ -67,6 +67,7 @@ function methods:SetSize(w,h)
 end
 function methods:SetWidth(w) self.width=w end
 function methods:GetWidth() return self.width end
+function methods:GetParent() return self.parent end
 function methods:SetHeight(h) self.height=h end
 function methods:GetHeight() return self.height end
 function methods:SetTexture(file) self.file=file end
@@ -181,7 +182,7 @@ local handler=frames[#frames].scripts.OnEvent
 handler(nil,"PLAYER_LOGIN")
 assert(not HunterPilotWindow and not unitPostCall,"Only hunters get the UI and wild beast tooltips")
 hunter=true
-HunterPilotDB={ammoHUD=false,ammoPosition={"CENTER","CENTER",25,25}}
+HunterPilotDB={ammoHUD=false,ammoPosition={"CENTER","CENTER",25,25},layout="classic"}
 handler(nil,"PLAYER_LOGIN")
 assert(HunterPilotWindow and HunterPilotHUD:IsShown() and HunterPilotMinimap:IsShown())
 assert(HunterPilotCombatHUD.distance.fontStyle=="OUTLINE" and HunterPilotHUD.ammo.stock.fontStyle=="OUTLINE"
@@ -1635,6 +1636,11 @@ do
         active=1494
         HP.db.trackingWarning=true
         HP.CheckTrackingWarning()
+        assert(not _G.HunterPilotTrackingWarning,"Without Improved Tracking there is no warning")
+        assert(bar.shown,"The bar stays without the talent")
+        UnitGUID=function() return "Creature-0-1-2-3-100-T" end
+        known[24293]=true
+        HP.CheckTrackingWarning()
         local warning=_G.HunterPilotTrackingWarning
         assert(warning and warning.shown and warning.text.text:find("^Falsches Aufspüren!"),"Wrong tracking warns")
         assert(warning.text.textColor[1]==1 and warning.text.textColor[3]<.5,"Red by default")
@@ -1712,6 +1718,103 @@ do
     HP.db.petBarDetached=false
     HP.RefreshPetBar()
     GetPetActionInfo,InCombatLockdown=savedInfo,savedCombat
+end
+
+do
+    local skin,button=HP.Skin,HunterPilotPetBarButton1
+    assert(skin.Mode()=="blizzard","Without Masque or ElvUI the bars copy Blizzard's buttons")
+    assert(button.normal and button.checked and button.glow,"Blizzard frame, checked and glow art")
+    skin.State(button,"active")
+    assert(button.checked.shown and not button.glow.shown,"The active stance looks checked")
+    skin.State(button,"wanted",.5)
+    assert(button.glow.shown and not button.checked.shown,"The wanted tracking glows")
+    skin.State(button,nil)
+    assert(not button.checked.shown and not button.glow.shown and not button.autocast.shown,"Plain state clears all marks")
+    HP.db.barStyle="compact"
+    assert(skin.NeedsReload(),"Another look asks for a reload")
+    HP.db.barStyle="auto"
+    assert(not skin.NeedsReload(),"Automatic still finds Blizzard")
+    local savedStub=LibStub
+    LibStub=function(name) if name=="Masque" then return {} end end
+    assert(skin.Detect()=="masque" and skin.NeedsReload(),"Masque is found once it is installed")
+    LibStub=savedStub
+    assert(HunterPilotHUD.hpPanel=="panel" and HunterPilotCombatHUD.hpPanel=="inner" and not HunterPilotHawkHUD.hpPanel,"HUD follows the look, combat bar and hawks sit inside it")
+    HP.db.barGap=10
+    HP.InvalidatePetBar()
+    assert(HunterPilotPetBarButton2.anchor[4]==5+30+10,"The button spacing can be changed")
+    HP.db.barGap=nil
+    HP.InvalidatePetBar()
+    assert(HunterPilotPetBarButton2.anchor[4]==5+30+4,"Default spacing suits the look")
+    HP.db.barStyle="nonsense"
+    assert(skin.Setting()=="auto","Unknown settings fall back to automatic")
+    HP.db.barStyle=nil
+end
+
+do
+    -- the Blizzard layout: tabs below the window, page buttons in the header, settings behind the gear
+    local function visibleButton(text)
+        for _,f in ipairs(frames) do
+            if f.text==text and f:IsVisible() and f.scripts.OnClick then return f end
+        end
+    end
+    HP.db.layout=nil
+    HP.Open("pet")
+    local window=HunterPilotWindow
+    assert(window.width==626,"The new layout drops the side list")
+    local titleDrag
+    for _,f in ipairs(frames) do if f.scripts.OnDragStart and f.parent and f.parent.parent==window and f.anchor and f.anchor[5]==22 then titleDrag=f end end
+    assert(titleDrag,"The title bar above the window moves it")
+    assert(HunterPilotAreaTab1 and HunterPilotAreaTab4 and HunterPilotAreaTab1.text=="Begleiter","Four tabs below the window")
+    assert(visibleButton("Übersicht") and visibleButton("Aufholguide"),"The pet tab lists its pages")
+    assert(visibleButton("Übersicht").red,"Header buttons use Blizzard's red buttons")
+    HunterPilotAreaTab3.scripts.OnClick(HunterPilotAreaTab3)
+    assert(visibleButton("Nächste Ränge") and visibleButton("Lernplan"),"Skills shows its views as header buttons")
+    assert(visibleButton("Lernhilfe") and visibleButton("Zauberbuch"),"Help and spellbook stay as switches")
+    visibleButton("Lernplan").scripts.OnClick(visibleButton("Lernplan"))
+    assert(not visibleButton("Lernhilfe"),"The plan has no help switch")
+    HunterPilotAreaTab1.scripts.OnClick(HunterPilotAreaTab1)
+    HunterPilotAreaTab3.scripts.OnClick(HunterPilotAreaTab3)
+    assert(visibleButton("Lernplan").redPressed,"A tab remembers its last page")
+    SlashCmdList.HUNTERPILOT("fernkampf")
+    assert(visibleButton("Munition") and visibleButton("Munition").redPressed,"/hpilot fernkampf opens the ammo page")
+    SlashCmdList.HUNTERPILOT("herstellen")
+    assert(visibleButton("Herstellen & Köcher").redPressed,"Crafting has its own page")
+    SlashCmdList.HUNTERPILOT("ziel")
+    local goalButton
+    for _,f in ipairs(frames) do if f.text=="Ziel" and f.red and f:IsVisible() then goalButton=f end end
+    assert(goalButton and goalButton.redPressed,"/hpilot ziel opens the goal page")
+    SlashCmdList.HUNTERPILOT("lernplan")
+    assert(visibleButton("Lernplan").redPressed,"/hpilot lernplan opens the plan")
+    local printed
+    local savedPrint=print
+    print=function(text) printed=text end
+    SlashCmdList.HUNTERPILOT("quatsch")
+    print=savedPrint
+    assert(printed and printed:find("/hpilot",1,true),"Unknown words list the commands")
+    HP.Open("settings")
+    assert(visibleButton("Allgemein") and visibleButton("HUD & Leisten"),"Settings are split into parts")
+    assert(not rowByTitle("Warnen ab dieser Schusszahl"),"Only one part at a time")
+    visibleButton("HUD & Leisten").scripts.OnClick(visibleButton("HUD & Leisten"))
+    assert(rowByTitle("Warnen ab dieser Schusszahl"),"The HUD part has the ammo settings")
+    visibleButton("Hinweise").scripts.OnClick(visibleButton("Hinweise"))
+    for _,f in ipairs(frames) do
+        if f.template=="InputBoxTemplate" then assert(not f:IsVisible(),"Ammo boxes leave with their part") end
+    end
+    visibleButton("Allgemein").scripts.OnClick(visibleButton("Allgemein"))
+    local layout=assert(rowByTitle("Fensterlayout"),"The layout can be switched")
+    layout.control.scripts.OnClick(layout.control)
+    assert(HP.db.layout=="classic" and window.width==780,"Back to the classic window")
+    assert(not visibleButton("Übersicht") and not HunterPilotAreaTab1:IsVisible(),"Classic hides tabs and header buttons")
+    HP.db.layout="classic"
+    HP.Open("pet")
+end
+
+do
+    local rares=HP.JournalFind({rare=true})
+    assert(#rares>=60,"Rare beasts come with the data")
+    for _,entry in ipairs(rares) do assert(entry.beast.class,"Only rare beasts with the rare filter") end
+    local wolves=HP.JournalFind({rare=true,family="Wolf"})
+    assert(#wolves>0 and #wolves<#rares,"Rare and family filters combine")
 end
 
 print("PASS: TOC, HUD, pet goals, XP journal, stable snapshots, maps and hunter alerts")

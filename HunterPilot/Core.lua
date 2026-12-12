@@ -104,7 +104,7 @@ local function initialize()
     for _, event in ipairs(refreshEvents) do pcall(events.RegisterEvent,events,event) end
     SLASH_HUNTERPILOT1="/hunterpilot"
     SLASH_HUNTERPILOT2="/hpilot"
-    SlashCmdList.HUNTERPILOT=function() HP.Toggle() end
+    SlashCmdList.HUNTERPILOT=function(message) HP.Slash(message) end
     readJournalPet=true
     HP.ObserveAspect()
     HP.ObserveTargetAuras()
