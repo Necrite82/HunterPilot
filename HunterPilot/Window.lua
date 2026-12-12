@@ -17,9 +17,21 @@ local function tint(object, color)
     object:SetTextColor(color[1],color[2],color[3])
 end
 
+-- the dark blue-grey turned into a warm brown, for Blizzard's frame
+function HP.Warm(color)
+    if color[3]>color[1] then return {color[3],color[2],color[1]} end
+    return color
+end
+
 local function shade(frame, color)
-    frame:SetBackdropColor(color[1],color[2],color[3],1)
+    if frame.hpPanel then HP.Skin.PaintPanel(frame,color);return end
     local border=palette.border
+    local alpha=1
+    if U.wow then
+        if frame.inWindow==nil then frame.inWindow=HP.InWindow(frame) end
+        if frame.inWindow then color,border,alpha=HP.Warm(color),HP.Warm(border),.88 end
+    end
+    frame:SetBackdropColor(color[1],color[2],color[3],alpha)
     frame:SetBackdropBorderColor(border[1],border[2],border[3],1)
 end
 
@@ -56,15 +68,79 @@ local function button(parent, width, height, text, action)
     btn:SetText(text)
     btn:RegisterForClicks("LeftButtonUp")
     btn:SetScript("OnClick",action)
-    btn:SetScript("OnEnter",function(self) shade(self,palette.raised) end)
-    btn:SetScript("OnLeave",function(self) shade(self,self.restingColor or palette.panel) end)
+    btn:SetScript("OnEnter",function(self) if not self.red then shade(self,palette.raised) end end)
+    btn:SetScript("OnLeave",function(self) if not self.red then shade(self,self.restingColor or palette.panel) end end)
+    U.buttons=U.buttons or {}
+    U.buttons[#U.buttons+1]=btn
+    if U.wow and HP.InWindow(btn) then HP.RedButton(btn,true) end
     return btn
+end
+
+-- Blizzard's red panel button, drawn in three parts so it stretches to any width.
+local RED="Interface\\Buttons\\UI-Panel-Button-"
+local RED_PARTS={{0,.09375},{.09375,.53125},{.53125,.625}}
+
+function HP.InWindow(frame)
+    local parent=frame
+    while parent do
+        if parent==U.window then return true end
+        parent=parent.GetParent and parent:GetParent() or nil
+    end
+    return false
+end
+
+function HP.RedButton(btn,on,pressed)
+    if on and not btn.redParts then
+        local parts={}
+        for i=1,3 do parts[i]=btn:CreateTexture(nil,"BACKGROUND",nil,1) end
+        parts[1]:SetPoint("TOPLEFT",btn,"TOPLEFT");parts[1]:SetPoint("BOTTOMLEFT",btn,"BOTTOMLEFT");parts[1]:SetWidth(12)
+        parts[3]:SetPoint("TOPRIGHT",btn,"TOPRIGHT");parts[3]:SetPoint("BOTTOMRIGHT",btn,"BOTTOMRIGHT");parts[3]:SetWidth(12)
+        parts[2]:SetPoint("TOPLEFT",parts[1],"TOPRIGHT");parts[2]:SetPoint("BOTTOMRIGHT",parts[3],"BOTTOMLEFT")
+        btn.redParts=parts
+        local glow=btn:CreateTexture(nil,"HIGHLIGHT")
+        glow:SetAllPoints(btn)
+        glow:SetTexture(RED.."Highlight")
+        glow:SetTexCoord(0,.625,0,.6875)
+        glow:SetBlendMode("ADD")
+        btn.redGlow=glow
+    end
+    if not btn.redParts then return end
+    btn.red=on or nil
+    btn.redPressed=pressed or nil
+    local file=RED..(pressed and "Down" or "Up")
+    for i,part in ipairs(btn.redParts) do
+        part:SetTexture(file)
+        part:SetTexCoord(RED_PARTS[i][1],RED_PARTS[i][2],0,.6875)
+        part:SetShown(on and true or false)
+    end
+    btn.redGlow:SetShown(on and true or false)
+    if on then
+        btn:SetBackdropColor(0,0,0,0)
+        btn:SetBackdropBorderColor(0,0,0,0)
+    else
+        shade(btn,btn.restingColor or palette.panel)
+    end
 end
 
 local function highlight(btn, active)
     btn.restingColor=active and palette.raised or palette.panel
+    if btn.red then
+        HP.RedButton(btn,true,false)
+        if active then btn:GetFontString():SetTextColor(1,1,1) else tint(btn:GetFontString(),palette.gold) end
+        return
+    end
     shade(btn,btn.restingColor)
     tint(btn:GetFontString(),active and palette.gold or palette.muted)
+end
+
+-- a page button in the header: pressed when its page is open
+local function segment(btn, active)
+    if btn.red then
+        HP.RedButton(btn,true,active)
+        if active then btn:GetFontString():SetTextColor(1,1,1) else tint(btn:GetFontString(),palette.gold) end
+    else
+        highlight(btn,active)
+    end
 end
 
 local function bar(parent,width)
@@ -75,6 +151,9 @@ local function bar(parent,width)
     local background=track:CreateTexture(nil,"BACKGROUND")
     background:SetAllPoints()
     background:SetColorTexture(.22,.25,.29,1)
+    track.background=background
+    U.statusBars=U.statusBars or {}
+    U.statusBars[#U.statusBars+1]=track
     return track
 end
 
@@ -311,11 +390,16 @@ local function isDockedAndShown(line)
     return not line.detached and line:IsShown()
 end
 
-local function resizeHUD(hud)
-    if not hud.ammoY or HP.Call(InCombatLockdown)==true then return end
+local function resizeHUD(hud,force)
+    if not hud.ammoY or (not force and HP.Call(InCombatLockdown)==true) then return end
     local height=hud.ammoY+(hud.ammo:IsShown() and 30 or 9)
-    if isDockedAndShown(hud.combat) then height=height+hud.combat:GetHeight()+2 end
-    if isDockedAndShown(hud.hawks) then height=height+3+hud.hawks:GetHeight() end
+    local reserve=U.reserveCombat
+    if isDockedAndShown(hud.combat) or (reserve and HP.db.combatHUD and not hud.combat.detached) then
+        height=height+hud.combat:GetHeight()+2
+    end
+    if isDockedAndShown(hud.hawks) or (reserve and HP.db.hawkTimers and not hud.hawks.detached and HP.KnowsHawks()) then
+        height=height+3+hud.hawks:GetHeight()
+    end
     if hud.layoutHeight~=height then
         hud.layoutHeight=height
         hud:SetHeight(height)
@@ -594,9 +678,12 @@ local function newHawkHUD(hud)
         local art=track:CreateTexture(nil,"ARTWORK")
         art:SetSize(15,15);art:SetPoint("LEFT",track,"LEFT",4,0)
         art:SetTexture("Interface\\Icons\\Ability_Hunter_Pet_Owl")
-        track.label=font(track,"GameFontHighlightSmall",23,5,62)
-        track.time=font(track,"GameFontHighlightSmall",84,5,46)
+        track.label=font(track,"GameFontHighlightSmall",23,5,46)
+        track.label:SetWordWrap(false)
+        -- "ca. 17 Sek." needs the room, and must stay on one line
+        track.time=font(track,"GameFontHighlightSmall",68,5,63)
         track.time:SetJustifyH("RIGHT")
+        track.time:SetWordWrap(false)
         line.bars[i]=track
     end
     line:Hide()
@@ -868,7 +955,7 @@ local function journalView()
         U.journal=HP.CreateJournalView(U.window,U.contentWidth,{surface=surface,font=font,button=button,
             highlight=highlight,tooltip=tooltip,hideTooltip=hideTooltip,icon=icon})
         U.journal:ClearAllPoints()
-        U.journal:SetPoint("TOPLEFT",U.window,"TOPLEFT",SIDE+12,-65)
+        U.journal:SetPoint("TOPLEFT",U.window,"TOPLEFT",U.contentLeft or SIDE+12,-(U.contentTop or 65))
     end
     return U.journal
 end
@@ -886,6 +973,263 @@ function HP.Toggle()
     if U.window:IsShown() then U.window:Hide() else HP.Open() end
 end
 
+----------------------------------------------------------------------
+-- The window in Blizzard's look: four tabs below the frame, the pages of
+-- the open tab as red buttons in the header, settings behind the gear.
+-- The old layout with the side bar stays available in the settings.
+----------------------------------------------------------------------
+
+local AREAS={
+    {key="pet",label="Pet",subs={{"Overview","pet"},{"Goal","wish"},{"Catch-up guide","catchup"}}},
+    {key="tame",label="Taming",subs={{"Beast journal","journal"},{"Pet recommendations","roles"}}},
+    {key="skills",label="Skills",subs={{"Next ranks","training","next"},{"All ranks","training","all"},
+        {"Training plan","training","plan"}}},
+    {key="ranged",label="Ranged",subs={{"Ammo","ranged","ammo"},{"Crafting and quiver","ranged","craft"}}},
+}
+local SETTINGS={{"General","general"},{"Pet food","food"},{"HUD and bars","hud"},{"Alerts","alerts"}}
+local WOW_W,HEADER=626,80
+
+function HP.WowLayout()
+    return HP.db.layout~="classic"
+end
+
+local function skillView()
+    if U.trainingPlan then return "plan" end
+    return U.allRanks and "all" or "next"
+end
+
+local function viewOf(page)
+    if page=="training" then return skillView() end
+    if page=="ranged" then return U.rangedView or "ammo" end
+end
+
+local function subActive(sub)
+    if U.page~=sub[2] then return false end
+    return not sub[3] or sub[3]==viewOf(sub[2])
+end
+
+local function areaFor()
+    for _,area in ipairs(AREAS) do
+        for _,sub in ipairs(area.subs) do
+            if subActive(sub) then return area end
+        end
+    end
+end
+
+local function openSub(sub)
+    if sub[2]=="ranged" then
+        U.rangedView=sub[3]
+    elseif sub[3] then
+        U.trainingPlan=sub[3]=="plan"
+        U.allRanks=sub[3]=="all"
+        U.useActivePlan=nil
+        U.skill=nil
+    end
+    HP.Open(sub[2])
+end
+
+function HP.OpenArea(key)
+    for _,area in ipairs(AREAS) do
+        if area.key==key then
+            local last=U.areaPage and U.areaPage[key]
+            local target=area.subs[1]
+            for _,sub in ipairs(area.subs) do
+                if sub[1]==last then target=sub end
+            end
+            openSub(target)
+        end
+    end
+end
+
+-- /hpilot <page>: German and English words for the pages
+local SLASH={
+    pet="pet",begleiter="pet",ziel="wish",goal="wish",wunsch="wish",wish="wish",aufholen="catchup",catchup="catchup",
+    journal="journal",zaehmen="journal",["zähmen"]="journal",tame="journal",empfehlungen="roles",roles="roles",
+    ["fähigkeiten"]="skills",faehigkeiten="skills",skills="skills",plan="plan",lernplan="plan",
+    fernkampf="ranged",ranged="ranged",munition="ranged",ammo="ranged",herstellen="craft",craft="craft",
+    einstellungen="settings",settings="settings",optionen="settings",options="settings",config="settings",
+}
+
+function HP.Slash(message)
+    local word=HP.Text(message) and message:lower():match("^%s*(%S+)")
+    if not word then HP.Toggle();return end
+    local target=SLASH[word]
+    if not target then
+        print("|cffefd08aHunterPilot|r "..L("Commands: /hpilot pet, goal, catchup, journal, roles, skills, plan, ranged, craft, settings"))
+        return
+    end
+    if target=="skills" then HP.OpenArea("skills")
+    elseif target=="plan" then openSub({"Training plan","training","plan"})
+    elseif target=="ranged" or target=="craft" then openSub({"","ranged",target=="craft" and "craft" or "ammo"})
+    else HP.Open(target) end
+end
+
+local function headerButton(index)
+    U.headerButtons=U.headerButtons or {}
+    local btn=U.headerButtons[index]
+    if not btn then
+        btn=button(U.window,100,24,"",function(self) if self.run then self.run() end end)
+        U.headerButtons[index]=btn
+    end
+    return btn
+end
+
+local function wowFrame()
+    local frame=U.window
+    if U.rock then return end
+    U.rock=frame:CreateTexture(nil,"BACKGROUND",nil,-7)
+    U.rock:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock","REPEAT","REPEAT")
+    if U.rock.SetHorizTile then U.rock:SetHorizTile(true);U.rock:SetVertTile(true) end
+    U.rock:SetPoint("TOPLEFT",frame,"TOPLEFT",2,20)
+    U.rock:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-2,2)
+    U.metal=CreateFrame("Frame",nil,frame)
+    U.metal:SetPoint("TOPLEFT",frame,"TOPLEFT",0,22)
+    U.metal:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",0,0)
+    U.metal:SetFrameLevel((frame:GetFrameLevel() or 1)+40)
+    if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+        pcall(NineSliceUtil.ApplyLayoutByName,U.metal,"ButtonFrameTemplateNoPortrait")
+    end
+    U.wowTitle=U.metal:CreateFontString(nil,"OVERLAY","GameFontNormal")
+    U.wowTitle:SetPoint("TOP",U.metal,"TOP",0,-5)
+    U.wowTitle:SetText("HunterPilot")
+    -- the title bar sits above the window itself: dragging it moves the window
+    local titleBar=CreateFrame("Frame",nil,U.metal)
+    titleBar:SetPoint("TOPLEFT",frame,"TOPLEFT",0,22)
+    titleBar:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-26,22)
+    titleBar:SetHeight(22)
+    titleBar:EnableMouse(true)
+    titleBar:RegisterForDrag("LeftButton")
+    titleBar:SetScript("OnDragStart",function() frame:GetScript("OnDragStart")(frame) end)
+    titleBar:SetScript("OnDragStop",function() frame:GetScript("OnDragStop")(frame) end)
+    U.titleBar=titleBar
+    local ok,close=pcall(CreateFrame,"Button",nil,U.metal,"UIPanelCloseButton")
+    if ok and close then
+        close:SetPoint("TOPRIGHT",frame,"TOPRIGHT",3,24)
+        close:SetScript("OnClick",function() frame:Hide() end)
+        U.wowClose=close
+    end
+    U.logo=frame:CreateTexture(nil,"ARTWORK")
+    U.logo:SetSize(28,28)
+    U.logo:SetPoint("TOPLEFT",frame,"TOPLEFT",14,-8)
+    U.logo:SetTexture(icon)
+    U.tabs={}
+    for index,area in ipairs(AREAS) do
+        local made,tab=pcall(CreateFrame,"Button","HunterPilotAreaTab"..index,frame,"PanelTabButtonTemplate")
+        if not made or not tab then tab=button(frame,110,30,"",nil);tab.fallback=true end
+        tab:SetText(L(area.label))
+        if not tab.fallback and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize,tab,0) end
+        tab:SetScript("OnClick",function() HP.OpenArea(area.key) end)
+        tab.area=area.key
+        U.tabs[index]=tab
+    end
+    U.gear=button(frame,26,24,"",function()
+        if U.page=="settings" then HP.OpenArea(U.area or "pet") else HP.Open("settings") end
+    end)
+    U.gear:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-14,-10)
+    U.gear.art=U.gear:CreateTexture(nil,"OVERLAY")
+    U.gear.art:SetSize(16,16)
+    U.gear.art:SetPoint("CENTER")
+    U.gear.art:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+    U.gear:SetScript("OnEnter",function(self) tooltip(self,{title=L("Settings")}) end)
+    U.gear:SetScript("OnLeave",hideTooltip)
+end
+
+local function placeContent(left,top)
+    U.scroll:ClearAllPoints()
+    U.scroll:SetPoint("TOPLEFT",U.window,"TOPLEFT",left,-top)
+    U.scroll:SetPoint("BOTTOMRIGHT",U.window,"BOTTOMRIGHT",-32,12)
+    if U.journal then
+        U.journal:ClearAllPoints()
+        U.journal:SetPoint("TOPLEFT",U.window,"TOPLEFT",left,-top)
+    end
+    U.contentLeft,U.contentTop=left,top
+end
+
+local function applyLayout()
+    local wow=HP.WowLayout()
+    if U.wow==wow then return end
+    U.wow=wow
+    local frame=U.window
+    if wow then wowFrame() end
+    if U.rock then
+        U.rock:SetShown(wow);U.metal:SetShown(wow);U.logo:SetShown(wow);U.gear:SetShown(wow)
+        for _,tab in ipairs(U.tabs) do tab:SetShown(wow) end
+    end
+    U.side:SetShown(not wow)
+    U.close:SetShown(not (wow and U.wowClose))
+    if wow then frame:SetBackdropColor(0,0,0,0);frame:SetBackdropBorderColor(0,0,0,0) else shade(frame,palette.window) end
+    frame:SetWidth(wow and WOW_W or W)
+    if frame.SetClampRectInsets then frame:SetClampRectInsets(0,0,wow and 22 or 0,wow and -32 or 0) end
+    U.title:ClearAllPoints();U.sub:ClearAllPoints()
+    if wow then
+        U.title:SetPoint("TOPLEFT",frame,"TOPLEFT",50,-9)
+        U.sub:SetPoint("TOPLEFT",frame,"TOPLEFT",50,-27)
+        placeContent(16,HEADER)
+    else
+        U.title:SetPoint("TOPLEFT",frame,"TOPLEFT",SIDE+15,-14)
+        U.sub:SetPoint("TOPLEFT",frame,"TOPLEFT",SIDE+15,-39)
+        placeContent(SIDE+12,65)
+    end
+    for _,btn in ipairs(U.buttons or {}) do
+        if HP.InWindow(btn) and btn~=U.close and not btn.plain then
+            if wow then HP.RedButton(btn,true,btn.redPressed) elseif btn.red then HP.RedButton(btn,false) end
+        end
+    end
+    if not wow and U.headerButtons then for _,btn in ipairs(U.headerButtons) do btn:Hide() end end
+end
+
+local function renderChrome()
+    if not U.wow then return end
+    local settings=U.page=="settings"
+    local area=not settings and areaFor()
+    if area then U.area=area.key end
+    local x=12
+    for index,tab in ipairs(U.tabs) do
+        tab:ClearAllPoints()
+        tab:SetPoint("TOPLEFT",U.window,"BOTTOMLEFT",x,2)
+        local on=area and tab.area==area.key
+        if tab.fallback then segment(tab,on)
+        elseif on and PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab,tab)
+        elseif PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab,tab) end
+        x=x+(tab:GetWidth() or 110)-2
+    end
+    segment(U.gear,settings)
+    for _,btn in ipairs(U.headerButtons or {}) do btn:Hide() end
+    local list={}
+    if settings then
+        for _,entry in ipairs(SETTINGS) do
+            list[#list+1]={label=entry[1],on=(U.settingsTab or "general")==entry[2],
+                run=function() U.settingsTab=entry[2];HP.Render() end}
+        end
+    elseif area then
+        for _,sub in ipairs(area.subs) do
+            list[#list+1]={label=sub[1],on=subActive(sub),run=function() openSub(sub) end}
+            if subActive(sub) then
+                U.areaPage=U.areaPage or {}
+                U.areaPage[area.key]=sub[1]
+            end
+        end
+    end
+    -- one page alone needs no button
+    if #list<2 then list={} end
+    local bx=16
+    for index,entry in ipairs(list) do
+        local btn=headerButton(index)
+        btn.run=entry.run
+        btn:SetText(L(entry.label))
+        local label=btn:GetFontString()
+        local width=label and label.GetStringWidth and label:GetStringWidth() or 0
+        if type(width)~="number" or width<=0 then width=#L(entry.label)*6 end
+        width=math.max(80,math.floor(width+30))
+        btn:SetWidth(width)
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT",U.window,"TOPLEFT",bx,-48)
+        bx=bx+width+4
+        segment(btn,entry.on)
+        btn:Show()
+    end
+end
+
 function HP.CreateUI()
     U.page="pet"
     local frame=surface("Frame",UIParent,"HunterPilotWindow")
@@ -901,6 +1245,7 @@ function HP.CreateUI()
     end)
 
     local side=surface("Frame",frame)
+    U.side=side
     side:SetPoint("TOPLEFT");side:SetPoint("BOTTOMLEFT");side:SetWidth(SIDE);shade(side,palette.side)
     local emblem=side:CreateTexture(nil,"ARTWORK")
     emblem:SetTexture(icon);emblem:SetSize(32,32);emblem:SetPoint("TOPLEFT",side,"TOPLEFT",9,-8)
@@ -920,6 +1265,7 @@ function HP.CreateUI()
     version:SetText(HP.version)
     local close=button(frame,30,26,"×",function() frame:Hide() end)
     close:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-10,-10)
+    U.close=close
     U.title=font(frame,"GameFontNormalLarge",SIDE+15,14,W-SIDE-65)
     tint(U.title,palette.gold)
     U.sub=font(frame,"GameFontHighlightSmall",SIDE+15,39,W-SIDE-65)
@@ -1193,6 +1539,22 @@ function HP.CreateUI()
     U.aspectBanner=newAspectBanner()
     -- (the pet's name, health and focus keep the game's own font)
     for _,frame in ipairs({hud.ammo,hud.combat,hud.hawks,hud.advisories,U.aspectBanner}) do crisp(frame) end
+    local hudBars={}
+    for _,track in ipairs(U.statusBars or {}) do
+        if not HP.InWindow(track) then hudBars[#hudBars+1]=track end
+    end
+    -- the combat bar and the hawk timers live inside the HUD: no frame of their own
+    HP.Skin.HUD({hud,hud.advisories,U.aspectBanner},{hud.wish,hud.food,ammo.vendor},hudBars,{hud.combat})
+
+    -- In combat the HUD cannot grow: the secure pet and tracking bars hang on
+    -- it. So it makes room for the combat bar and the hawks when a fight starts.
+    local guard=CreateFrame("Frame")
+    guard:RegisterEvent("PLAYER_REGEN_DISABLED")
+    guard:RegisterEvent("PLAYER_REGEN_ENABLED")
+    guard:SetScript("OnEvent",function(_,event)
+        U.reserveCombat=event=="PLAYER_REGEN_DISABLED"
+        pcall(resizeHUD,hud,true)
+    end)
 
     local driver=CreateFrame("Frame",nil,UIParent)
     local animationElapsed,rangeElapsed=0,0
@@ -1232,8 +1594,10 @@ local function row(title,detail,options)
     local btn=U.rows[U.used]
     if not btn then
         btn=surface("Button",U.body)
-        btn.title=font(btn,"GameFontHighlight",10,8,U.contentWidth-20)
-        btn.detail=font(btn,"GameFontHighlightSmall",10,27,U.contentWidth-20)
+        btn.title=font(btn,"GameFontHighlight",10,10,U.contentWidth-20)
+        btn.detail=font(btn,"GameFontHighlightSmall",10,29,U.contentWidth-20)
+        -- a little air between wrapped lines, the texts read less cramped
+        btn.detail:SetSpacing(3)
         tint(btn.detail,palette.muted)
         btn:RegisterForClicks("LeftButtonUp","RightButtonUp")
         btn:SetScript("OnClick",function(self,mouse)
@@ -1256,9 +1620,9 @@ local function row(title,detail,options)
     tint(btn.detail,options.detailColor or palette.muted)
     btn.detail:ClearAllPoints()
     local titleHeight=math.max(15,btn.title:GetStringHeight() or 0)
-    btn.detail:SetPoint("TOPLEFT",btn,"TOPLEFT",10,-(titleHeight+12))
-    local detailHeight=detail and detail~="" and math.max(13,btn.detail:GetStringHeight() or 0) or 0
-    local height=titleHeight+detailHeight+20
+    btn.detail:SetPoint("TOPLEFT",btn,"TOPLEFT",10,-(titleHeight+15))
+    local detailHeight=detail and detail~="" and math.max(13,btn.detail:GetStringHeight() or 0)+3 or 0
+    local height=titleHeight+detailHeight+24
 
     if options.values then
         if not btn.values then btn.values={} end
@@ -1270,18 +1634,19 @@ local function row(title,detail,options)
                     label=font(btn,"GameFontDisableSmall",0,0,columnWidth),
                     value=font(btn,"GameFontHighlightSmall",0,0,columnWidth),
                 }
+                btn.values[i].value:SetSpacing(3)
             end
             local label,value=btn.values[i].label,btn.values[i].value
             local x=10+(i-1)*(columnWidth+12)
             label:ClearAllPoints();label:SetPoint("TOPLEFT",btn,"TOPLEFT",x,-height)
             label:SetWidth(columnWidth);label:SetText(field[1]);label:Show()
             local labelHeight=math.max(13,label:GetStringHeight() or 0)
-            value:ClearAllPoints();value:SetPoint("TOPLEFT",btn,"TOPLEFT",x,-height-labelHeight-3)
+            value:ClearAllPoints();value:SetPoint("TOPLEFT",btn,"TOPLEFT",x,-height-labelHeight-5)
             value:SetWidth(columnWidth);value:SetText(field[2]);value:Show()
             tint(value,field[3] or {1,1,1})
-            fieldHeight=math.max(fieldHeight,labelHeight+3+math.max(13,value:GetStringHeight() or 0))
+            fieldHeight=math.max(fieldHeight,labelHeight+5+math.max(13,value:GetStringHeight() or 0))
         end
-        height=height+fieldHeight+10
+        height=height+fieldHeight+14
     elseif btn.values then
         for _,field in ipairs(btn.values) do field.label:Hide();field.value:Hide() end
     end
@@ -1290,6 +1655,8 @@ local function row(title,detail,options)
         btn.progress=btn.progress or bar(btn,U.contentWidth-20)
         btn.progress:ClearAllPoints();btn.progress:SetPoint("TOPLEFT",btn,"TOPLEFT",10,-height)
         barValue(btn.progress,options.progress)
+        local ground=U.wow and HP.Warm({.22,.25,.29}) or {.22,.25,.29}
+        btn.progress.background:SetColorTexture(ground[1],ground[2],ground[3],1)
         btn.progress:Show()
         height=height+16
     elseif btn.progress then btn.progress:Hide() end
@@ -1518,7 +1885,26 @@ local function rankList(ranks)
     return #names>0 and table.concat(names,"\n") or "—"
 end
 
+local petGoalRow
+
+-- In the new layout the goal page gathers everything you are working
+-- towards: the training goal, a pinned taming rank and the dream pet.
+local function goalChain(pet)
+    local training=HP.PetGoalStep(pet)
+    local taming=HP.db.tameTracking and type(HP.db.tameRank)=="table" and HP.db.tameRank
+    if not training and not taming then return end
+    section(L("Your goals"),L("Work from top to bottom: the HUD always shows the next step."))
+    if training then petGoalRow(pet) end
+    if taming then
+        row(L("Pinned taming rank"),HP.Text(taming.title),{
+            button=L("Unpin taming rank"),action=function() HP.db.tameRank=nil;HP.Render() end,
+        })
+    end
+    section(L("My dream pet"))
+end
+
 local function wishPage(pet)
+    if U.wow then goalChain(pet) end
     local project=HP.db.wishPet
     local candidate=HP.WishCandidate()
     if candidate and (not project or candidate.creatureID~=project.creatureID) then
@@ -1673,7 +2059,7 @@ local function planPage(pet)
     end
 end
 
-local function petGoalRow(pet)
+function petGoalRow(pet)
     local goal,rank,step,spot=HP.PetGoalStep(pet)
     if not goal then return end
     local title=rank and HP.GoalTitle(goal,rank) or L("Training goal")
@@ -1706,7 +2092,8 @@ local function skillsPage(pet)
                 if i==3 then U.trainingHelp=not U.trainingHelp
                 elseif i==4 then U.showBook=not U.showBook
                 elseif i~=5 then U.allRanks=i==2;U.skill=nil end
-                U.trainingPlan=i==5 and not U.trainingPlan
+                -- in the new layout the header buttons switch the views, these two only toggle
+                if not U.wow or i==5 then U.trainingPlan=i==5 and not U.trainingPlan end
                 U.useActivePlan=nil
                 U.scroll:SetVerticalScroll(0)
                 HP.Render()
@@ -1717,10 +2104,19 @@ local function skillsPage(pet)
     end
     for i,b in ipairs(U.skillButtons) do
         local active=(i==1 and not U.allRanks) or (i==2 and U.allRanks) or (i==3 and U.trainingHelp) or (i==4 and U.showBook)
-        highlight(b,(U.trainingPlan and i==5) or (not U.trainingPlan and active))
-        b:Show()
+        b:ClearAllPoints()
+        if U.wow then
+            -- views are header buttons now; help and spellbook stay as switches
+            b:SetPoint("TOPLEFT",U.body,"TOPLEFT",(i-3)*116,0)
+            b:SetShown((i==3 or i==4) and not U.trainingPlan)
+            segment(b,active)
+        else
+            b:SetPoint("TOPLEFT",U.body,"TOPLEFT",(i-1)*116,0)
+            highlight(b,(U.trainingPlan and i==5) or (not U.trainingPlan and active))
+            b:Show()
+        end
     end
-    U.y=36
+    U.y=(U.wow and U.trainingPlan) and 0 or 36
     petGoalRow(pet)
     local tamingGoal=HP.db.tameRank
     if HP.db.tameTracking and type(tamingGoal)=="table" then
@@ -1923,7 +2319,20 @@ local function rangedPage()
         row(setup.loading and L("Unknown ranged data") or L("Equip a bow, crossbow or gun to compare ammo."))
         return
     end
+    -- the new layout splits the page: ammo first, bags and crafting on their own
+    local craftOnly=U.wow and U.rangedView=="craft"
+    local ammoOnly=U.wow and not craftOnly
     local weapon=HP.ItemName(setup.weapon,L("Weapon"))
+    if craftOnly then
+        gearLine(L("Equipped bag"),setup.bag,setup.kind=="arrow" and L("No matching quiver equipped") or L("No matching ammo pouch equipped"),true)
+        if setup.ownedBag and (not setup.bag or setup.ownedBag.id~=setup.bag.id) then
+            gearLine(L("Better bag in your bags"),setup.ownedBag,nil,true)
+        end
+        gearLine(L(setup.kind=="arrow" and "Quiver upgrade" or "Ammo pouch upgrade"),setup.bagUpgrade,L("No known upgrade"),true)
+        if #setup.crafted==0 then row(L("No craftable ammo known for you")) end
+        for _, item in ipairs(setup.crafted) do craftingLine(item) end
+        return
+    end
     row(L("Weapon").." · "..weapon,L(setup.kind=="arrow" and "Arrows" or "Bullets"),
         {tip={item=setup.weapon,title=weapon}})
     local absent=setup.kind=="arrow" and L("No matching quiver equipped") or L("No matching ammo pouch equipped")
@@ -1945,6 +2354,12 @@ local function rangedPage()
         row(title,offer,{button=L("Show on map"),action=function() HP.ShowMap(spot,spot.name) end})
     end
     showRefill(setup.refill or setup.equipped or setup.owned)
+    if ammoOnly then
+        gearLine(L("Best known ammo at your level"),setup.best,L("No known upgrade"))
+        gearLine(L("Next ammo tier"),setup.next,L("No known upgrade"))
+        row(L("Ammo damage and bag speed are shown separately. Item requirements can still depend on the source."))
+        return
+    end
     gearLine(L("Equipped bag"),setup.bag,absent,true)
     if setup.ownedBag and (not setup.bag or setup.ownedBag.id~=setup.bag.id) then
         gearLine(L("Better bag in your bags"),setup.ownedBag,nil,true)
@@ -2026,9 +2441,30 @@ local function ammoAmountSetting(key,title,detail)
     edit:SetFrameLevel(owner:GetFrameLevel()+3)
     if not edit:HasFocus() then edit:SetText(tostring(HP.db[key])) end
     edit:Show()
+    U.ammoUsed[key]=true
 end
 
-local function settingsPage()
+local function generalSettings()
+    for _, item in ipairs({{"hud","Show hunter info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
+        {"portraitMood","Color companion portrait by happiness"},{"ammoStrip","Show ammo on HUD"},
+        {"petGoalHUD","Show training goal on HUD"},
+        {"beastTooltips","Show taming abilities in tooltips"},{"recordOwnTames","Record my tames locally"}}) do
+        settingToggle(item[1],item[2])
+    end
+end
+
+local function layoutSetting()
+    local wow=HP.WowLayout()
+    row(L("Window layout"),L(wow and "Blizzard frame with tabs below the window." or "Dark window with the page list on the left."),{
+        button=L(wow and "Use classic layout" or "Use Blizzard layout"),action=function()
+            HP.db.layout=wow and "classic" or "wow"
+            if U.page=="settings" then U.settingsTab="general" end
+            HP.Render()
+        end,
+    })
+end
+
+local function foodSettings()
     local food=HP.db.petFood and HP.ItemName(HP.db.petFood)
     local care=U.hud.care
     local current=care and care.food
@@ -2064,12 +2500,9 @@ local function settingsPage()
             HP.db.petFood=nil;HP.Render()
         end}) end
     end
-    for _, item in ipairs({{"hud","Show hunter info"},{"lockHUD","Lock HUD position"},{"minimap","Show Minimap button"},
-        {"portraitMood","Color companion portrait by happiness"},{"ammoStrip","Show ammo on HUD"},
-        {"petGoalHUD","Show training goal on HUD"},
-        {"beastTooltips","Show taming abilities in tooltips"},{"recordOwnTames","Record my tames locally"}}) do
-        settingToggle(item[1],item[2])
-    end
+end
+
+local function hudSettings()
     section(L("Ammo"))
     ammoAmountSetting("ammoWarnAt","Warn at this ammo count","The ammo bar shows time and a vendor shortcut at this count.")
     ammoAmountSetting("ammoRefillGoal","Refill to this ammo count","Enter the desired number of rounds and press Enter.")
@@ -2097,6 +2530,40 @@ local function settingsPage()
         dockSettings(U.hud.hawks,"Hawk timers docked","Hawk timers detached","Dock combat bar","Detach combat bar",
             "Hawk timers locked","Drag hawk timers")
     end
+    section(L("Bar look"),L("How the tracking bar and the pet bar draw their buttons."))
+    local skin=HP.Skin
+    local current=skin.Setting()
+    local styleName,nextStyle
+    for index,entry in ipairs(skin.Styles) do
+        if entry[1]==current then
+            styleName=L(entry[2])
+            nextStyle=skin.Styles[index%#skin.Styles+1][1]
+        end
+    end
+    local found={masque="Masque",elvui="ElvUI",blizzard="Blizzard"}
+    local styleDetail=current=="auto" and fmt(L("Found: %s"),found[skin.Detect()])
+        or current=="blizzard" and L("Looks like Blizzard's action bars.") or L("The dark HunterPilot buttons.")
+    row(L("Button look"),styleDetail,{button=styleName,action=function()
+        HP.db.barStyle=nextStyle
+        HP.Render()
+    end})
+    local gap=skin.Gap()
+    row(fmt(L("Button spacing · %d px"),gap),L("Space between the buttons of the tracking bar and the pet bar."),{
+        button=L("Change"),action=function()
+            if HP.Call(InCombatLockdown)==true then return end
+            local nextGap=HP.BarGaps[1]
+            for index,value in ipairs(HP.BarGaps) do
+                if value==gap then nextGap=HP.BarGaps[index%#HP.BarGaps+1] end
+            end
+            HP.db.barGap=nextGap
+            HP.InvalidatePetBar()
+            HP.InvalidateTracking()
+            HP.Render()
+        end,
+    })
+    if skin.NeedsReload() then
+        row(L("The new look shows after a reload."),nil,{button=L("Reload"),action=function() HP.Call(ReloadUI) end})
+    end
     section(L("Tracking bar"),L("Shows your target's creature type and the matching tracking. Click a symbol to switch, also in combat."))
     settingToggle("trackingBar","Show tracking bar",nil,HP.RefreshTrackingBar)
     local tracking=_G.HunterPilotTracking
@@ -2111,9 +2578,14 @@ local function settingsPage()
     if HP.db.petBar and petBar then
         dockSettings(petBar,"Pet bar docked","Pet bar detached","Dock pet bar","Detach pet bar","Pet bar locked","Drag pet bar")
     end
+end
+
+local function alertSettings()
     section(L("Tracking warning"))
     settingToggle("trackingWarning","Warn about the wrong tracking",
-        L("A short red warning in the middle of the screen when you attack a target and another tracking would fit."))
+        L("A short red warning in the middle of the screen when you attack a target and another tracking would fit.")
+        .."\n"..L(HP.HasTrackingTalent() and "Improved Tracking is learned: the warning is active."
+            or "Only with Improved Tracking (Survival): without the talent the wrong tracking costs no damage."))
     if HP.db.trackingWarning then
         local seconds=HP.WarningSeconds()
         row(fmt(L("Warning shows for %s s"),(("%.1f"):format(seconds):gsub("%.0$",""))),nil,{
@@ -2175,6 +2647,9 @@ local function settingsPage()
             end
         end
     end
+end
+
+local function resetPositions()
     row(L("Reset window positions"),nil,{action=function()
         if HP.Call(InCombatLockdown)==true then return end
         HP.db.windowPosition,HP.db.hudPosition,HP.db.mapPosition,HP.db.aspectBannerPosition=nil,nil,nil,nil
@@ -2192,6 +2667,18 @@ local function settingsPage()
             if frame.detached then position(frame,dock.position,"CENTER",0,dock.fallback) end
         end
     end})
+end
+
+local function settingsPage()
+    if not U.wow then
+        foodSettings();generalSettings();hudSettings();alertSettings();layoutSetting();resetPositions()
+        return
+    end
+    local part=U.settingsTab or "general"
+    if part=="food" then foodSettings()
+    elseif part=="hud" then hudSettings()
+    elseif part=="alerts" then alertSettings()
+    else generalSettings();layoutSetting();resetPositions() end
 end
 
 local function renderHUD(pet)
@@ -2302,7 +2789,9 @@ function HP.Render()
     if HP.RefreshTrackingBar then HP.RefreshTrackingBar() end
     if HP.RefreshPetBar then HP.RefreshPetBar() end
     if not U.window:IsShown() then return end
-    if U.page~="settings" then for _,edit in pairs(U.ammoInputs) do edit:Hide() end end
+    applyLayout()
+    renderChrome()
+    U.ammoUsed={}
     if U.lastPage~=U.page then
         U.scroll:SetVerticalScroll(0);U.lastPage=U.page
     end
@@ -2311,6 +2800,12 @@ function HP.Render()
         U.nav[page[1]].selected:SetShown(active)
         highlight(U.nav[page[1]],active)
         if active then U.title:SetText(L(page[2])) end
+    end
+    if U.wow then
+        local area=U.page~="settings" and areaFor()
+        for _,entry in ipairs(AREAS) do
+            if area==entry then U.title:SetText(L(entry.label)) end
+        end
     end
     U.sub:SetText(pet and (pet.name..(pet.level and (" · "..fmt(L("Pet level %d"),pet.level)) or "")) or L("No active pet"))
     local journal=U.page=="journal"
@@ -2338,5 +2833,9 @@ function HP.Render()
     elseif U.page=="settings" then settingsPage()
     else petPage(pet) end
     for i=U.used+1,#U.rows do U.rows[i]:Hide() end
+    -- the ammo boxes belong to one part of the settings only
+    for key,edit in pairs(U.ammoInputs) do
+        if not U.ammoUsed[key] then edit:Hide() end
+    end
     U.body:SetHeight(math.max(30,U.y))
 end

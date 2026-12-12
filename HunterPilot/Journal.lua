@@ -91,6 +91,7 @@ function HP.JournalFind(filters, playerMap, playerLevel)
     local function consider(id, beast)
         if ref.excludedBeasts[id] or not beast.name then return end
         if filters.family and beast.family~=filters.family then return end
+        if filters.rare and not beast.class then return end
         local maps = journalMaps(beast, observed[id])
         local here = playerMap~=nil and maps[playerMap]==true
         if filters.zone and not here then return end

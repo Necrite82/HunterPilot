@@ -102,7 +102,7 @@ def main():
     alphabet = re.search(r'PACK_ALPHABET = "([^"]+)"', read("TSL", "src/data.lua"))[1]
     blocked = set(map(int, re.findall(r"\[(\d+)\]", block(tsl, "Addon.TameableHidden = {", "}"))))
     blocked.update(map(int, re.findall(r"\[(\d+)\]", block(tsl, "Addon.TameableUntamables = {", "\n}"))))
-    tsl_count = 0
+    tsl_count, rare = 0, {}
     for line in block(tsl, "Addon.TameableNPCs = {", "\n}").splitlines():
         row = re.match(r'\s*\[(\d+)\] = \{ name = "([^"]+)", family = "([^"]+)"', line)
         if not row:
@@ -117,6 +117,9 @@ def main():
             ids.append(int(only_map[1]))
         spots = locations(tsl_locations(maps[1], alphabet)) if maps else []
         merge_beast(beasts, npc, row[2], row[3], int(level[1]) if level else 0, ids, spots)
+        rank = re.search(r'\bclass = "(Rare(?: Elite)?)"', line)
+        if rank:
+            rare[npc] = rank[1]
         if minimum and 0 < int(minimum[1]) <= beasts[npc]["level"]:
             beasts[npc]["minLevel"] = int(minimum[1])
         tsl_count += 1
@@ -248,6 +251,8 @@ def main():
     for npc, data in beasts.items():
         if npc in trait:
             data["trait"] = trait[npc]
+        if npc in rare:
+            data["class"] = rare[npc]
         data["taming"] = ("observed" if npc in confirmed else "listed" if npc in reported
                           else "empty" if npc in empty else "disputed" if npc in conflicting_empty else "unknown")
     coverage = {name: len(values) for name, values in (("npc_variants", beasts), ("with_abilities", reported),

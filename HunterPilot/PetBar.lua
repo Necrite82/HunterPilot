@@ -5,7 +5,7 @@ local Call, Number, L = HP.Call, HP.Number, HP.L
 -- and its abilities. Left click uses them, right click turns autocast on or off.
 local SLOTS=NUM_PET_ACTION_SLOTS or 10
 local EXTRA=6 -- abilities from the pet's spellbook that have no place on the bar
-local SIZE,GAP,PAD,SEPARATOR=26,3,5,9
+local SIZE,GAP,PAD,SEPARATOR=26,3,5,9 -- size and gap follow the button look
 local bar,buttons,extras,layoutPending
 local events=CreateFrame("Frame")
 
@@ -73,8 +73,14 @@ local function layout()
     if locked() then layoutPending=true;return end
     layoutPending=false
     if bar:GetScale()~=scale() then bar:SetScale(scale()) end
+    GAP=HP.Skin.Gap()
+    for slot,btn in ipairs(buttons) do
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT",bar,"TOPLEFT",PAD+(slot-1)*(SIZE+GAP),-PAD)
+    end
     local unlocked=HP.Style.layoutDock(bar)
     bar.grip:SetShown(unlocked)
+    HP.Skin.Bar(bar,unlocked)
     local visibility=not enabled() and "hide" or unlocked and "show" or "[@pet,exists,nodead] show; hide"
     if bar.visibility~=visibility then
         bar.visibility=visibility
@@ -109,22 +115,16 @@ local function layout()
     bar:SetWidth(width)
 end
 
-local function tint(btn,color,alpha)
-    btn:SetBackdropBorderColor(color[1],color[2],color[3],alpha or 1)
-end
-
 local function updateExtra(btn)
     local entry=btn.entry
     if not entry then return end
-    local palette=HP.Style.palette
     btn.icon:SetTexture(entry.icon)
     btn.name=entry.name
     local allowed,autocast=Call(C_Spell and C_Spell.GetSpellAutoCast,entry.spell)
     local usable=Call(C_Spell and C_Spell.IsSpellUsable,entry.spell)
     btn.icon:SetDesaturated(usable==false)
     btn.icon:SetAlpha(usable==false and .5 or 1)
-    if autocast then tint(btn,palette.green) elseif allowed then tint(btn,palette.green,.35) else tint(btn,palette.border) end
-    btn.autocast:SetShown(autocast==true)
+    HP.Skin.State(btn,autocast and "autocast" or allowed and "allowed" or nil)
     local ok,info=pcall(C_Spell.GetSpellCooldown,entry.spell)
     if not ok or type(info)~="table"
         or not pcall(btn.cooldown.SetCooldown,btn.cooldown,info.startTime or 0,info.duration or 0) then
@@ -133,7 +133,6 @@ local function updateExtra(btn)
 end
 
 local function updateButton(btn)
-    local palette=HP.Style.palette
     local name,texture,isToken,isActive,allowed,autocast=Call(GetPetActionInfo,btn.slot)
     if isToken and type(texture)=="string" then texture=_G[texture] or texture end
     btn.icon:SetTexture(texture)
@@ -142,16 +141,7 @@ local function updateButton(btn)
     local usable=Call(GetPetActionSlotUsable,btn.slot)
     btn.icon:SetDesaturated(texture~=nil and usable==false)
     btn.icon:SetAlpha(usable==false and .5 or 1)
-    if isActive then
-        tint(btn,palette.gold)
-    elseif autocast then
-        tint(btn,palette.green)
-    elseif allowed then
-        tint(btn,palette.green,.35)
-    else
-        tint(btn,palette.border)
-    end
-    btn.autocast:SetShown(autocast==true)
+    HP.Skin.State(btn,isActive and "active" or autocast and "autocast" or allowed and "allowed" or nil)
     local ok,start,duration=pcall(GetPetActionCooldown,btn.slot)
     if not ok or not pcall(btn.cooldown.SetCooldown,btn.cooldown,start or 0,duration or 0) then
         btn.cooldown:Hide()
@@ -165,9 +155,10 @@ end
 
 function HP.RefreshPetBar()
     if not bar then return end
-    if not locked() and (layoutPending or bar.enabledFor~=(enabled() and true or false)
+    if not locked() and (layoutPending or bar.gap~=HP.Skin.Gap() or bar.enabledFor~=(enabled() and true or false)
         or bar.detached~=HP.db.petBarDetached or bar.unlocked~=(HP.db.petBarDetached and not HP.db.lockPetBar)) then
         bar.enabledFor=enabled() and true or false
+        bar.gap=HP.Skin.Gap()
         layout()
     end
     for _,btn in ipairs(buttons) do updateButton(btn) end
@@ -177,10 +168,11 @@ end
 function HP.CreatePetBar()
     if bar then return end
     local style=HP.Style
+    SIZE,GAP=HP.Skin.Metrics()
     bar=style.surface("Frame",UIParent,"HunterPilotPetBar")
     bar:SetSize(PAD*2+SLOTS*SIZE+(SLOTS-1)*GAP,SIZE+PAD*2)
     bar:SetFrameStrata("MEDIUM")
-    bar:SetBackdropColor(.075,.085,.105,.92)
+    HP.Skin.Bar(bar)
     bar:SetScale(scale())
     style.installDock(bar,{detached="petBarDetached",locked="lockPetBar",position="petBarPosition",
         point="BOTTOM",anchor=style.hud(),relative="TOP",x=0,y=4,fallback=-60})
@@ -198,8 +190,6 @@ function HP.CreatePetBar()
     local function newButton(name)
         local btn=CreateFrame("Button",name,bar,"SecureActionButtonTemplate,BackdropTemplate")
         btn:SetSize(SIZE,SIZE)
-        btn:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=2})
-        btn:SetBackdropColor(0,0,0,.45)
         btn:RegisterForClicks("LeftButtonUp","RightButtonUp")
         btn:SetAttribute("useOnKeyDown",false)
         btn.icon=btn:CreateTexture(nil,"ARTWORK")
@@ -208,13 +198,7 @@ function HP.CreatePetBar()
         btn.icon:SetTexCoord(.08,.92,.08,.92)
         btn.cooldown=CreateFrame("Cooldown",nil,btn,"CooldownFrameTemplate")
         btn.cooldown:SetAllPoints(btn.icon)
-        -- a small green corner: autocast is on
-        btn.autocast=btn:CreateTexture(nil,"OVERLAY")
-        btn.autocast:SetSize(7,7)
-        btn.autocast:SetPoint("BOTTOMRIGHT",-2,2)
-        btn.autocast:SetColorTexture(.55,.85,.67,1)
-        btn.autocast:Hide()
-        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square","ADD")
+        HP.Skin.Button(btn,"Pet bar")
         btn:SetScript("OnEnter",function(self)
             if not GameTooltip then return end
             GameTooltip:SetOwner(self,"ANCHOR_TOP")

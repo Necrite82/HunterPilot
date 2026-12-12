@@ -58,6 +58,10 @@ function HP.RecordHawkCast(spell, castGUID)
     return true
 end
 
+function HP.KnowsHawks()
+    return Call(IsPlayerSpell,hawkSummon)==true or Call(IsSpellKnown,hawkSummon)==true
+end
+
 function HP.ResetHawks()
     activeHawks,lastHawkCast,lastHawkGUID={},nil,nil
 end

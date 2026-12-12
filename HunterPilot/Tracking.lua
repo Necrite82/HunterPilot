@@ -60,10 +60,6 @@ function HP.TrackingFor(typeID)
     return entry and knownSpell(entry[1]) and entry[1] or nil
 end
 
-local function tint(border,color,alpha)
-    border:SetBackdropBorderColor(color[1],color[2],color[3],alpha or 1)
-end
-
 local function enabled()
     return HP.db.trackingBar and (HP.db.trackingDetached or HP.db.hud)
 end
@@ -79,8 +75,11 @@ local function layout()
     if locked() then layoutPending=true;return end
     layoutPending=false
     if bar:GetScale()~=scale() then bar:SetScale(scale()) end
+    GAP=HP.Skin.Gap()+1
+    bar.gap=HP.Skin.Gap()
     local unlocked=HP.Style.layoutDock(bar)
     bar.grip:SetShown(unlocked)
+    HP.Skin.Bar(bar,unlocked)
     local shown=0
     for _,btn in ipairs(buttons) do
         local known=knownSpell(btn.spell) and (not btn.gathering or HP.db.trackingGathering)
@@ -104,7 +103,7 @@ end
 
 function HP.RefreshTrackingBar()
     if not bar then return end
-    if not locked() and (layoutPending or bar.shownFor~=(enabled() and true or false)
+    if not locked() and (layoutPending or bar.gap~=HP.Skin.Gap() or bar.shownFor~=(enabled() and true or false)
         or bar.detached~=HP.db.trackingDetached or bar.unlocked~=(HP.db.trackingDetached and not HP.db.lockTracking)) then
         layout()
     end
@@ -137,15 +136,8 @@ function HP.RefreshTrackingBar()
         local on,best=btn.spell==active,btn.spell==wanted
         btn.icon:SetDesaturated(not on and not best)
         btn.icon:SetAlpha((on or best) and 1 or .55)
-        if best and on then
-            tint(btn,style.palette.green)
-        elseif best then
-            tint(btn,style.palette.green,.5+.5*math.abs(math.sin(HP.Now()*4)))
-        elseif on then
-            tint(btn,style.palette.gold)
-        else
-            tint(btn,style.palette.border)
-        end
+        local state=best and on and "both" or best and "wanted" or on and "active" or nil
+        HP.Skin.State(btn,state,math.abs(math.sin(HP.Now()*4)))
     end
     local pulsing=wanted and wanted~=active
     bar:SetScript("OnUpdate",pulsing and function(self,elapsed)
@@ -217,10 +209,23 @@ function HP.ShowTrackingWarning(spell)
     warning:Show()
 end
 
+-- Improved Tracking (Survival, first row) and the two later versions of it:
+-- only then does the right tracking add damage, and only then is a wrong
+-- one worth a warning.
+HP.TrackingTalents={24293,456341,457324}
+
+function HP.HasTrackingTalent()
+    local auras=C_UnitAuras
+    for _,spell in ipairs(HP.TrackingTalents) do
+        if knownSpell(spell) or Call(auras and auras.GetPlayerAuraBySpellID,spell) then return true end
+    end
+    return false
+end
+
 -- the first time you fight a target: is the matching tracking on?
 function HP.CheckTrackingWarning()
     if warning and warning:IsShown() and warning.spell and HP.ActiveTracking()==warning.spell then warning:Hide() end
-    if not HP.db.trackingWarning then return end
+    if not HP.db.trackingWarning or not HP.HasTrackingTalent() then return end
     if Call(UnitAffectingCombat,"player")~=true or Call(UnitCanAttack,"player","target")~=true then return end
     local guid=HP.Text(Call(UnitGUID,"target")) or "target"
     if warned[guid] then return end
@@ -234,10 +239,12 @@ end
 function HP.CreateTrackingBar()
     if bar then return end
     local style=HP.Style
+    SIZE,GAP=HP.Skin.Metrics()
+    GAP=HP.Skin.Gap()+1
     bar=style.surface("Frame",UIParent,"HunterPilotTracking")
     bar:SetSize(150,HEAD+SIZE+PAD)
     bar:SetFrameStrata("MEDIUM")
-    bar:SetBackdropColor(.075,.085,.105,.92)
+    HP.Skin.Bar(bar)
     bar:SetScale(scale())
     style.installDock(bar,{detached="trackingDetached",locked="lockTracking",position="trackingPosition",
         point="TOP",anchor=style.hud(),relative="BOTTOM",x=0,y=-4,fallback=-200})
@@ -266,7 +273,6 @@ function HP.CreateTrackingBar()
     for _,entry in ipairs(HP.TrackingSpells) do
         local btn=CreateFrame("Button",nil,bar,"SecureActionButtonTemplate,BackdropTemplate")
         btn:SetSize(SIZE,SIZE)
-        btn:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=2})
         btn:RegisterForClicks("LeftButtonUp")
         btn:SetAttribute("useOnKeyDown",false)
         btn:SetAttribute("type","spell")
@@ -277,7 +283,7 @@ function HP.CreateTrackingBar()
         btn.icon:SetPoint("BOTTOMRIGHT",-2,2)
         btn.icon:SetTexCoord(.08,.92,.08,.92)
         btn.icon:SetTexture(Call(C_Spell and C_Spell.GetSpellTexture,entry[1]) or 136243)
-        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square","ADD")
+        HP.Skin.Button(btn,"Tracking bar")
         btn:SetScript("OnEnter",function(self)
             if not GameTooltip then return end
             GameTooltip:SetOwner(self,"ANCHOR_TOP")
@@ -295,7 +301,7 @@ function HP.CreateTrackingBar()
     layout()
 
     for _,event in ipairs({"PLAYER_TARGET_CHANGED","UNIT_AURA","MINIMAP_UPDATE_TRACKING","SPELLS_CHANGED",
-        "LEARNED_SPELL_IN_SKILL_LINE","PLAYER_REGEN_ENABLED","PLAYER_REGEN_DISABLED","UNIT_COMBAT"}) do
+        "LEARNED_SPELL_IN_SKILL_LINE","CHARACTER_POINTS_CHANGED","PLAYER_TALENT_UPDATE","PLAYER_REGEN_ENABLED","PLAYER_REGEN_DISABLED","UNIT_COMBAT"}) do
         pcall(events.RegisterEvent,events,event)
     end
     events:SetScript("OnEvent",function(_,event,unit)
