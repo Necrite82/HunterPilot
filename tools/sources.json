@@ -19,6 +19,11 @@
     "commit": "2b14329fe2b703994314b02358a4ecb47f9e566a",
     "license": "GPL-3.0-or-later"
   },
+  "FDB": {
+    "repository": "https://github.com/foreverfraddons/forever-db",
+    "commit": "e9acfea3625f05d156defa8cbb30c0636c22d36a",
+    "license": "GPL-3.0"
+  },
   "HanksPets": {
     "project": 1786479,
     "file": 9977852,

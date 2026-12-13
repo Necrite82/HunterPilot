@@ -142,21 +142,15 @@ function HP.JournalLocations(id)
     local source=beast or observation
     if not source then return {} end
     local playerMap,x,y=HP.MapPosition()
-    local spots,seen={},{}
-    local function add(record)
-        for _,point in ipairs(record and record.spots or {}) do
-            local key=table.concat(point,":")
-            local here=point[1]==playerMap
-            local spot={creatureID=id,name=HP.JournalName(source),map=point[1],x=point[2]/1000,y=point[3]/1000,here=here}
-            if not seen[key] and HP.HasLocation(spot) then
-                seen[key]=true
-                spot.distance=here and x and y and (spot.x-x)^2+(spot.y-y)^2 or math.huge
-                spots[#spots+1]=spot
-            end
+    local spots={}
+    for _,point in ipairs(HP.WildlifePoints(id,observation,beast)) do
+        local here=point[1]==playerMap
+        local spot={creatureID=id,name=HP.JournalName(source),map=point[1],x=point[2]/1000,y=point[3]/1000,here=here}
+        if HP.HasLocation(spot) then
+            spot.distance=here and x and y and (spot.x-x)^2+(spot.y-y)^2 or math.huge
+            spots[#spots+1]=spot
         end
     end
-    add(observation)
-    add(beast)
     table.sort(spots,function(a,b)
         if a.here~=b.here then return a.here end
         if a.distance~=b.distance then return a.distance<b.distance end

@@ -22,7 +22,7 @@ def main():
     modules["Media/HunterPilot.tga"] = ADDON / "Media/HunterPilot.tga"
     for name in ("LICENSE", "DATA_SOURCES.md", "ThirdParty/NOTICE.txt", "ThirdParty/SOURCES.json", "ThirdParty/HanksPets-LICENSE.txt",
                  "tools/forever_taming_facts.json", "tools/tamed_ranks.json", "ThirdParty/WILDLIFE.json", "ThirdParty/TSL-LICENSE.txt",
-                 "ThirdParty/FHP-LICENSE.txt", "ThirdParty/Tamed-LICENSE.txt"):
+                 "ThirdParty/FHP-LICENSE.txt", "ThirdParty/Tamed-LICENSE.txt", "ThirdParty/FDB-LICENSE.txt"):
         modules[name] = ROOT / name
     entries = {}
     for name, path in modules.items():

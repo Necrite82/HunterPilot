@@ -254,6 +254,8 @@ local function mapWindow()
         if project then HP.SaveWish(project);frame:Hide();HP.Open("wish") end
     end)
     frame.wish:SetPoint("BOTTOM",frame,"BOTTOM",-4,8)
+    -- the other places of the same beast on this map; a click makes one the target
+    frame.dots={}
     frame.pin=button(frame.canvas,24,24,"+",setPoint)
     frame.pin:SetScript("OnEnter",function(owner)
         tooltip(owner,{title=frame.targetName,detail=L("Set waypoint"),creatureID=frame.spot.creatureID})
@@ -273,14 +275,49 @@ function HP.ShowMap(spot,title)
     frame.wish:SetShown(spot.creatureID~=nil)
     frame.targetName=title or spot.name or L("Learning location")
     frame.heading:SetText(frame.targetName)
-    frame.zone:SetText(HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100))
+    local count=0
+    for _,other in ipairs(spot.others or {}) do if other.map==spot.map then count=count+1 end end
+    frame.zone:SetText(HP.MapName(spot.map)..fmt(" · %.1f / %.1f",spot.x*100,spot.y*100)..
+        (count>1 and (" · "..fmt(L("%d places on this map"),count)) or ""))
     frame:Show()
     frame:Raise()
     local w,h=HP.Call(HP.DrawZoneMap,frame.canvas,spot.map,454,268)
     frame.canvas:SetShown(w~=nil);frame.empty:SetShown(w==nil)
     frame.status:SetText(w and L("Select the marker to set a waypoint.") or "")
+    for _,dot in ipairs(frame.dots) do dot:Hide() end
     if w then
+        local others=spot.others or {}
+        local used=0
+        for _,other in ipairs(others) do
+            if other~=spot and other.map==spot.map then
+                used=used+1
+                local dot=frame.dots[used]
+                if not dot then
+                    dot=CreateFrame("Button",nil,frame.canvas)
+                    dot:SetSize(12,12)
+                    dot.mark=dot:CreateTexture(nil,"OVERLAY")
+                    dot.mark:SetPoint("CENTER");dot.mark:SetSize(9,9)
+                    -- a round mark: the portrait mask is a white circle
+                    dot.mark:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+                    dot.mark:SetVertexColor(1,.72,.25,.9)
+                    dot:SetScript("OnClick",function(self)
+                        local target=self.spot
+                        target.others=others
+                        HP.ShowMap(target,frame.targetName)
+                    end)
+                    dot:SetScript("OnEnter",function(self)
+                        tooltip(self,{title=frame.targetName,detail=fmt("%.1f / %.1f",self.spot.x*100,self.spot.y*100).."\n"..L("Select to make it the target")})
+                    end)
+                    dot:SetScript("OnLeave",hideTooltip)
+                    frame.dots[used]=dot
+                end
+                dot.spot=other
+                dot:ClearAllPoints();dot:SetPoint("CENTER",frame.canvas,"TOPLEFT",other.x*w,-other.y*h)
+                dot:Show()
+            end
+        end
         frame.pin:ClearAllPoints();frame.pin:SetPoint("CENTER",frame.canvas,"TOPLEFT",spot.x*w,-spot.y*h)
+        frame.pin:SetFrameLevel(frame.canvas:GetFrameLevel()+5)
         local map,x,y=HP.MapPosition()
         local visible=map==spot.map and x~=nil and y~=nil
         frame.player:SetShown(visible)

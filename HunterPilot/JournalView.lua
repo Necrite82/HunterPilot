@@ -164,11 +164,21 @@ local function showDetail(view,entry)
         for _,disputed in ipairs(HP.Reference.disputed[entry.id] or {}) do
             addDetail(view,HP.SpellName(disputed.spell,disputed.name),L("Rank disputed"),nil,disputed.spell)
         end
+        -- one row per map: how many places, the nearest first; the map shows all of them
         local spots=HP.JournalLocations(entry.id)
         if #spots==0 then addDetail(view,L("No confirmed location in the reference")) end
+        local groups,order={},{}
         for _,spot in ipairs(spots) do
-            addDetail(view,HP.MapName(spot.map),("%.1f / %.1f"):format(spot.x*100,spot.y*100)..
-                (spot.here and (" · "..L("Current zone")) or ""),nil,nil,
+            local group=groups[spot.map]
+            if not group then group={};groups[spot.map]=group;order[#order+1]=group end
+            group[#group+1]=spot
+        end
+        for _,group in ipairs(order) do
+            local spot=group[1]
+            spot.others=group
+            local where=("%.1f / %.1f"):format(spot.x*100,spot.y*100)
+            if #group>1 then where=(L("%d places, nearest %s")):format(#group,where) end
+            addDetail(view,HP.MapName(spot.map),where..(spot.here and (" · "..L("Current zone")) or ""),nil,nil,
                 {label=L("Map"),run=function() HP.ShowMap(spot,entry.name) end})
         end
     else

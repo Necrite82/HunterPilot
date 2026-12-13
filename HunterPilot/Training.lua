@@ -350,6 +350,23 @@ function HP.PetTrainingPlanRows(pet)
     return trainingRows(pet,pet.ranks,true,true)
 end
 
+-- 2.1: every place a beast is known to stand: own tames first, then the reference spots, then all spawn
+-- points from ForeverDB (QuestieDB, VMaNGOS and players' recordings). Points closer than 1.5 % are one.
+function HP.WildlifePoints(id, observed, reference)
+    local points, seen = {}, {}
+    local function add(map, x, y)
+        if not (map and x and y) then return end
+        local key = map..":"..math.floor(x/15)..":"..math.floor(y/15)
+        if not seen[key] then seen[key] = true; points[#points+1] = {map, x, y} end
+    end
+    for _, point in ipairs(observed and observed.spots or {}) do add(point[1], point[2], point[3]) end
+    for _, point in ipairs(reference and reference.spots or {}) do add(point[1], point[2], point[3]) end
+    for map, values in pairs(reference and reference.spawns or {}) do
+        for i = 1, #values - 1, 2 do add(map, values[i], values[i+1]) end
+    end
+    return points
+end
+
 function HP.BeastSpots(ids, playerLevel, outdoor)
     local map, x, y = HP.MapPosition()
     local spots = {}
@@ -359,12 +376,7 @@ function HP.BeastSpots(ids, playerLevel, outdoor)
         if teacher then
             local closest
             local reference=ref.wildlife[id] or ref.teachers[id]
-            local points=teacher.spots
-            if observed and reference then
-                points={}
-                for _,point in ipairs(observed.spots) do points[#points+1]=point end
-                for _,point in ipairs(reference.spots) do points[#points+1]=point end
-            end
+            local points=HP.WildlifePoints(id,observed,reference)
             for _, point in ipairs(points) do
                 local mapInfo=outdoor and Call(C_Map and C_Map.GetMapInfo,point[1])
                 local mapType=type(mapInfo)=="table" and Number(mapInfo.mapType)

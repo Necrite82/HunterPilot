@@ -1,6 +1,11 @@
 local _, HP = ...
 local german = GetLocale and GetLocale() == "deDE"
 local de = {
+    ["Attack speed after taming"]="Angriffstempo gezähmt", ["Places on this map"]="Fundorte auf dieser Karte",
+    ["Lives on"]="Vorkommen", ["%d maps"]="%d Karten", ["%d map"]="%d Karte", ["learned"]="gelernt",
+    ["You have not learned any of these ranks yet"]="Noch keinen dieser Ränge gelernt",
+    ["%d places, nearest %s"]="%d Fundorte, nächster %s", ["%d places on this map"]="%d Fundorte auf dieser Karte",
+    ["Select to make it the target"]="Anklicken, um ihn als Ziel zu wählen",
     ["Warn at this ammo count"]="Warnen ab dieser Schusszahl",
     ["The ammo bar shows time and a vendor shortcut at this count."]="Ab diesem Restbestand erscheinen Restzeit und Händler.",
     ["Refill to this ammo count"]="Auffüllen auf diese Schusszahl",

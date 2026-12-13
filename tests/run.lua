@@ -590,9 +590,11 @@ local function wildTooltip(id,kind)
     return table.concat(GameTooltip.lines,"\n")
 end
 local lower=wildTooltip(833)
-assert(lower:find("Beißen · Rang 2 | Upgrade · Begleiter kennt Rang 1",1,true) and lower:find("Dein Jäger kennt den Rang",1,true))
+assert(lower:find("Beißen · Rang 2 · gelernt | Upgrade · Begleiter kennt Rang 1",1,true),"A learned rank is marked on its row")
+assert(lower:find("HunterPilot · Zähmfähigkeiten | Wolf",1,true),"The header names the family")
+assert(lower:find("Vorkommen | 2 Karten",1,true),"The tooltip says where the beast lives")
 assert(lower:find("Furious Howl · Rang 1",1,true) and lower:find("Passt zum Begleiter · Rang fehlt",1,true))
-assert(wildTooltip(1131):find("Begleiter kennt den Rang\nBeim Jäger noch nicht bestätigt",1,true))
+assert(wildTooltip(1131):find("Beißen · Rang 1 | Begleiter kennt den Rang\nNoch keinen dieser Ränge gelernt",1,true))
 assert(wildTooltip(2408):find("Für die Begleiterfamilie ungeeignet",1,true))
 assert(wildTooltip(1)=="" and wildTooltip(833,"Pet")=="")
 local nativeUnitGUID=UnitGUID
@@ -641,7 +643,7 @@ local shore=wildTooltip(256807)
 assert(shore:find("Zwicken · Rang 4",1,true) and shore:find("Für die Begleiterfamilie ungeeignet",1,true))
 assert(HP.Reference.teachers[256807].spots[1][1]==2548,"Pinch 4 points to the Riverglades NPC, not its Westfall namesake")
 assert(wildTooltip(272377):find("Zwicken · Rang 5",1,true))
-assert(wildTooltip(687):find("Savage Rend · Rangangaben widersprüchlich",1,true))
+assert(wildTooltip(687):find("Savage Rend | Rangangaben widersprüchlich",1,true))
 assert(wildTooltip(213):find("Bei bestätigter Zähmung ohne lehrbare Startfähigkeit",1,true))
 assert(wildTooltip(681):find("Cower · Rang 3",1,true))
 assert(wildTooltip(682):find("Dash · Rang 1",1,true))
@@ -659,6 +661,22 @@ C_SpellBook.GetSpellBookItemInfo=function() return {spellID=1264742} end
 assert(wildTooltip(256807):find("Begleiter kennt schon Rang 5",1,true))
 C_SpellBook.GetSpellBookItemInfo=originalSpellInfo
 petFamily,petLevel="Wolf",originalLevel
+-- 2.1: every spawn point from ForeverDB next to the reference spots, one journal row per map
+local withSpawns,most=nil,0
+for id,beast in pairs(HP.Reference.wildlife) do
+    local count=0
+    for _,values in pairs(beast.spawns or {}) do count=count+#values/2 end
+    if count>most then withSpawns,most=id,count end
+end
+assert(withSpawns and most>=20,"ForeverDB spawn points are part of the wildlife reference")
+local points=HP.WildlifePoints(withSpawns,nil,HP.Reference.wildlife[withSpawns])
+assert(#points>#HP.Reference.wildlife[withSpawns].spots,"All places, not one per map")
+local cells={}
+for _,point in ipairs(points) do
+    local key=point[1]..":"..math.floor(point[2]/15)..":"..math.floor(point[3]/15)
+    assert(not cells[key],"Places closer than 1.5 % are one");cells[key]=true
+end
+assert(#HP.JournalLocations(withSpawns)==#points)
 local spots=HP.TeachingSpots(byID[17255],level)
 assert(#spots>0 and spots[1].eligible and spots[1].here)
 assert(HP.Waypoint(spots[1],spots[1].name) and point[1]==1429)
@@ -1530,7 +1548,7 @@ do
     HP.db.attackSpeeds[43]=nil
     local results=HP.JournalFind({query="",fast=true},nil,60)
     assert(results[1].speed<=results[#results].speed and results[1].speed<2,"Fastest beasts come first")
-    assert(wildTooltip(118):find("Angriffstempo gezähmt · 1.5 s",1,true),"The tooltip names the attack speed")
+    assert(wildTooltip(118):find("Angriffstempo gezähmt | 1.5 s",1,true),"The tooltip names the attack speed")
 end
 
 do

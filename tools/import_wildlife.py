@@ -61,6 +61,34 @@ def merge_beast(beasts, npc, name, family, level, maps=(), spots=(), german=None
         data["de"] = german
 
 
+SPAWN_GRID = 15  # spawn points closer than 1.5 % of a map count as one
+
+
+def foreverdb_spawns(texts):
+    """Every creature's map spawns from ForeverDB's spm table: {npc: {uiMap: [x, y, ...]}} (0-1000)."""
+    spawns = {}
+    for text in texts:
+        start = text.find("D.spm = D.spm or {}")
+        if start < 0:
+            continue
+        end = text.find("\nD.", start + 10)
+        for npc, maps in re.findall(r'^t\["c(\d+)"\]=\{(.*)\}$', text[start:end if end > 0 else None], re.M):
+            spawns[int(npc)] = {int(ui_map): [int(value) for value in values.split(",")]
+                                for ui_map, values in re.findall(r"\[(\d+)\]=\{([\d,]+)\}", maps)}
+    return spawns
+
+
+def thin(points, taken):
+    """Keep one point per grid cell, leaving out cells the reference spots already cover."""
+    out = []
+    for x, y in zip(points[::2], points[1::2]):
+        cell = (x // SPAWN_GRID, y // SPAWN_GRID)
+        if 0 < x < 1000 and 0 < y < 1000 and cell not in taken:
+            taken.add(cell)
+            out.extend((x, y))
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inputs", type=Path)
@@ -77,6 +105,8 @@ def main():
     for source in ("TSL", "FHP"):
         licenses[source] = read(source, "LICENSE")
         assert "MIT License" in licenses[source]
+    licenses["FDB"] = read("FDB", "ForeverDB/LICENSE-DATA.txt")
+    assert "GNU General Public License" in licenses["FDB"]
     with ZipFile(args.hankspets) as archive:
         hanks = archive.read("HanksPets/Data_Generated.lua").decode("utf-8")
     zone_map = {name: int(ui_map) for name, ui_map in re.findall(
@@ -246,6 +276,24 @@ def main():
     empty &= beasts.keys()
     empty -= reported | conflicts.keys() | unresolved | nonempty
     unknown = beasts.keys() - reported - empty
+    # every spawn point ForeverDB knows (QuestieDB, VMaNGOS and players' recordings), next to the reference spots
+    fdb_texts = [read("FDB", path.name.split("-", 1)[1].replace("ForeverDB-", "ForeverDB/"), path.name)
+                 for path in sorted(args.inputs.glob("FDB-ForeverDB-ForeverDB*.lua"))]
+    spawn_points = 0
+    for npc, maps in foreverdb_spawns(fdb_texts).items():
+        data = beasts.get(npc)
+        if not data:
+            continue
+        spawns = {}
+        for ui_map, points in sorted(maps.items()):
+            taken = {(x // SPAWN_GRID, y // SPAWN_GRID) for m, x, y in data["spots"] if m == ui_map}
+            kept = thin(points, taken)
+            if kept:
+                spawns[ui_map] = kept
+                spawn_points += len(kept) // 2
+        if spawns:
+            data["spawns"] = spawns
+            data["maps"] = sorted(set(data["maps"]) | spawns.keys())
     for npc, data in beasts.items():
         if npc in trait:
             data["trait"] = trait[npc]
@@ -257,6 +305,8 @@ def main():
                  ("observed_ranks", confirmed), ("confirmed_empty", empty), ("unknown_abilities", unknown),
                  ("conflicts", conflicts))}
     coverage["maps"] = len({ui_map for data in beasts.values() for ui_map in data["maps"]})
+    coverage["with_spawns"] = sum(1 for data in beasts.values() if data.get("spawns"))
+    coverage["spawn_points"] = spawn_points
     coverage["by_map"] = {ui_map: {"npc_variants": len(entries), "with_abilities": len(entries & reported),
                                   "confirmed_empty": len(entries & empty), "unknown_abilities": len(entries & unknown)}
                           for ui_map, entries in sorted((m, {npc for npc, d in beasts.items() if m in d["maps"]})
