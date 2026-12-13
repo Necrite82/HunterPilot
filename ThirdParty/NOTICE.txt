@@ -2,7 +2,7 @@ HunterPilot's combined distribution is licensed under the GNU General Public Lic
 DATA_SOURCES.md and WILDLIFE.json document the upstream releases, the imported data and their licenses.
 
 HunterPilot uses GPLv3 data from BeastScout by trevercomb, including records from Hunter's Handbook by Wood.
-Upstream: https://github.com/trevercomb/BeastScout/tree/7dd8ea11b1b5797068c8b2cbb340e6f45e8b92da
+Upstream: https://github.com/trevercomb/BeastScout/tree/eae4eb11db1a50f27f8a63cc473aceab5b333a09
 
 Hamingway's HunterTools is licensed under the GNU General Public License v3.0 or later (see LICENSE).
 
@@ -12,6 +12,8 @@ PetData.lua is extended with beast lists from the OneForAll addon (GPL-3) and sp
 
 StableMasterData.lua, FoodVendorData.lua and TrainerData.lua are derived from Questie data (partly GPL-3).
 TrainerData.lua also uses the pet trainer list of the OneForAll addon (GPL-3).
+PetData.lua also includes the Forever pet abilities and their teaching beasts from the OneForAll addon (GPL-3), spell IDs from the game client data (wago.tools).
+PetSpeedData.lua: Classic base attack speeds from CMaNGOS classic-db, Forever beasts and gaps from the speeds listed on wowfdb.com (game data is Blizzard's property).
 PetFamilyData.lua values (diet, modifiers) come from wow-petopia.com via the OneForAll addon (GPL-3).
 
 MIT License

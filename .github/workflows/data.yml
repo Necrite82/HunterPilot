@@ -1,0 +1,97 @@
+name: Data update
+
+# Twice a week: fetch the newest commits of the wildlife sources (TrueshotLodge, Forever Hunter Pets,
+# BeastScout, Hamingway's HunterTools) and rebuild the data files. A real change becomes the pull request
+# data/auto with the next patch version and its install archive. Merging it publishes the release (release.yml).
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+    - cron: '17 6 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: data-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install Lua
+        run: sudo apt-get update && sudo apt-get install -y lua5.1 lua5.4
+
+      - name: Rebuild from the newest sources
+        run: python3 tools/update_sources.py --latest --summary "$RUNNER_TEMP/sources.md"
+
+      - name: What changed
+        id: changes
+        run: |
+          set +e
+          python3 tools/data_changes.py summary > "$RUNNER_TEMP/summary.md"
+          code=$?
+          set -e
+          if [ "$code" = 3 ]; then echo "Data unchanged"; echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ "$code" = 0 ]
+          cat "$RUNNER_TEMP/summary.md"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          if python3 tools/data_changes.py plausible > "$RUNNER_TEMP/review.txt"; then
+            echo "plausible=true" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/review.txt"
+            echo "plausible=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          for version in 5.1 5.4; do
+            find HunterPilot tests -name '*.lua' -exec "luac$version" -p {} +
+            "lua$version" tests/run.lua
+          done
+
+      - name: Pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          version=$(python3 tools/data_changes.py release)
+          python3 tools/build.py
+          python3 tools/build.py --check
+          branch=data/auto
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add -A HunterPilot ThirdParty tools/sources.json docs "dist/HunterPilot-$version.zip"
+          git commit -qm "Daten aktualisiert ($version)"
+          git push -q --force -u origin "$branch"
+          {
+            echo "Automatische Aktualisierung der Tierdaten für HunterPilot $version."
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            if [ "${{ steps.changes.outputs.plausible }}" = "true" ]; then
+              echo "Die Tests unter Lua 5.1 und 5.4 sind durchgelaufen. Nach dem Mergen wird $version auf GitHub und CurseForge veröffentlicht."
+            else
+              echo "**Bitte durchsehen** – auffällig viel ist weggefallen:"
+              sed 's/^/- /' "$RUNNER_TEMP/review.txt"
+            fi
+            echo
+            echo "Erzeugt von \`.github/workflows/data.yml\`."
+          } > "$RUNNER_TEMP/body.md"
+          if gh pr view "$branch" --json state -q .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$branch" --title "Daten aktualisiert ($version)" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$branch" --base main --title "Daten aktualisiert ($version)" --body-file "$RUNNER_TEMP/body.md"
+          fi

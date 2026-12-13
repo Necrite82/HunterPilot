@@ -1,11 +1,11 @@
 {
   "repository": "https://github.com/x1ndlmeister-create/HamingwaysHunterTools-Forever",
-  "commit": "2b8b21c91da5b984cb12480ab8c0fdf5f26cc0df",
+  "commit": "2b14329fe2b703994314b02358a4ecb47f9e566a",
   "files": {
-    "Data/PetData.lua": "692a832d927126b4ddc7f70b2a64a392b9ffd66a1fc2aea68adcc9877ea5e35a",
-    "Modules/PetDex.lua": "c2870dd0383e4c9ee51ad5a907088b2d09e47762ff49032fdce633bba58a3800",
-    "Modules/AmmoList.lua": "056a8294f189877b52aecb722e5eca842b684e22103cd3d570f849c6f63ef2f0",
-    "Data/NOTICE.txt": "b897418ccc58f19aa4c8dee55bd869ca9c2fae0a117da69b9dd04e705c7b0baf",
+    "Data/PetData.lua": "59b1d9d4ee829c67f29d1583b9791daf57238aeb20e175c3e2c9393393360a34",
+    "Modules/PetDex.lua": "6f4d7e0a78024ed953186e648bd15ec0a24f52ea3ce723ab07d6240588fcd2b2",
+    "Modules/AmmoList.lua": "a7d784a73564991cbd6b2b9962703aa96c3118434143f3a776558e67d5603de4",
+    "Data/NOTICE.txt": "b160b1f26ef10a4e55281d472f036bc45f32eb418205f2fc0dc43a635df7c884",
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
   },
   "hankspets": {

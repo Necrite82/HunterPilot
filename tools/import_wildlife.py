@@ -10,12 +10,10 @@ from zipfile import ZipFile
 from import_reference import ROOT, block, hanks_beasts, lua, numbers
 
 
-SOURCES = {
-    "TSL": ("https://github.com/chazlander/TrueshotLodge", "6d122f6e925e49b0e30c179917ce1056d9200cd3", "MIT"),
-    "FHP": ("https://github.com/Jazzman1976/Forever-Hunter-Pets", "9b23d9099472ccaf7ad34799d9196af9ca0447b8", "MIT"),
-    "BS": ("https://github.com/trevercomb/BeastScout", "7dd8ea11b1b5797068c8b2cbb340e6f45e8b92da", "GPL-3.0"),
-    "HHT": ("https://github.com/x1ndlmeister-create/HamingwaysHunterTools-Forever", "2b8b21c91da5b984cb12480ab8c0fdf5f26cc0df", "GPL-3.0-or-later"),
-}
+# Revisions live in tools/sources.json, which tools/update_sources.py moves forward.
+SOURCES = {name: (entry["repository"], entry["commit"], entry["license"])
+           for name, entry in json.loads((ROOT / "tools/sources.json").read_text(encoding="utf-8")).items()
+           if "repository" in entry}
 
 
 def canonical():
