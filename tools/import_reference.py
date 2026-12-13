@@ -262,7 +262,13 @@ def main():
                               "ammo_reference_rows": len(ammo), "ammo_bags": len(bags)}}
     (ROOT / "ThirdParty").mkdir(exist_ok=True)
     (ROOT / "ThirdParty/SOURCES.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8", newline="\n")
-    (ROOT / "ThirdParty/NOTICE.txt").write_bytes(inputs["NOTICE.txt"])
+    # our own lines on top, then the upstream notice unchanged
+    beastscout = json.loads((ROOT / "tools/sources.json").read_text(encoding="utf-8"))["BS"]
+    header = ("HunterPilot's combined distribution is licensed under the GNU General Public License, version 3 (see LICENSE).\n"
+              "DATA_SOURCES.md and WILDLIFE.json document the upstream releases, the imported data and their licenses.\n\n"
+              "HunterPilot uses GPLv3 data from BeastScout by trevercomb, including records from Hunter's Handbook by Wood.\n"
+              f"Upstream: {beastscout['repository']}/tree/{beastscout['commit']}\n\n")
+    (ROOT / "ThirdParty/NOTICE.txt").write_bytes(header.encode() + inputs["NOTICE.txt"])
     (ROOT / "ThirdParty/HanksPets-LICENSE.txt").write_bytes(hanks_license)
     (ROOT / "LICENSE").write_bytes(inputs["LICENSE"])
     print(manifest["generated"])

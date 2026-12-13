@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     tags: ['v*']
+    # a merged data update (data.yml) publishes its patch version right away
+    branches: [main]
+    paths: ['HunterPilot/HunterPilot.toc']
   workflow_dispatch:
     inputs:
       target:
@@ -20,7 +23,10 @@ concurrency:
 
 jobs:
   release:
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Daten aktualisiert')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +43,7 @@ jobs:
         run: |
           VERSION=$(sed -n 's/^## Version: *//p' HunterPilot/HunterPilot.toc | tr -d '\r')
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
             test "$GITHUB_REF_NAME" = "v$VERSION"
           fi
           test -f "docs/RELEASE_$VERSION.md"

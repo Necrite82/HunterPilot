@@ -12,27 +12,27 @@
   },
   "FHP": {
     "repository": "https://github.com/Jazzman1976/Forever-Hunter-Pets",
-    "commit": "9b23d9099472ccaf7ad34799d9196af9ca0447b8",
+    "commit": "2510949c87bf7228bfd498ee367984abaabdf409",
     "license": "MIT",
     "files": {
       "LICENSE": "3c2afe4e0c7c5ef9e941ba7cdedd1f657fa94fa3101122067f561f116ef22630",
-      "tools/data.json": "f63b778b604b9995435448b2bdf3195a9836c8a07cf31e9a68de8a7e93bb2588",
+      "tools/data.json": "a326513d625be0dd1fc03500f4fdb02b9f80cb6524c911d53831285d0c3024f5",
       "tools/eigene/eigene-melder.json": "7f882837d9740259a9f129982830f843d9853547b7f6eccb42bcf9681d66f180",
-      "tools/eigene/beobachtungen.json": "e9ac42e6e0ff15632642eabd0752729dd6ad462fb00c91e323a69f985a3cfaff"
+      "tools/eigene/beobachtungen.json": "f26260b3d2176dcc78c2b322369c502bacfc8885ccdf339c6588d5a06fbc5859"
     }
   },
   "BS": {
     "repository": "https://github.com/trevercomb/BeastScout",
-    "commit": "7dd8ea11b1b5797068c8b2cbb340e6f45e8b92da",
+    "commit": "eae4eb11db1a50f27f8a63cc473aceab5b333a09",
     "license": "GPL-3.0",
     "files": {
       "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6",
-      "Community.lua": "168331812f94d0d7abe1b97567a32b89bcc1ef89c9515ea91eb4769a4f8c32c5"
+      "Community.lua": "35185237b530ea50bcd58f762cd60b0ecec113d91bed0edb4ac969817b1b67c2"
     }
   },
   "HHT": {
     "repository": "https://github.com/x1ndlmeister-create/HamingwaysHunterTools-Forever",
-    "commit": "2b8b21c91da5b984cb12480ab8c0fdf5f26cc0df",
+    "commit": "2b14329fe2b703994314b02358a4ecb47f9e566a",
     "license": "GPL-3.0-or-later",
     "files": {
       "Data/FoodVendorData.lua": "7e04711e8a05d0707e4d343692bbb9d87c6f3b91211664a50bf5998f9e6f8b05",
@@ -73,11 +73,11 @@
   "coverage": {
     "npc_variants": 803,
     "with_abilities": 495,
-    "observed_ranks": 251,
-    "confirmed_empty": 29,
-    "unknown_abilities": 279,
+    "observed_ranks": 288,
+    "confirmed_empty": 36,
+    "unknown_abilities": 272,
     "conflicts": 0,
-    "maps": 53,
+    "maps": 54,
     "by_map": {
       "1411": {
         "npc_variants": 27,
@@ -94,14 +94,14 @@
       "1413": {
         "npc_variants": 40,
         "with_abilities": 22,
-        "confirmed_empty": 1,
-        "unknown_abilities": 17
+        "confirmed_empty": 5,
+        "unknown_abilities": 13
       },
       "1414": {
         "npc_variants": 6,
         "with_abilities": 2,
-        "confirmed_empty": 0,
-        "unknown_abilities": 4
+        "confirmed_empty": 3,
+        "unknown_abilities": 1
       },
       "1415": {
         "npc_variants": 1,
@@ -250,8 +250,8 @@
       "1440": {
         "npc_variants": 22,
         "with_abilities": 17,
-        "confirmed_empty": 1,
-        "unknown_abilities": 4
+        "confirmed_empty": 2,
+        "unknown_abilities": 3
       },
       "1441": {
         "npc_variants": 21,
@@ -396,6 +396,12 @@
         "with_abilities": 3,
         "confirmed_empty": 0,
         "unknown_abilities": 3
+      },
+      "1000043": {
+        "npc_variants": 3,
+        "with_abilities": 1,
+        "confirmed_empty": 2,
+        "unknown_abilities": 0
       }
     }
   },
@@ -413,10 +419,10 @@
     },
     "BS": {
       "repository": "https://github.com/trevercomb/BeastScout",
-      "commit": "7dd8ea11b1b5797068c8b2cbb340e6f45e8b92da",
+      "commit": "eae4eb11db1a50f27f8a63cc473aceab5b333a09",
       "license": "GPL-3.0",
       "files": {
-        "Community.lua": "168331812f94d0d7abe1b97567a32b89bcc1ef89c9515ea91eb4769a4f8c32c5",
+        "Community.lua": "35185237b530ea50bcd58f762cd60b0ecec113d91bed0edb4ac969817b1b67c2",
         "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6"
       }
     },
@@ -425,6 +431,6 @@
       "license": "MIT"
     },
     "beasts": 715,
-    "measured_on_tame": 448
+    "measured_on_tame": 451
   }
 }
