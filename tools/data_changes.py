@@ -22,6 +22,8 @@ LABELS = {
     "confirmed_empty": "bestätigt ohne Fähigkeit",
     "unknown_abilities": "Fähigkeiten noch offen",
     "maps": "Karten",
+    "with_spawns": "mit Spawnpunkten aus ForeverDB",
+    "spawn_points": "Spawnpunkte",
 }
 
 
@@ -47,7 +49,7 @@ def summary():
     for key, label in (("beasts", "Angriffstempo bekannt"), ("measured_on_tame", "davon an Zähmungen gemessen")):
         lines.append(f"| {label} | {old['attack_speed'].get(key, 0)} | {new['attack_speed'].get(key, 0)} |")
     sources = []
-    for name in ("TSL", "FHP", "BS", "HHT"):
+    for name in ("TSL", "FHP", "BS", "HHT", "FDB"):
         a, b = old.get(name, {}).get("commit"), new.get(name, {}).get("commit")
         if a and b and a != b:
             repo = new[name]["repository"]
@@ -62,6 +64,9 @@ def plausible():
         before, after = old["coverage"].get(key, 0), new["coverage"].get(key, 0)
         if after < before * 0.95:
             reasons.append(f"{LABELS[key]}: {before} -> {after}")
+    before, after = old["coverage"].get("spawn_points", 0), new["coverage"].get("spawn_points", 0)
+    if after < before * 0.8:
+        reasons.append(f"Spawnpunkte: {before} -> {after}")
     for key in ("food_vendors", "ammo_vendor_locations"):
         if new.get(key, 0) < old.get(key, 0) * 0.9:
             reasons.append(f"{key}: {old.get(key)} -> {new.get(key)}")

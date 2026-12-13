@@ -23,6 +23,7 @@ WILDLIFE_FILES = {
     "TSL": ["LICENSE", "data/NPCs.lua", "src/data.lua", "data/Abilities.lua"],
     "FHP": ["LICENSE", "tools/data.json", "tools/eigene/eigene-melder.json", "tools/eigene/beobachtungen.json"],
     "BS": ["Handbook.lua", "Community.lua"],
+    "FDB": ["ForeverDB/LICENSE-DATA.txt"],  # plus every ForeverDB/ForeverDB*.lua data file, see below
 }
 HHT_FILES = {"PetData.lua": "Data/PetData.lua", "PetDex.lua": "Modules/PetDex.lua", "AmmoList.lua": "Modules/AmmoList.lua",
              "NOTICE.txt": "Data/NOTICE.txt", "LICENSE": "LICENSE"}
@@ -37,8 +38,11 @@ def latest_commit(repository):
     return git("ls-remote", repository, "HEAD").split()[0]
 
 
-def checkout(repository, commit, target):
-    git("clone", "--quiet", "--config", "core.autocrlf=false", "--filter=blob:none", repository, str(target))
+def checkout(repository, commit, target, only=None):
+    """A checkout of one commit; with only, just that folder (ForeverDB keeps a lot of raw data next to it)."""
+    git("clone", "--quiet", "--config", "core.autocrlf=false", "--filter=blob:none", "--no-checkout", repository, str(target))
+    if only:
+        git("sparse-checkout", "set", only, cwd=target)
     git("checkout", "--quiet", commit, cwd=target)
     return target
 
@@ -69,7 +73,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as temp:
         temp = Path(temp)
-        repos = {name: checkout(entry["repository"], entry["commit"], temp / name)
+        repos = {name: checkout(entry["repository"], entry["commit"], temp / name, "ForeverDB" if name == "FDB" else None)
                  for name, entry in sources.items() if "repository" in entry}
         hanks = sources["HanksPets"]
         archive = temp / "HanksPets.zip"
@@ -87,6 +91,9 @@ def main():
         for source, files in WILDLIFE_FILES.items():
             for upstream in files:
                 shutil.copy(repos[source] / upstream, wildlife / f"{source}-{upstream.replace('/', '-')}")
+        for path in sorted((repos["FDB"] / "ForeverDB").glob("ForeverDB*.lua")):
+            if path.name != "ForeverDB_API.lua":
+                shutil.copy(path, wildlife / f"FDB-ForeverDB-{path.name}")
         for upstream in HHT_WILDLIFE:
             shutil.copy(repos["HHT"] / upstream, wildlife / upstream.replace("/", "-"))
 

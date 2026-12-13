@@ -1,8 +1,11 @@
 name: Data update
 
 # Twice a week: fetch the newest commits of the wildlife sources (TrueshotLodge, Forever Hunter Pets,
-# BeastScout, Hamingway's HunterTools) and rebuild the data files. A real change becomes the pull request
-# data/auto with the next patch version and its install archive. Merging it publishes the release (release.yml).
+# BeastScout, Hamingway's HunterTools, ForeverDB) and rebuild the data files. A real change becomes the pull
+# request data/auto with the next patch version and its install archive. When the tests pass and nothing large
+# went missing, the workflow merges it and starts the release to GitHub and CurseForge itself; anything doubtful
+# stays open for a review. A merge by the workflow's token starts no other workflow, so the release is started
+# with workflow_dispatch (the exception GitHub allows).
 on:
   schedule:
     - cron: '17 6 * * 1'
@@ -12,6 +15,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: data-update
@@ -62,6 +66,7 @@ jobs:
 
       - name: Pull request
         if: steps.changes.outputs.changed == 'true'
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -82,7 +87,7 @@ jobs:
             cat "$RUNNER_TEMP/summary.md"
             echo
             if [ "${{ steps.changes.outputs.plausible }}" = "true" ]; then
-              echo "Die Tests unter Lua 5.1 und 5.4 sind durchgelaufen. Nach dem Mergen wird $version auf GitHub und CurseForge veröffentlicht."
+              echo "Die Tests unter Lua 5.1 und 5.4 sind durchgelaufen. Der Workflow mergt den Pull Request und veröffentlicht $version auf GitHub und CurseForge."
             else
               echo "**Bitte durchsehen** – auffällig viel ist weggefallen:"
               sed 's/^/- /' "$RUNNER_TEMP/review.txt"
@@ -95,3 +100,14 @@ jobs:
           else
             gh pr create --head "$branch" --base main --title "Daten aktualisiert ($version)" --body-file "$RUNNER_TEMP/body.md"
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Merge and release
+        if: steps.changes.outputs.changed == 'true' && steps.changes.outputs.plausible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh pr merge data/auto --squash --delete-branch
+          gh workflow run release.yml --ref main
+          echo "HunterPilot ${{ steps.pr.outputs.version }} merged, release started"
