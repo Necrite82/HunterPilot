@@ -1,13 +1,13 @@
 {
   "TSL": {
     "repository": "https://github.com/chazlander/TrueshotLodge",
-    "commit": "6d122f6e925e49b0e30c179917ce1056d9200cd3",
+    "commit": "11d2c5f63d69ad0bc8c9efd2773c98978564fcf2",
     "license": "MIT",
     "files": {
       "LICENSE": "27047eab3986aebef6e5dde1f06b72698fd0377a766bed3e692f027740f2afb5",
-      "data/NPCs.lua": "b755d3c0930c78bd656bc99e68b91227f1e7e2b2241ed0c0a0d6eef804a54f09",
+      "data/NPCs.lua": "71d329d3fe7707a0cee67bc992db738680b2f4bbe8ac67a77e5b3859a1161e7c",
       "src/data.lua": "4e1c9f8cf99c38eaff070d77ec3910c4f202e2141f95f1b1af112ec83b792904",
-      "data/Abilities.lua": "76d5be56c84ce4062d39e6141cb0ba28cf00d6a0cfada51948451a98b5bd8256"
+      "data/Abilities.lua": "ff9aac3667b64fe68bd99417bfbca298d933daa349f81981cbeb49e456ea953f"
     }
   },
   "FHP": {
@@ -42,16 +42,16 @@
   },
   "FDB": {
     "repository": "https://github.com/foreverfraddons/forever-db",
-    "commit": "e9acfea3625f05d156defa8cbb30c0636c22d36a",
+    "commit": "35aee298b4b0f7c2122cb8ec7476f86df9ed6d12",
     "license": "GPL-3.0",
     "files": {
       "ForeverDB/LICENSE-DATA.txt": "586a9081a494deb4704af4505fba1adcb0222c9b89bd4246915919fcb719ee5b",
-      "ForeverDB/ForeverDB.lua": "a82c0ec00a03b9c4582267c7d8d4ad62bb9da8278a683d49f70374e15601a4b5",
-      "ForeverDB/ForeverDB_2.lua": "adeeda1799b2c0307cb23bb9647110b75f87c9e9fa1bd5a62871a0edcbd46a5b",
-      "ForeverDB/ForeverDB_3.lua": "ac696093dcd87a04dbc42464deaad27f892524646a0a49882dd37744895a6b75",
-      "ForeverDB/ForeverDB_4.lua": "6a5ec167f8ca77201b19257740a1e26d2a62da2388b66ef0f0f4b52ad709dced",
-      "ForeverDB/ForeverDB_5.lua": "f40b1720aa475ee3f2acb996e8d03a278c2b827a0259708e0fe833d3fff5aa13",
-      "ForeverDB/ForeverDB_6.lua": "cf8e06e09a9fb7059aea1a1bf1f909f4c65fbd25d6f40acb132fece84fca5ebd"
+      "ForeverDB/ForeverDB.lua": "ae1bd1392f6865e7459c882153a9d4aa48f2bea0a087a06bc5e1b371ac486947",
+      "ForeverDB/ForeverDB_2.lua": "3381e8551ad754d55817336c83a7afb62f8a7593c87e3d6fd4b75049502e7774",
+      "ForeverDB/ForeverDB_3.lua": "55ff519ab2521ecd97f70db22a5acca280c3b1137df2098f17d65517a2863807",
+      "ForeverDB/ForeverDB_4.lua": "ef2c1f824cf8a17967aac38baa2a41050060d66144a2c4eea3c001cc73be3923",
+      "ForeverDB/ForeverDB_5.lua": "2bcfa01a35fa826a3e28be1bc078ecfd8be401266990269fdbc159ea93a7515e",
+      "ForeverDB/ForeverDB_6.lua": "19193e404baff88836013a1edff02f79bd87cc9b6022222de29556714b7ab3e3"
     }
   },
   "Tamed": {
@@ -85,15 +85,15 @@
     }
   },
   "coverage": {
-    "npc_variants": 803,
-    "with_abilities": 495,
+    "npc_variants": 804,
+    "with_abilities": 496,
     "observed_ranks": 288,
     "confirmed_empty": 36,
     "unknown_abilities": 272,
     "conflicts": 0,
-    "maps": 54,
-    "with_spawns": 562,
-    "spawn_points": 11262,
+    "maps": 56,
+    "with_spawns": 565,
+    "spawn_points": 11451,
     "by_map": {
       "1411": {
         "npc_variants": 27,
@@ -108,9 +108,9 @@
         "unknown_abilities": 11
       },
       "1413": {
-        "npc_variants": 40,
+        "npc_variants": 41,
         "with_abilities": 22,
-        "confirmed_empty": 5,
+        "confirmed_empty": 6,
         "unknown_abilities": 13
       },
       "1414": {
@@ -132,8 +132,8 @@
         "unknown_abilities": 5
       },
       "1417": {
-        "npc_variants": 10,
-        "with_abilities": 6,
+        "npc_variants": 11,
+        "with_abilities": 7,
         "confirmed_empty": 0,
         "unknown_abilities": 4
       },
@@ -174,10 +174,10 @@
         "unknown_abilities": 0
       },
       "1424": {
-        "npc_variants": 19,
-        "with_abilities": 13,
+        "npc_variants": 21,
+        "with_abilities": 14,
         "confirmed_empty": 1,
-        "unknown_abilities": 5
+        "unknown_abilities": 6
       },
       "1425": {
         "npc_variants": 12,
@@ -204,14 +204,14 @@
         "unknown_abilities": 5
       },
       "1429": {
-        "npc_variants": 23,
-        "with_abilities": 15,
+        "npc_variants": 24,
+        "with_abilities": 16,
         "confirmed_empty": 1,
         "unknown_abilities": 7
       },
       "1431": {
-        "npc_variants": 19,
-        "with_abilities": 13,
+        "npc_variants": 20,
+        "with_abilities": 14,
         "confirmed_empty": 1,
         "unknown_abilities": 5
       },
@@ -270,10 +270,10 @@
         "unknown_abilities": 3
       },
       "1441": {
-        "npc_variants": 21,
+        "npc_variants": 20,
         "with_abilities": 14,
         "confirmed_empty": 0,
-        "unknown_abilities": 7
+        "unknown_abilities": 6
       },
       "1442": {
         "npc_variants": 10,
@@ -288,10 +288,10 @@
         "unknown_abilities": 6
       },
       "1444": {
-        "npc_variants": 17,
+        "npc_variants": 18,
         "with_abilities": 14,
         "confirmed_empty": 0,
-        "unknown_abilities": 3
+        "unknown_abilities": 4
       },
       "1445": {
         "npc_variants": 34,
@@ -318,10 +318,10 @@
         "unknown_abilities": 3
       },
       "1449": {
-        "npc_variants": 7,
+        "npc_variants": 8,
         "with_abilities": 4,
         "confirmed_empty": 0,
-        "unknown_abilities": 3
+        "unknown_abilities": 4
       },
       "1450": {
         "npc_variants": 2,
@@ -337,9 +337,9 @@
       },
       "1452": {
         "npc_variants": 21,
-        "with_abilities": 14,
+        "with_abilities": 15,
         "confirmed_empty": 0,
-        "unknown_abilities": 7
+        "unknown_abilities": 6
       },
       "1453": {
         "npc_variants": 2,
@@ -383,6 +383,18 @@
         "confirmed_empty": 0,
         "unknown_abilities": 2
       },
+      "1460": {
+        "npc_variants": 1,
+        "with_abilities": 0,
+        "confirmed_empty": 0,
+        "unknown_abilities": 1
+      },
+      "1461": {
+        "npc_variants": 1,
+        "with_abilities": 0,
+        "confirmed_empty": 0,
+        "unknown_abilities": 1
+      },
       "2482": {
         "npc_variants": 21,
         "with_abilities": 10,
@@ -408,10 +420,10 @@
         "unknown_abilities": 3
       },
       "2652": {
-        "npc_variants": 6,
-        "with_abilities": 3,
+        "npc_variants": 8,
+        "with_abilities": 4,
         "confirmed_empty": 0,
-        "unknown_abilities": 3
+        "unknown_abilities": 4
       },
       "1000043": {
         "npc_variants": 3,
@@ -421,16 +433,16 @@
       }
     }
   },
-  "excluded_untameable_or_hidden": 31,
+  "excluded_untameable_or_hidden": 32,
   "food_vendors": 167,
   "ammo_vendor_locations": 113,
   "attack_speed": {
     "TSL": {
       "repository": "https://github.com/chazlander/TrueshotLodge",
-      "commit": "6d122f6e925e49b0e30c179917ce1056d9200cd3",
+      "commit": "11d2c5f63d69ad0bc8c9efd2773c98978564fcf2",
       "license": "MIT",
       "files": {
-        "data/NPCs.lua": "b755d3c0930c78bd656bc99e68b91227f1e7e2b2241ed0c0a0d6eef804a54f09"
+        "data/NPCs.lua": "71d329d3fe7707a0cee67bc992db738680b2f4bbe8ac67a77e5b3859a1161e7c"
       }
     },
     "BS": {
@@ -447,6 +459,6 @@
       "license": "MIT"
     },
     "beasts": 715,
-    "measured_on_tame": 451
+    "measured_on_tame": 456
   }
 }
