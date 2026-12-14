@@ -1,7 +1,7 @@
 {
   "TSL": {
     "repository": "https://github.com/chazlander/TrueshotLodge",
-    "commit": "6d122f6e925e49b0e30c179917ce1056d9200cd3",
+    "commit": "11d2c5f63d69ad0bc8c9efd2773c98978564fcf2",
     "license": "MIT"
   },
   "FHP": {
@@ -21,7 +21,7 @@
   },
   "FDB": {
     "repository": "https://github.com/foreverfraddons/forever-db",
-    "commit": "e9acfea3625f05d156defa8cbb30c0636c22d36a",
+    "commit": "35aee298b4b0f7c2122cb8ec7476f86df9ed6d12",
     "license": "GPL-3.0"
   },
   "HanksPets": {
