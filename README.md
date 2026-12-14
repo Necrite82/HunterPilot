@@ -1,6 +1,6 @@
 # HunterPilot
 
-Kostenloses Jäger-Addon für **World of Warcraft: Forever** (Interface 16001). HunterPilot verbindet ein Wildtier-Journal und die Tierausbildung mit einer kompakten Anzeige für Begleiter, Munition und Fernkampf. Die Oberfläche folgt der Spielsprache (Deutsch oder Englisch).
+Kostenloses Jäger-Addon für **World of Warcraft: Forever** (Interface 16001). HunterPilot verbindet ein Wildtier-Journal und die Tierausbildung mit einer kompakten Anzeige für Begleiter, Munition und Fernkampf. Die Oberfläche folgt der Spielsprache (Deutsch, Englisch oder Spanisch).
 
 ## Installation
 

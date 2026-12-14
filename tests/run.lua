@@ -1835,4 +1835,28 @@ do
     assert(#wolves>0 and #wolves<#rares,"Rare and family filters combine")
 end
 
+do
+    local function specs(text)
+        local list={}
+        for spec in text:gmatch("%%[%d%.]*%a") do list[#list+1]=spec end
+        table.sort(list)
+        return table.concat(list," ")
+    end
+    local german=HP.Strings
+    assert(HP.L("Pet")=="Begleiter" and HP.L("Not in any table")=="Not in any table")
+    for key,text in pairs(german) do assert(specs(key)==specs(text),"German format for "..key) end
+    for _,locale in ipairs({"esES","esMX"}) do
+        GetLocale=function() return locale end
+        local es,de={},{}
+        assert(loadfile("HunterPilot/Locales/esES.lua"))("HunterPilot",es)
+        assert(loadfile("HunterPilot/Locales/deDE.lua"))("HunterPilot",de)
+        assert(not de.Strings and es.Strings and es.Strings.Pet=="Mascota","Spanish table for "..locale)
+        for key in pairs(german) do
+            local text=assert(es.Strings[key],"Spanish text for "..key)
+            assert(specs(key)==specs(text),"Spanish format for "..key)
+        end
+    end
+    GetLocale=function() return "deDE" end
+end
+
 print("PASS: TOC, HUD, pet goals, XP journal, stable snapshots, maps and hunter alerts")

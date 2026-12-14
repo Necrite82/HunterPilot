@@ -5,7 +5,7 @@
 🇩🇪 Deutsche Beschreibung weiter unten · 💬 [Discord](https://discord.gg/DpsBkHtQS) · 📦 [GitHub](https://github.com/Necrite82/HunterPilot)
 
 ### 🌍 Languages
-English · German
+English · German · Spanish
 
 ### 💬 Feedback, bugs & ideas
 Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub account needed. Or open an [issue on GitHub](https://github.com/Necrite82/HunterPilot/issues).
@@ -108,7 +108,7 @@ Beasts, taming ranks and spawn points: HanksPets, TrueshotLodge, Forever Hunter 
 **Alles, was ein Jäger in WoW Forever braucht – Begleiter, Fähigkeiten und Munition an einem Ort.** HunterPilot findet das Wildtier, das den gewünschten Rang beibringt, plant den Weg dorthin Schritt für Schritt, behält Begleiter und Munition im Blick und taktet deine Schüsse.
 
 ### 🌍 Sprachen
-Deutsch · Englisch
+Deutsch · Englisch · Spanisch
 
 ### 💬 Feedback, Fehler & Ideen
 Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum – auch ohne GitHub-Konto. Oder als [Issue auf GitHub](https://github.com/Necrite82/HunterPilot/issues).
