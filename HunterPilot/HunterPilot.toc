@@ -4,7 +4,7 @@
 ## Notes-deDE: Begleiterfortschritt, Tierausbildung und Fernkampf-Ausrüstung für WoW Forever.
 ## Notes-esES: Progreso de la mascota, adiestramiento y equipo a distancia para WoW Forever.
 ## Notes-esMX: Progreso de la mascota, adiestramiento y equipo a distancia para WoW Forever.
-## Version: 2.1.2
+## Version: 2.1.3
 ## Author: Necrite82
 ## IconTexture: Interface\AddOns\HunterPilot\Media\HunterPilot
 ## OptionalDeps: Auctionator, TomTom, CraftPilotPro, QuestieDB, Masque, ElvUI

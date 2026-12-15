@@ -42,16 +42,16 @@
   },
   "FDB": {
     "repository": "https://github.com/foreverfraddons/forever-db",
-    "commit": "35aee298b4b0f7c2122cb8ec7476f86df9ed6d12",
+    "commit": "d03f2c43ab99a2b241d5a9802f7ae443aac5f432",
     "license": "GPL-3.0",
     "files": {
       "ForeverDB/LICENSE-DATA.txt": "586a9081a494deb4704af4505fba1adcb0222c9b89bd4246915919fcb719ee5b",
-      "ForeverDB/ForeverDB.lua": "ae1bd1392f6865e7459c882153a9d4aa48f2bea0a087a06bc5e1b371ac486947",
-      "ForeverDB/ForeverDB_2.lua": "3381e8551ad754d55817336c83a7afb62f8a7593c87e3d6fd4b75049502e7774",
-      "ForeverDB/ForeverDB_3.lua": "55ff519ab2521ecd97f70db22a5acca280c3b1137df2098f17d65517a2863807",
-      "ForeverDB/ForeverDB_4.lua": "ef2c1f824cf8a17967aac38baa2a41050060d66144a2c4eea3c001cc73be3923",
-      "ForeverDB/ForeverDB_5.lua": "2bcfa01a35fa826a3e28be1bc078ecfd8be401266990269fdbc159ea93a7515e",
-      "ForeverDB/ForeverDB_6.lua": "19193e404baff88836013a1edff02f79bd87cc9b6022222de29556714b7ab3e3"
+      "ForeverDB/ForeverDB.lua": "fa9dd6194f396cdc1e13c31cd8221f2f7540daecf559c5bf83d552e6e87a1a84",
+      "ForeverDB/ForeverDB_2.lua": "6edc02254ec974ccb82d4adca63d6f55ce725f5e7caa9fc74f3314cb80b8b1b2",
+      "ForeverDB/ForeverDB_3.lua": "6ed84bd75c086378d1f8e4482b6cf8a3f624679a6bfd5566e643e6a27071d905",
+      "ForeverDB/ForeverDB_4.lua": "2264e8a3e9356cfd50081fa8173ccb445595c8ada40a56ecd8ccc61fbc783284",
+      "ForeverDB/ForeverDB_5.lua": "80e68bdc827505080afe0ef3e34e895955a8265348199b02f16783c3b26cda9d",
+      "ForeverDB/ForeverDB_6.lua": "47570f129b0dc7f689122e53ab6b5d5989c02543fb3696b6413dd82d7db92474"
     }
   },
   "Tamed": {
@@ -92,8 +92,8 @@
     "unknown_abilities": 272,
     "conflicts": 0,
     "maps": 56,
-    "with_spawns": 565,
-    "spawn_points": 11451,
+    "with_spawns": 566,
+    "spawn_points": 11549,
     "by_map": {
       "1411": {
         "npc_variants": 27,
@@ -114,8 +114,8 @@
         "unknown_abilities": 13
       },
       "1414": {
-        "npc_variants": 8,
-        "with_abilities": 3,
+        "npc_variants": 9,
+        "with_abilities": 4,
         "confirmed_empty": 4,
         "unknown_abilities": 1
       },
