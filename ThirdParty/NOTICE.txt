@@ -2,7 +2,7 @@ HunterPilot's combined distribution is licensed under the GNU General Public Lic
 DATA_SOURCES.md and WILDLIFE.json document the upstream releases, the imported data and their licenses.
 
 HunterPilot uses GPLv3 data from BeastScout by trevercomb, including records from Hunter's Handbook by Wood.
-Upstream: https://github.com/trevercomb/BeastScout/tree/eae4eb11db1a50f27f8a63cc473aceab5b333a09
+Upstream: https://github.com/trevercomb/BeastScout/tree/be2468468a8865b697e83373a48c84126c1067e2
 
 Hamingway's HunterTools is licensed under the GNU General Public License v3.0 or later (see LICENSE).
 

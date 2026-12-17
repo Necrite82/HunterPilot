@@ -12,7 +12,7 @@
   },
   "FHP": {
     "repository": "https://github.com/Jazzman1976/Forever-Hunter-Pets",
-    "commit": "2510949c87bf7228bfd498ee367984abaabdf409",
+    "commit": "25df3ce9642700c42b2e857397cb6eca48a1589c",
     "license": "MIT",
     "files": {
       "LICENSE": "3c2afe4e0c7c5ef9e941ba7cdedd1f657fa94fa3101122067f561f116ef22630",
@@ -23,11 +23,11 @@
   },
   "BS": {
     "repository": "https://github.com/trevercomb/BeastScout",
-    "commit": "eae4eb11db1a50f27f8a63cc473aceab5b333a09",
+    "commit": "be2468468a8865b697e83373a48c84126c1067e2",
     "license": "GPL-3.0",
     "files": {
       "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6",
-      "Community.lua": "35185237b530ea50bcd58f762cd60b0ecec113d91bed0edb4ac969817b1b67c2"
+      "Community.lua": "2fe3e05c73583eb166ad197871142dfad5b6ca363b06d8916ea31c1dd4a6d1c3"
     }
   },
   "HHT": {
@@ -42,7 +42,7 @@
   },
   "FDB": {
     "repository": "https://github.com/foreverfraddons/forever-db",
-    "commit": "d03f2c43ab99a2b241d5a9802f7ae443aac5f432",
+    "commit": "2827cea718b166f4f102403735d37e110de79267",
     "license": "GPL-3.0",
     "files": {
       "ForeverDB/LICENSE-DATA.txt": "586a9081a494deb4704af4505fba1adcb0222c9b89bd4246915919fcb719ee5b",
@@ -87,7 +87,7 @@
   "coverage": {
     "npc_variants": 804,
     "with_abilities": 496,
-    "observed_ranks": 288,
+    "observed_ranks": 301,
     "confirmed_empty": 36,
     "unknown_abilities": 272,
     "conflicts": 0,
@@ -447,10 +447,10 @@
     },
     "BS": {
       "repository": "https://github.com/trevercomb/BeastScout",
-      "commit": "eae4eb11db1a50f27f8a63cc473aceab5b333a09",
+      "commit": "be2468468a8865b697e83373a48c84126c1067e2",
       "license": "GPL-3.0",
       "files": {
-        "Community.lua": "35185237b530ea50bcd58f762cd60b0ecec113d91bed0edb4ac969817b1b67c2",
+        "Community.lua": "2fe3e05c73583eb166ad197871142dfad5b6ca363b06d8916ea31c1dd4a6d1c3",
         "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6"
       }
     },
@@ -459,6 +459,6 @@
       "license": "MIT"
     },
     "beasts": 715,
-    "measured_on_tame": 456
+    "measured_on_tame": 459
   }
 }
