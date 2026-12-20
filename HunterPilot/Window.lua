@@ -10,7 +10,7 @@ local white = "Interface\\Buttons\\WHITE8X8"
 local icon = "Interface\\AddOns\\HunterPilot\\Media\\HunterPilot"
 local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
 local pages = {{"pet","Pet"},{"journal","Beast journal"},{"wish","My dream pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
-    {"ranged","Ranged"},{"settings","Settings"}}
+    {"ranged","Ranged"},{"gear","Best gear"},{"settings","Settings"}}
 local U = {rows={},nav={},ammoInputs={}}
 
 local function tint(object, color)
@@ -182,7 +182,8 @@ local function draggable(frame, key, locked)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart",function(self)
-        if not locked or not locked() then self:StartMoving();self.dragging=true end
+        if HP.Call(InCombatLockdown)==true and self.IsProtected and self:IsProtected()==true then return end
+        if not locked or not locked() then self:StartMoving();self.dragging=true;U.dragged=self end
     end)
     frame:SetScript("OnDragStop",function(self)
         if not self.dragging then return end
@@ -191,6 +192,12 @@ local function draggable(frame, key, locked)
         local point,_,relative,x,y=self:GetPoint(1)
         HP.db[key]={point,relative,x,y}
     end)
+end
+
+-- A fight starts with the mouse button still down: bars with secure buttons have to be let go before it.
+function HP.StopDragging()
+    local frame=U.dragged
+    if frame and frame.dragging then frame:GetScript("OnDragStop")(frame) end
 end
 
 local function position(frame,key,initial,x,y)
@@ -204,31 +211,98 @@ local function position(frame,key,initial,x,y)
     frame:SetPoint(initial,UIParent,initial,x,y)
 end
 
+-- The map can be zoomed with the wheel and pulled around with the mouse. The canvas is scaled as a whole; markers are
+-- scaled back, so they keep their size and drift apart where they lay on top of each other.
+local MAP_W,MAP_H,MAX_ZOOM=620,500,6
+local VIEW_W,VIEW_H=MAP_W-24,MAP_H-114
+
+local function placeMap(frame)
+    local map=frame.view
+    local zoom=map.zoom or 1
+    local w,h=map.w or VIEW_W,map.h or VIEW_H
+    -- no empty border: the picture always covers the window or stays in its middle
+    local roomX,roomY=math.max(0,(w*zoom-VIEW_W)/2),math.max(0,(h*zoom-VIEW_H)/2)
+    map.panX=math.max(-roomX,math.min(roomX,map.panX or 0))
+    map.panY=math.max(-roomY,math.min(roomY,map.panY or 0))
+    frame.canvas:SetScale(zoom)
+    frame.canvas:ClearAllPoints()
+    frame.canvas:SetPoint("CENTER",map,"CENTER",map.panX/zoom,map.panY/zoom)
+    for _,mark in ipairs(frame.marks or {}) do
+        -- a frame's own scale counts for its offsets as well
+        mark[1]:SetScale(1/zoom)
+        mark[1]:ClearAllPoints()
+        mark[1]:SetPoint("CENTER",frame.canvas,"TOPLEFT",mark[2]*w*zoom,-mark[3]*h*zoom)
+    end
+end
+
+local function zoomMap(frame,step)
+    local map=frame.view
+    local old=map.zoom or 1
+    local zoom=math.max(1,math.min(MAX_ZOOM,old*(step>0 and 1.25 or .8)))
+    if zoom==old then return end
+    -- the place under the mouse stays there
+    local x,y=HP.Call(GetCursorPosition)
+    local scale=HP.Number(map:GetEffectiveScale()) or 1
+    local cx,cy=map:GetCenter()
+    local dx,dy=0,0
+    if HP.Number(x) and HP.Number(y) and HP.Number(cx) and HP.Number(cy) then dx,dy=x/scale-cx,y/scale-cy end
+    map.panX=dx-(dx-(map.panX or 0))*zoom/old
+    map.panY=dy-(dy-(map.panY or 0))*zoom/old
+    map.zoom=zoom
+    placeMap(frame)
+end
+
+local function movableMap(frame,view)
+    frame.view=view
+    if view.SetClipsChildren then view:SetClipsChildren(true) end
+    view:EnableMouse(true)
+    view:EnableMouseWheel(true)
+    view:SetScript("OnMouseWheel",function(_,step) zoomMap(frame,step) end)
+    view:SetScript("OnMouseDown",function(self,mouse)
+        if mouse~="LeftButton" then return end
+        local x,y=HP.Call(GetCursorPosition)
+        self.pull=HP.Number(x) and HP.Number(y) and {x,y,self.panX or 0,self.panY or 0} or nil
+    end)
+    local function release(self) self.pull=nil end
+    view:SetScript("OnMouseUp",release)
+    view:SetScript("OnHide",release)
+    view:SetScript("OnUpdate",function(self)
+        local pull=self.pull
+        if not pull then return end
+        local x,y=HP.Call(GetCursorPosition)
+        local scale=HP.Number(self:GetEffectiveScale()) or 1
+        if not (HP.Number(x) and HP.Number(y)) then return end
+        self.panX,self.panY=pull[3]+(x-pull[1])/scale,pull[4]+(y-pull[2])/scale
+        placeMap(frame)
+    end)
+end
+
 local function mapWindow()
     local frame=surface("Frame",UIParent,"HunterPilotMap")
     frame:Hide()
-    frame:SetSize(480,384)
+    frame:SetSize(MAP_W,MAP_H)
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:SetToplevel(true)
     shade(frame,palette.window)
     draggable(frame,"mapPosition")
     position(frame,"mapPosition","CENTER",32,16)
     tinsert(UISpecialFrames,"HunterPilotMap")
-    frame.heading=font(frame,"GameFontNormalLarge",12,10,411)
+    frame.heading=font(frame,"GameFontNormalLarge",12,10,MAP_W-69)
     frame.heading:SetWordWrap(false)
-    frame.zone=font(frame,"GameFontHighlightSmall",12,33,450)
+    frame.zone=font(frame,"GameFontHighlightSmall",12,33,MAP_W-30)
     tint(frame.zone,palette.muted)
     local close=button(frame,27,22,"×",function() frame:Hide() end)
     close:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-10,-8)
     local view=surface("Frame",frame)
-    view:SetSize(456,270);view:SetPoint("TOPLEFT",frame,"TOPLEFT",12,-52)
+    view:SetSize(VIEW_W,VIEW_H);view:SetPoint("TOPLEFT",frame,"TOPLEFT",12,-52)
+    movableMap(frame,view)
     frame.canvas=CreateFrame("Frame",nil,view)
     frame.canvas:SetPoint("CENTER",view,"CENTER")
-    frame.empty=font(view,"GameFontHighlightSmall",14,106,428)
+    frame.empty=font(view,"GameFontHighlightSmall",14,VIEW_H/2-20,VIEW_W-28)
     frame.empty:SetJustifyH("CENTER")
     frame.empty:SetText(L("Zone map unavailable here. The waypoint still uses the coordinates shown."))
-    frame.status=font(frame,"GameFontDisableSmall",12,330,452)
-    frame.status:SetText(L("Select the marker to set a waypoint."))
+    frame.status=font(frame,"GameFontDisableSmall",12,MAP_H-54,MAP_W-28)
+    frame.status:SetText(L("Select the marker to set a waypoint. Mouse wheel: zoom · drag: move the map"))
     local function setPoint()
         local ok, source=HP.Waypoint(frame.spot,frame.targetName)
         local labels={
@@ -261,8 +335,11 @@ local function mapWindow()
         tooltip(owner,{title=frame.targetName,detail=L("Set waypoint"),creatureID=frame.spot.creatureID})
     end)
     frame.pin:SetScript("OnLeave",hideTooltip)
-    frame.player=frame.canvas:CreateTexture(nil,"ARTWORK")
-    frame.player:SetSize(15,15);frame.player:SetTexture("Interface\\Minimap\\MinimapArrow")
+    frame.player=CreateFrame("Frame",nil,frame.canvas)
+    frame.player:SetSize(15,15)
+    frame.player.arrow=frame.player:CreateTexture(nil,"ARTWORK")
+    frame.player.arrow:SetAllPoints()
+    frame.player.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
     return frame
 end
 
@@ -281,9 +358,12 @@ function HP.ShowMap(spot,title)
         (count>1 and (" · "..fmt(L("%d places on this map"),count)) or ""))
     frame:Show()
     frame:Raise()
-    local w,h=HP.Call(HP.DrawZoneMap,frame.canvas,spot.map,454,268)
+    local w,h=HP.Call(HP.DrawZoneMap,frame.canvas,spot.map,VIEW_W-2,VIEW_H-2)
+    if frame.view.map~=spot.map then frame.view.map,frame.view.zoom,frame.view.panX,frame.view.panY=spot.map,1,0,0 end
+    frame.view.w,frame.view.h=w,h
+    frame.marks={}
     frame.canvas:SetShown(w~=nil);frame.empty:SetShown(w==nil)
-    frame.status:SetText(w and L("Select the marker to set a waypoint.") or "")
+    frame.status:SetText(w and L("Select the marker to set a waypoint. Mouse wheel: zoom · drag: move the map") or "")
     for _,dot in ipairs(frame.dots) do dot:Hide() end
     if w then
         local others=spot.others or {}
@@ -312,19 +392,20 @@ function HP.ShowMap(spot,title)
                     frame.dots[used]=dot
                 end
                 dot.spot=other
-                dot:ClearAllPoints();dot:SetPoint("CENTER",frame.canvas,"TOPLEFT",other.x*w,-other.y*h)
+                frame.marks[#frame.marks+1]={dot,other.x,other.y}
                 dot:Show()
             end
         end
-        frame.pin:ClearAllPoints();frame.pin:SetPoint("CENTER",frame.canvas,"TOPLEFT",spot.x*w,-spot.y*h)
+        frame.marks[#frame.marks+1]={frame.pin,spot.x,spot.y}
         frame.pin:SetFrameLevel(frame.canvas:GetFrameLevel()+5)
         local map,x,y=HP.MapPosition()
         local visible=map==spot.map and x~=nil and y~=nil
         frame.player:SetShown(visible)
         if visible then
-            frame.player:ClearAllPoints();frame.player:SetPoint("CENTER",frame.canvas,"TOPLEFT",x*w,-y*h)
-            frame.player:SetRotation(HP.Number(HP.Call(GetPlayerFacing)) or 0)
+            frame.marks[#frame.marks+1]={frame.player,x,y}
+            frame.player.arrow:SetRotation(HP.Number(HP.Call(GetPlayerFacing)) or 0)
         end
+        placeMap(frame)
     end
     return true
 end
@@ -389,9 +470,9 @@ local function updateHUDAmmo(ammo)
         or fmt(L("%d min"),math.ceil(seconds/60))))
     ammo.stock:SetText(kind and (rounds.." "..num(empty and 0 or count))
         or L(pending and "Ammo" or "No ranged weapon"))
-    ammo.stock:SetWidth(kind and 111 or 166)
+    ammo.stock:SetWidth(not kind and 166 or time and 92 or 111)
     ammo.time:SetText(time or "")
-    ammo.track:SetShown(not time)
+    ammo.track:SetShown(kind~=nil and not time)
     ammo.detail=detail or ammo.stock:GetText()..(time and (" · "..time) or "")
 end
 
@@ -408,7 +489,10 @@ local function layoutDock(line, anchor)
         if detached then
             local x,y=line:GetCenter()
             local screenX,screenY=UIParent:GetCenter()
-            position(line,dock.position,"CENTER",x and screenX and x-screenX or 0,y and screenY and y-screenY or dock.fallback)
+            local dx,dy=x and screenX and x-screenX or 0,y and screenY and y-screenY or dock.fallback
+            position(line,dock.position,"CENTER",dx,dy)
+            -- remembered at once: without dragging it would stand somewhere else after the next login
+            if not HP.db[dock.position] and x and screenX then HP.db[dock.position]={"CENTER","CENTER",dx,dy} end
         else
             line:ClearAllPoints()
             line:SetPoint(dock.point,anchor,dock.relative,dock.x,dock.y)
@@ -646,6 +730,11 @@ local function updateHUDCombat(hud, checkRange)
         local label,distance=rangeText(line,displayRange,meters,lower,upper)
         line.range:SetText(label)
         line.distance:SetText(distance)
+        if line.rows==1 then
+            -- the label gets all the room the distance leaves
+            local taken=HP.Number(line.distance:GetStringWidth()) or 30
+            line.range:SetWidth(math.max(60,combatSideWidth-4-taken))
+        end
         tint(line.range,line.rangeColors[displayRange] or palette.muted)
     end
     if not line:IsShown() then return end
@@ -890,7 +979,7 @@ local function updateAdvisoryStrip(hud)
         if HP.db.tameTracking and (HP.db.tameRank or HP.db.petGoal) then
             local creature=HP.CreatureID(HP.Call(UnitGUID,"target"))
             if creature and HP.Call(UnitPlayerControlled,"target")~=true and HP.Call(UnitIsDeadOrGhost,"target")~=true then
-                local rank,petName=HP.PinnedTameRank(HP.WildRanks(creature))
+                local rank,petName=HP.PinnedTameRank(HP.WildRanks(creature,true))
                 if rank then
                     advisoryTile(strip,"tame",rank.spell,L("Pinned taming rank"),
                         rank.name.." · "..fmt(L("Rank %d"),rank.rank)..(petName and (" · "..petName) or ""),"+")
@@ -966,13 +1055,15 @@ end
 
 local function updateHUDPetStatus(hud, pet)
     local rank=pet and pet.rank
-    hud.loyalty:SetShown(pet~=nil)
+    -- the room for it is only made out of combat
+    local room=pet~=nil and hud.showPet~=false
+    hud.loyalty:SetShown(room)
     hud.loyalty.track:SetValue(rank or 0)
     hud.loyalty.label:SetText(L("Pet loyalty").." "..(rank and (rank.."/6") or "—"))
 
     local mood=pet and pet.mood
     local happiness=hud.happiness
-    happiness:SetShown(pet~=nil)
+    happiness:SetShown(room)
     local status=mood==3 and palette.green or mood==2 and palette.gold or mood==1 and palette.red or palette.border
     local color=HP.db.portraitMood and status or palette.border
     happiness:SetBackdropBorderColor(color[1],color[2],color[3],.95)
@@ -1011,7 +1102,7 @@ function HP.Toggle()
 end
 
 ----------------------------------------------------------------------
--- The window in Blizzard's look: four tabs below the frame, the pages of
+-- The window in Blizzard's look: five tabs below the frame, the pages of
 -- the open tab as red buttons in the header, settings behind the gear.
 -- The old layout with the side bar stays available in the settings.
 ----------------------------------------------------------------------
@@ -1022,6 +1113,8 @@ local AREAS={
     {key="skills",label="Skills",subs={{"Next ranks","training","next"},{"All ranks","training","all"},
         {"Training plan","training","plan"}}},
     {key="ranged",label="Ranged",subs={{"Ammo","ranged","ammo"},{"Crafting and quiver","ranged","craft"}}},
+    {key="gear",label="Gear",subs={{"Beast Mastery","gear","Beast Mastery"},{"Marksmanship","gear","Marksmanship"},
+        {"Survival","gear","Survival"}}},
 }
 local SETTINGS={{"General","general"},{"Pet food","food"},{"HUD and bars","hud"},{"Alerts","alerts"}}
 local WOW_W,HEADER=626,80
@@ -1038,6 +1131,7 @@ end
 local function viewOf(page)
     if page=="training" then return skillView() end
     if page=="ranged" then return U.rangedView or "ammo" end
+    if page=="gear" then return HP.GearSpec and HP.GearSpec() or "Beast Mastery" end
 end
 
 local function subActive(sub)
@@ -1056,6 +1150,8 @@ end
 local function openSub(sub)
     if sub[2]=="ranged" then
         U.rangedView=sub[3]
+    elseif sub[2]=="gear" then
+        HP.db.gearSpec=sub[3]
     elseif sub[3] then
         U.trainingPlan=sub[3]=="plan"
         U.allRanks=sub[3]=="all"
@@ -1084,6 +1180,7 @@ local SLASH={
     journal="journal",zaehmen="journal",["zähmen"]="journal",tame="journal",empfehlungen="roles",roles="roles",
     ["fähigkeiten"]="skills",faehigkeiten="skills",skills="skills",plan="plan",lernplan="plan",
     fernkampf="ranged",ranged="ranged",munition="ranged",ammo="ranged",herstellen="craft",craft="craft",
+    ["ausrüstung"]="gear",ausruestung="gear",gear="gear",bis="gear",
     einstellungen="settings",settings="settings",optionen="settings",options="settings",config="settings",
 }
 
@@ -1092,10 +1189,11 @@ function HP.Slash(message)
     if not word then HP.Toggle();return end
     local target=SLASH[word]
     if not target then
-        print("|cffefd08aHunterPilot|r "..L("Commands: /hpilot pet, goal, catchup, journal, roles, skills, plan, ranged, craft, settings"))
+        print("|cffefd08aHunterPilot|r "..L("Commands: /hpilot pet, goal, catchup, journal, roles, skills, plan, ranged, craft, gear, settings"))
         return
     end
     if target=="skills" then HP.OpenArea("skills")
+    elseif target=="gear" then HP.Open("gear")
     elseif target=="plan" then openSub({"Training plan","training","plan"})
     elseif target=="ranged" or target=="craft" then openSub({"","ranged",target=="craft" and "craft" or "ammo"})
     else HP.Open(target) end
@@ -1231,7 +1329,6 @@ local function renderChrome()
         x=x+(tab:GetWidth() or 110)-2
     end
     segment(U.gear,settings)
-    for _,btn in ipairs(U.headerButtons or {}) do btn:Hide() end
     local list={}
     if settings then
         for _,entry in ipairs(SETTINGS) do
@@ -1265,6 +1362,8 @@ local function renderChrome()
         segment(btn,entry.on)
         btn:Show()
     end
+    -- hiding and showing them all on every refresh would swallow a click now and then
+    for index=#list+1,#(U.headerButtons or {}) do U.headerButtons[index]:Hide() end
 end
 
 function HP.CreateUI()
@@ -1438,8 +1537,9 @@ function HP.CreateUI()
     ammo.iconArt:SetSize(15,15);ammo.iconArt:SetPoint("LEFT",ammo,"LEFT",4,0)
     ammo.stock=strongLabel(ammo,111,12)
     ammo.stock:SetPoint("LEFT",ammo,"LEFT",23,0)
-    ammo.time=strongLabel(ammo,59,12)
-    ammo.time:SetPoint("LEFT",ammo,"LEFT",135,0)
+    ammo.time=strongLabel(ammo,80,12)
+    ammo.time:SetJustifyH("RIGHT")
+    ammo.time:SetPoint("RIGHT",ammo,"RIGHT",-4,0)
     tint(ammo.time,palette.gold)
     ammo.track=bar(ammo,55)
     ammo.track:SetHeight(4)
@@ -1912,7 +2012,7 @@ end
 local roleKeys={tank="Tank",damage="Damage",pvp="PvP"}
 local function roleDetail(family, role)
     local name,strength=HP.RoleStrength(family,role)
-    return name and (L(roleKeys[strength]).." · "..name) or (family or "—")
+    return name and (L(roleKeys[strength]).." · "..name) or (family and L(HP.FamilyName(family)) or "—")
 end
 
 local function rankList(ranks)
@@ -1955,7 +2055,7 @@ local function wishPage(pet)
     end
     local role=roleKeys[project.role] and project.role or "tank"
     local speed,speedSource=HP.AttackSpeed(project.creatureID)
-    row(project.name,(project.family or "—")..(project.level and (" · "..fmt(L("Level %d"),project.level)) or "")
+    row(project.name,(project.family and L(HP.FamilyName(project.family)) or "—")..(project.level and (" · "..fmt(L("Level %d"),project.level)) or "")
         ..(speed and ("\n"..fmt(L("Attack speed after taming · %s"),HP.AttackSpeedText(speed,speedSource))) or ""),{
         button=fmt(L("Role · %s"),L(roleKeys[role])),action=function()
             project.role=role=="tank" and "damage" or role=="damage" and "pvp" or "tank"
@@ -2413,6 +2513,46 @@ local function rangedPage()
     row(L("Ammo damage and bag speed are shown separately. Item requirements can still depend on the source."))
 end
 
+-- the best gear for level 60: the sheet, then the best three of the picked slot
+local function gearPage()
+    if not HP.ShowGearSheet then
+        section(L("Restart WoW once"),L("This update brings new files. WoW only reads them when it starts, a reload is not enough."))
+        return
+    end
+    local spec,phase,slot=HP.GearSpec(),HP.GearPhase(),HP.PickedGearSlot()
+    if not U.wow then
+        row(L("Talent tree").." · "..L(spec),nil,{button=L("Change"),action=function()
+            for index,name in ipairs(HP.GearSpecs) do
+                if name==spec then HP.db.gearSpec=HP.GearSpecs[index%#HP.GearSpecs+1] end
+            end
+            HP.Render()
+        end})
+    end
+    U.y=U.y+HP.ShowGearSheet(U.body,U.contentWidth,U.y)+6
+    section(HP.GearSlotName(slot).." · "..L(spec).." · "..L(phase=="raid" and "With raids" or "Before raids"),
+        L("For level 60. You pick the talent tree yourself, your own talents do not matter."))
+    local better,lead=HP.GearWeapons(spec,phase)
+    if (slot.key==16 or slot.key==17 or slot.key==19) and better then
+        row(L("Weapon choice"),fmt(L(better=="two" and "Here a two-hand weapon is %.1f %% ahead of two one-handers."
+            or "Here two one-handers are %.1f %% ahead of a two-hand weapon."),lead))
+    end
+    for rank,id in ipairs(HP.GearList(spec,phase,slot.key)) do
+        local item=HP.GearItem(id)
+        local lines=HP.GearSources(id)
+        if #lines==0 then lines[1]=L("Source unknown") end
+        local _,gate=HP.GearAllowed(id)
+        if gate then lines[#lines+1]=L("Only with your profession") end
+        local worn,owned=false,(HP.Number(HP.Call(C_Item and C_Item.GetItemCount,id,true)) or 0)>0
+        for _,inventory in ipairs(slot.worn) do worn=worn or HP.Call(GetInventoryItemID,"player",inventory)==id end
+        local loss=HP.GearLoss(spec,phase,slot.key,rank)
+        local state=worn and L("worn") or owned and L("in bags or bank")
+        row(rank..". "..item.name.."  |cffa9adb6"..(loss or L("best"))..(state and " · "..state or "").."|r",table.concat(lines,"\n"),{
+            color={item.r,item.g,item.b},selected=worn,tip={item=id},action=function() HP.GearClick(id) end,
+        })
+    end
+    section(L("How the ranks are made"),fmt(L("Simulated fights with whole outfits (WoWSims Forever, %s), with hit caps, set bonuses and item effects as far as the simulator knows them. The percentages say what the whole outfit loses. PvP rank items and rare world drops are left out, profession items only show when you can use them."),HP.Gear.date))
+end
+
 local function settingToggle(key,label,detail,onChange)
     row((HP.db[key] and "[x] " or "[ ] ")..L(label),detail,{
         selected=HP.db[key],action=function()
@@ -2564,7 +2704,7 @@ local function hudSettings()
     section(L("Summoned hawks"))
     settingToggle("hawkTimers","Show hawk timers")
     if HP.db.hawkTimers then
-        dockSettings(U.hud.hawks,"Hawk timers docked","Hawk timers detached","Dock combat bar","Detach combat bar",
+        dockSettings(U.hud.hawks,"Hawk timers docked","Hawk timers detached","Dock hawk timers","Detach hawk timers",
             "Hawk timers locked","Drag hawk timers")
     end
     section(L("Bar look"),L("How the tracking bar and the pet bar draw their buttons."))
@@ -2738,7 +2878,7 @@ local function renderHUD(pet)
             care:SetSize(37,37);care:SetPoint("TOPRIGHT",hud,"TOPRIGHT",-7,-9)
             care:SetNormalTexture(icon)
             care:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square","ADD")
-            care.label=font(care,"GameFontHighlightSmall",0,39,37)
+            care.label=font(care,"GameFontHighlightSmall",-6,39,49)
             care.label:SetJustifyH("CENTER")
             care.label:SetText(L("Care"))
             care:SetScript("OnEnter",function(self)
@@ -2816,6 +2956,11 @@ local function renderHUD(pet)
     updateAdvisoryStrip(hud)
 end
 
+function HP.ScrollWindow(y)
+    local range=U.scroll and HP.Number(HP.Call(U.scroll.GetVerticalScrollRange,U.scroll))
+    if range then U.scroll:SetVerticalScroll(math.max(0,math.min(y,range))) end
+end
+
 function HP.Render()
     if not U.window then return end
     local pet=HP.pet
@@ -2829,8 +2974,9 @@ function HP.Render()
     applyLayout()
     renderChrome()
     U.ammoUsed={}
-    if U.lastPage~=U.page then
-        U.scroll:SetVerticalScroll(0);U.lastPage=U.page
+    local place=table.concat({U.page,tostring(U.trainingPlan),tostring(U.allRanks),tostring(U.rangedView),tostring(U.settingsTab)},":")
+    if U.lastPage~=place then
+        U.scroll:SetVerticalScroll(0);U.lastPage=place
     end
     for _, page in ipairs(pages) do
         local active=U.page==page[1]
@@ -2858,6 +3004,7 @@ function HP.Render()
         return
     end
     U.y,U.used=0,0
+    if HP.HideGearSheet and U.page~="gear" then HP.HideGearSheet() end
     if U.roleButtons and U.page~="roles" then for _, b in pairs(U.roleButtons) do b:Hide() end end
     if U.skillButtons and U.page~="training" then
         for _, b in ipairs(U.skillButtons) do b:Hide() end
@@ -2867,6 +3014,7 @@ function HP.Render()
     elseif U.page=="training" then skillsPage(pet)
     elseif U.page=="roles" then rolesPage(pet)
     elseif U.page=="ranged" then rangedPage()
+    elseif U.page=="gear" then gearPage()
     elseif U.page=="settings" then settingsPage()
     else petPage(pet) end
     for i=U.used+1,#U.rows do U.rows[i]:Hide() end

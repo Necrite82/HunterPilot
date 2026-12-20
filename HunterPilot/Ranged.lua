@@ -130,10 +130,14 @@ function HP.RangedSetup()
                         result.vendorOptions[#result.vendorOptions+1]=view
                         if bestDPS(view,result.best) then result.best=view end
                         if view.count>0 and bestDPS(view,result.owned) then result.owned=view end
+                        -- loaded ammo this list does not know: no telling what would be worse
+                        local unknown=result.equipped and not result.equipped.dps
                         local floor=result.equipped and result.equipped.dps or 0
                         if view.dps>=floor then
                             view.unit,view.priceSource=priceFor(id)
-                            if view.unit and (not result.refill or view.unit<result.refill.unit
+                            if view.unit and unknown then
+                                if not result.refill or bestDPS(view,result.refill) then result.refill=view end
+                            elseif view.unit and (not result.refill or view.unit<result.refill.unit
                                 or (view.unit==result.refill.unit and bestDPS(view,result.refill))) then
                                 result.refill=view
                             end

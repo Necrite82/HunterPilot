@@ -1,5 +1,11 @@
 local _, HP = ...
 local L=HP.L
+-- the family names of the Spanish client
+for name,family in pairs({Lobo="Wolf",Felino="Cat",["Araña"]="Spider",Oso="Bear",["Jabalí"]="Boar",Crocolisco="Crocolisk",
+    ["Carroñero"]="Carrion Bird",Cangrejo="Crab",Gorila="Gorilla",Zancudo="Tallstrider",["Escórpido"]="Scorpid",Tortuga="Turtle",
+    ["Murciélago"]="Bat",Hiena="Hyena",["Ave rapaz"]="Bird of Prey",["Serpiente alada"]="Wind Serpent",Zorro="Fox"}) do
+    HP.Reference.families[HP.Fold(name)]=family
+end
 local profiles={
     tank={
         {"Bear","AoE threat with Swipe"},
@@ -32,6 +38,11 @@ for id, beast in pairs(HP.Reference.teachers) do
     end
 end
 
+-- The English name of a family, whatever language it was saved in: the key for its translation.
+function HP.FamilyName(family)
+    return HP.Reference.families[HP.Fold(family)] or family
+end
+
 function HP.RoleStrength(family, preferred)
     local key=HP.Fold(family)
     key=HP.Fold(HP.Reference.families[key] or key)
@@ -55,7 +66,7 @@ function HP.RoleRecommendations(role, pet, playerLevel)
         local family, reason=profile[1],profile[2]
         local same=HP.Fold(active)==HP.Fold(family)
         if same then activeReason=L(reason) end
-        result[#result+1]={family=german and localized[family] or family,reason=L(reason),active=same,
+        result[#result+1]={family=german and localized[family] or L(family),reason=L(reason),active=same,
             spots=HP.BeastSpots(families[family],playerLevel,true)}
     end
     return result,activeReason

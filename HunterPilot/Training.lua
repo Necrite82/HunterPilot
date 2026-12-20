@@ -213,7 +213,7 @@ function HP.WildRanks(creatureID, cached)
     local family=hasPet and Text(Call(UnitCreatureFamily,"pet"))
     local level=hasPet and Number(Call(UnitLevel,"pet"))
     local locale=Call(GetLocale)
-    if family and (locale=="deDE" or locale=="enUS" or locale=="enGB") then
+    if family and (locale=="deDE" or locale=="enUS" or locale=="enGB" or ref.families[HP.Fold(family)]) then
         family=HP.Fold(ref.families[HP.Fold(family)] or family)
     else family=nil end
     local current, complete
@@ -382,7 +382,7 @@ function HP.BeastSpots(ids, playerLevel, outdoor)
                 local mapType=type(mapInfo)=="table" and Number(mapInfo.mapType)
                 if not mapType or mapType<=3 then
                     local here = point[1]==map
-                    local spot = {creatureID=id,name=teacher.name,level=teacher.level,map=point[1],x=point[2]/1000,y=point[3]/1000,
+                    local spot = {creatureID=id,name=observed and observed.name or HP.JournalName(reference or teacher),level=teacher.level,map=point[1],x=point[2]/1000,y=point[3]/1000,
                         here=here,distance=math.huge}
                     if here and x and y then spot.distance=(spot.x-x)^2+(spot.y-y)^2 end
                     if not closest or (spot.here and not closest.here) or spot.distance<closest.distance then closest=spot end

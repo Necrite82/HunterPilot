@@ -170,11 +170,14 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         HP.SetAutoShot(event=="START_AUTOREPEAT_SPELL")
         return
     end
+    if event=="PLAYER_REGEN_DISABLED" and HP.StopDragging then HP.StopDragging() end
     if event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then HP.RefreshAspectBanner() end
-    if event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_LEAVE_COMBAT" or event=="PLAYER_ENTERING_WORLD" then
+    -- Leaving combat with one enemy or the melee range says nothing about auto shot: only its own event ends it.
+    if event=="PLAYER_LEAVE_COMBAT" then HP.ResetSwingTimers("melee") end
+    if event=="PLAYER_ENTERING_WORLD" then
         HP.ResetSwingTimers()
         HP.SetAutoShot(false)
-        if event=="PLAYER_ENTERING_WORLD" then
+        do
             HP.ResetTameObservation()
             HP.ResetAdvisories()
             HP.ResetHawks()
@@ -183,7 +186,7 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
             HP.SetMoving(speed and speed>0)
         end
     elseif event=="PLAYER_EQUIPMENT_CHANGED" and (unit==nil or unit==16 or unit==17 or unit==18) then
-        HP.ResetSwingTimers()
+        HP.ResetSwingTimers(unit==18 and "ranged" or unit and "melee" or nil)
     end
     if petEvents[event] and unit~=nil and unit~=petEvents[event] then return end
     if event=="UNIT_PET" or event=="PLAYER_ENTERING_WORLD" then HP.session=nil end

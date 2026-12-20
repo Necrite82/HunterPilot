@@ -31,6 +31,7 @@ local function identify(aura,groups)
 end
 
 function HP.ObserveAspect()
+    local previous=aspect
     local previouslyMissing=aspect and aspect.missing
     aspect=nil
     if not HP.db.aspectWarnings then return end
@@ -53,6 +54,8 @@ function HP.ObserveAspect()
             if knownSpell(entry[1]) then aspect={missing=true};return end
         end
     end
+    -- hidden from addons in combat: what was there before still is, as far as anybody can tell
+    if not complete and Call(InCombatLockdown)==true then aspect=previous end
 end
 
 function HP.AspectAdvisory()

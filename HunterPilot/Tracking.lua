@@ -142,7 +142,12 @@ function HP.RefreshTrackingBar()
     local pulsing=wanted and wanted~=active
     bar:SetScript("OnUpdate",pulsing and function(self,elapsed)
         self.elapsed=(self.elapsed or 0)+elapsed
-        if self.elapsed>.05 then self.elapsed=0;HP.RefreshTrackingBar() end
+        if self.elapsed<=.05 then return end
+        self.elapsed=0
+        -- only the glow moves, nothing is read again
+        for _,btn in ipairs(buttons) do
+            if btn.spell==wanted then HP.Skin.State(btn,"wanted",math.abs(math.sin(HP.Now()*4))) end
+        end
     end or nil)
 end
 
