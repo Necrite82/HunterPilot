@@ -187,6 +187,10 @@ def gear(text):
         row = re.search(r'\{ "(arrow|bullet)", "([^"]+)", (\d+), ([\d.]+), (\{[^}]+\}), (\d+|\{[^}]*\})', line)
         if row:
             kind, name, level, dps, source, ids = row.groups()
+            if name == "Explosive Arrow":
+                continue  # nobody can make, buy or find it in Forever
+            if name == "Rockshard Pellets":
+                ids = "11630"  # the list names an amulet
             projectiles.append({"kind": kind, "name": name, "level": int(level), "dps": float(dps),
                                 "source": re.findall(r'"([^"]+)"', source), "ids": numbers(ids)})
     for line in block(text, "local BAGS = {", "local bagById").splitlines():

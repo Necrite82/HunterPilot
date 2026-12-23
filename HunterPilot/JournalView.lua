@@ -288,10 +288,11 @@ function HP.CreateJournalView(parent,width,ui)
     search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     search:SetScript("OnEditFocusGained",function() placeholder:Hide() end)
     search:SetScript("OnEditFocusLost",function(self) placeholder:SetShown(self:GetText()=="") end)
-    search:SetScript("OnTextChanged",function(self)
+    search:SetScript("OnTextChanged",function(self,byPlayer)
         view.filters.query=self:GetText()
         placeholder:SetShown(self:GetText()=="" and not self:HasFocus())
-        if not view.changingQuery then
+        -- the client may tell about a text set by the addon a moment later
+        if not view.changingQuery and byPlayer~=false then
             view.offset,view.selection=0,nil
             HP.RenderJournal(view,view.pet)
         end

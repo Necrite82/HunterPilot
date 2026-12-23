@@ -161,6 +161,14 @@ function HP.ObserveFreezingTrap(unit,update)
     local auras=Call(C_UnitAuras and C_UnitAuras.GetUnitAuras,unit,"HARMFUL|PLAYER",40)
     if type(auras)~="table" then return end
     local now=HP.Now()
+    local readable,still=true,false
+    for _, value in ipairs(auras) do
+        local aura=Read(value)
+        local instance=type(aura)=="table" and Number(aura.auraInstanceID)
+        if not instance then readable=false elseif tracked and instance==tracked.instance then still=true end
+    end
+    -- the trap broke while nobody could see it
+    if tracked and readable and not still then traps[guid]=nil end
     for _, value in ipairs(auras) do
         local aura=Read(value)
         if type(aura)=="table" then

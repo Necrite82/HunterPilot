@@ -125,6 +125,10 @@ local function updateExtra(btn)
     btn.icon:SetDesaturated(usable==false)
     btn.icon:SetAlpha(usable==false and .5 or 1)
     HP.Skin.State(btn,autocast and "autocast" or allowed and "allowed" or nil)
+    -- in combat the numbers are hidden from addons, the client's own duration still works
+    local duration=Call(C_Spell.GetSpellCooldownDuration,entry.spell)
+    if duration and btn.cooldown.SetCooldownFromDurationObject
+        and pcall(btn.cooldown.SetCooldownFromDurationObject,btn.cooldown,duration) then return end
     local ok,info=pcall(C_Spell.GetSpellCooldown,entry.spell)
     if not ok or type(info)~="table"
         or not pcall(btn.cooldown.SetCooldown,btn.cooldown,info.startTime or 0,info.duration or 0) then

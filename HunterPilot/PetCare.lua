@@ -28,12 +28,17 @@ function HP.PetFoods()
                 local name=canEat(id) and HP.ItemName(id)
                 if name then
                     local info=(C_Item and C_Item.GetItemInfo) or GetItemInfo
-                    local sell
+                    local sell,low
                     if info then
-                        local ok,_,_,_,_,_,_,_,_,_,_,raw=pcall(info,id)
-                        if ok then sell=Number(raw) end
+                        local ok,_,_,_,itemLevel,_,_,_,_,_,_,raw=pcall(info,id)
+                        if ok then
+                            sell=Number(raw)
+                            -- a pet turns away food more than thirty levels below its own
+                            local level,petLevel=Number(itemLevel),Number(Call(UnitLevel,"pet"))
+                            low=level and petLevel and level<petLevel-30 or nil
+                        end
                     end
-                    foods[#foods+1]={id=id,name=name,ah=HP.AuctionPrice(id),sell=sell and sell>0 and sell or nil}
+                    foods[#foods+1]={id=id,name=name,low=low,ah=HP.AuctionPrice(id),sell=sell and sell>0 and sell or nil}
                 end
             end
         end
@@ -49,6 +54,9 @@ function HP.SelectPetFood(foods, manualID, auto,protected)
         return
     end
     local best, market
+    local fitting={}
+    for _,item in ipairs(foods) do if not item.low then fitting[#fitting+1]=item end end
+    if #fitting>0 then foods=fitting end
     for _,key in ipairs({"ah","sell"}) do
         for _,item in ipairs(foods) do
             if (not protected or not protected[item.id]) and item[key] and (not best or item[key]<best[key]) then

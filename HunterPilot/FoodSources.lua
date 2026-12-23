@@ -2,7 +2,8 @@ local _, HP = ...
 local Call, Number, Text=HP.Call,HP.Number,HP.Text
 local ref=HP.Reference
 local foodType={meat="m",fleisch="m",fish="f",fisch="f",fungus="u",pilz="u",pilze="u",
-    bread="b",brot="b",cheese="c",kaese="c",fruit="r",obst="r",fruechte="r"}
+    bread="b",brot="b",cheese="c",kaese="c",fruit="r",obst="r",fruechte="r",
+    carne="m",pescado="f",hongo="u",hongos="u",pan="b",queso="c",fruta="r"}
 
 local function petDiet(pet)
     local types=Call(C_PetInfo and C_PetInfo.GetPetFoodTypes)

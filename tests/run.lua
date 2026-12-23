@@ -400,6 +400,8 @@ do
     far,deadZone=false,false
     far=nil;tick(.2)
     assert(combat.range.text=="Reichweite offen")
+    assert(combat.time.text=="Autoschuss · 0.6 s","The shot that was running is still to be waited for")
+    stamp=stamp+1
     handler(nil,"PLAYER_SWING",{},0)
     tick(.05)
     assert(combat.track.value==0 and combat.time.text=="Fernkampf")
@@ -450,7 +452,7 @@ do
     local oldAuras=C_UnitAuras
     C_UnitAuras={GetUnitAuras=function(unit,filter)
         assert(filter=="HARMFUL|PLAYER")
-        return unit=="nameplate1" and activeAuras or {}
+        return (unit=="nameplate1" or unit=="target" and selected==petTarget) and activeAuras or {}
     end}
     handler(nil,"UNIT_SPELLCAST_SUCCEEDED","player","cast1",14310)
     HP.Render()
@@ -807,6 +809,21 @@ assert(HP.GoLearnAmmo(8068) and HunterPilotMap:IsShown() and not handedOff and p
 assert(#HunterPilotMap.canvas.tiles==2 and HunterPilotMap.canvas.tiles[2].file==10102)
 assert(HunterPilotMap.canvas.overlays[1].file==10103)
 assert(math.abs(HunterPilotMap.pin.anchor[4]-HunterPilotMap.canvas.width*.4)<.0001)
+do
+    -- the wheel zooms, the markers keep their size and stay on their place, pulling never leaves the map
+    local map,before=HunterPilotMap,HunterPilotMap.pin.anchor[4]
+    local view=map.view
+    local scales={}
+    map.canvas.SetScale=function(_,value) scales.canvas=value end
+    map.pin.SetScale=function(_,value) scales.pin=value end
+    view.scripts.OnMouseWheel(view,1)
+    assert(scales.canvas==1.25 and math.abs(scales.pin-.8)<1e-9 and math.abs(map.pin.anchor[4]-before*1.25)<1e-6)
+    for _=1,20 do view.scripts.OnMouseWheel(view,1) end
+    assert(scales.canvas==6)
+    for _=1,20 do view.scripts.OnMouseWheel(view,-1) end
+    assert(scales.canvas==1 and view.panX==0 and view.panY==0,"Zoomed out the map is centred again")
+    map.canvas.SetScale,map.pin.SetScale=nil,nil
+end
 local added,arrow
 TomTom={profile={arrow={arrival=18}},AddWaypoint=function(_,map,x,y,opts)
     added={map=map,x=x,y=y,options=opts};return added
@@ -1097,6 +1114,8 @@ local cheap=HP.SelectPetFood({{id=117,ah=8},{id=118,ah=4}},nil,true)
 assert(cheap.id==118)
 local fallback,market=HP.SelectPetFood({{id=117,sell=4},{id=118,sell=8}},nil,true)
 assert(fallback.id==117 and market=="sell")
+assert(HP.SelectPetFood({{id=117,ah=1,low=true},{id=118,ah=9}},nil,true).id==118,"Food far below the pet's level is refused, however cheap it is")
+assert(HP.SelectPetFood({{id=117,ah=1,low=true}},nil,true).id==117)
 HP.Open("settings")
 click(rowByTitle("Futter für die Mini-Anzeige").control,"Futter wählen")
 assert(#HP.PetFoods()==1)
@@ -1827,6 +1846,83 @@ do
     HP.Open("pet")
 end
 
+-- gear page: the best gear from simulated fights, the tree is your own choice
+do
+    local function visibleButton(text)
+        for _,f in ipairs(frames) do
+            if f.text==text and f:IsVisible() and f.scripts.OnClick then return f end
+        end
+    end
+    local data=HP.Gear
+    for _,faction in ipairs({"Horde","Alliance"}) do
+        for _,spec in ipairs(HP.GearSpecs) do
+            for _,phase in ipairs({"pre","raid"}) do
+                local lists=data[faction][spec][phase]
+                assert(type(lists.lead)=="number")
+                for _,key in ipairs({1,2,3,5,6,7,8,9,10,11,13,15,16,17,18,19}) do
+                    local last,free=math.huge,0
+                    for _,entry in ipairs(lists[key] or {}) do
+                        assert(entry[2]<=last and data.items[entry[1]],"Sorted, with a name and a source")
+                        last=entry[2]
+                        if not data.gates[entry[1]] then free=free+1 end
+                    end
+                    assert(free>=((key==11 or key==13) and 2 or 1),faction.." "..spec.." "..phase.." slot "..key)
+                end
+            end
+        end
+    end
+    local realWorn,realFaction,realProfessions,realInfo,realTip=GetInventoryItemID,UnitFactionGroup,GetProfessions,GetProfessionInfo,C_TooltipInfo
+    local worn,skills={},{}
+    GetInventoryItemID=function(_,slot) return worn[slot] end
+    UnitFactionGroup=function() return "Horde" end
+    GetProfessions=function() return skills[1] and 1 end
+    GetProfessionInfo=function(i) return "Ingenieurskunst",nil,skills[i][2],300,0,0,skills[i][1] end
+    C_TooltipInfo=nil
+    HP.Gear={date="x",items={},areas={},gates={[71]={"wear",202,225}},Horde={}}
+    for _,spec in ipairs(HP.GearSpecs) do
+        local list={lead=-2.1,[1]={{71,.6},{73,0},{74,-1.3}},[11]={{81,0},{82,0},{83,-.5}},[16]={{91,0}},[17]={{92,0}},[18]={{93,0}},[19]={{94,0}}}
+        HP.Gear.Horde[spec]={pre=list,raid=list}
+    end
+    HP.db.layout="classic"
+    SlashCmdList.HUNTERPILOT("bis")
+    assert(HunterPilotGearSheet:IsVisible() and HunterPilotGear1_1.item==73,"Nothing for a profession you do not have")
+    assert(rowByTitle("Talentbaum · Tierherrschaft"),"The classic window switches the tree in the page")
+    local tree=rowByTitle("Talentbaum · Tierherrschaft")
+    tree.control.scripts.OnClick(tree.control)
+    assert(HP.GearSpec()=="Marksmanship")
+    skills={{202,300}}
+    HP.Render()
+    assert(HunterPilotGear1_1.item==71 and HP.GearLoss("Survival","pre",1,2)=="-0,6 %","Goggles for an engineer")
+    worn={[11]=82,[12]=81,[18]=93,[16]=91}
+    HP.Render()
+    assert(HunterPilotGear11_1.note.text:find("angelegt") and HunterPilotGear18_1.note.text:find("angelegt"),"Rings in any order, ranged weapon")
+    assert(HP.GearProgress("Survival","pre")==3,"One of two weapons does not count yet")
+    worn[17]=92
+    assert(HP.GearProgress("Survival","pre")==4)
+    HunterPilotGear16_1.scripts.OnClick(HunterPilotGear16_1)
+    assert(rowByTitle("Waffenwahl"),"Two one-handers against a two-hander")
+    HP.db.layout=nil
+    HP.Render()
+    assert(visibleButton("Überleben"),"The trees are the pages of the tab")
+    visibleButton("Überleben").scripts.OnClick(visibleButton("Überleben"))
+    assert(HP.db.gearSpec=="Survival")
+    HP.Open("pet")
+    assert(not HunterPilotGearSheet:IsVisible(),"The sheet stays on its page")
+    for _,name in ipairs({"Gear","Window"}) do
+        local source=assert(io.open("HunterPilot/"..name..".lua")):read("*a")
+        if name=="Window" then source=source:match("local function gearPage.-\nend") end
+        for key in source:gmatch('[^%w]L%("(.-[^\\])"%)') do assert(HP.L(key)~=key or HP.Strings[key],"German for: "..key) end
+    end
+    local sheet=HP.ShowGearSheet
+    HP.ShowGearSheet=nil
+    HP.Open("gear")
+    assert(rowByTitle("WoW einmal neu starten"),"New files need a restart")
+    HP.ShowGearSheet=sheet
+    HP.Gear,GetInventoryItemID,UnitFactionGroup,GetProfessions,GetProfessionInfo,C_TooltipInfo=data,realWorn,realFaction,realProfessions,realInfo,realTip
+    HP.db.layout="classic"
+    HP.Open("pet")
+end
+
 do
     local rares=HP.JournalFind({rare=true})
     assert(#rares>=60,"Rare beasts come with the data")
@@ -1857,6 +1953,16 @@ do
         end
     end
     GetLocale=function() return "deDE" end
+end
+
+-- Names of the Spanish client for families, the aspect that stays known, gear bound to its maker
+do
+    assert(HP.FamilyName("Felino")=="Cat" and HP.FamilyName("Ave rapaz")=="Bird of Prey" and HP.FamilyName("Katze")=="Cat")
+    assert(HP.RoleStrength("Jabalí","tank"),"A boar is a boar in Spanish, too")
+    for _,ammo in ipairs(HP.Reference.ammo) do
+        assert(ammo.name~="Explosive Arrow","Nobody can get this one")
+        for _,id in ipairs(ammo.ids) do assert(id~=17758,"An amulet is no ammunition") end
+    end
 end
 
 print("PASS: TOC, HUD, pet goals, XP journal, stable snapshots, maps and hunter alerts")

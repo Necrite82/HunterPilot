@@ -60,6 +60,11 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 - **Warnings:** missing or dead pet, Growl on in a dungeon, your pet on a different target, Freezing Trap watch, cooldowns of Feign Death, Deterrence and Rapid Fire, your stings and Hunter's Mark.
 - **Aspect banner:** no aspect active – or still Cheetah or Pack in combat.
 
+### Best gear
+- **The best item for every slot at level 60,** before raids and with raids, for Beast Mastery, Marksmanship and Survival. You pick the tree yourself, whatever your talents are.
+- **From simulated fights:** whole outfits fight in WoWSims Forever, so hit caps, set bonuses and effects count. You see in percent what the alternatives cost you.
+- **Where to get it:** drop, quest, vendor, reputation or profession. Items only a profession can use appear only when you have it.
+
 ### Tracking bar
 - **Your target's creature type** – humanoid, beast, dragonkin… – and whether your tracking fits. The right one blinks green.
 - **Switch with one click,** also in combat. Find Herbs, Find Minerals and Find Treasure can sit on the left too.
@@ -162,6 +167,11 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 - **Falken-Balken:** ein Countdown für jeden gerufenen Falken.
 - **Warnungen:** Begleiter fehlt oder ist tot, Knurren in Dungeons an, Begleiter auf einem anderen Ziel, Eisfallenwache, Abklingzeiten von Totstellen, Abschreckung und Schnellfeuer, deine Stiche und Mal des Jägers.
 - **Aspekt-Banner:** kein Aspekt aktiv – oder im Kampf noch Gepard oder Rudel.
+
+### Beste Ausrüstung
+- **Das beste Item für jeden Platz auf Stufe 60,** vor Raids und mit Raids, für Tierherrschaft, Treffsicherheit und Überleben. Den Baum wählst du frei, unabhängig von deinen Talenten.
+- **Aus simulierten Kämpfen:** Ganze Ausrüstungen kämpfen in WoWSims Forever, deshalb zählen Trefferobergrenze, Set-Boni und Effekte. In Prozent siehst du, was dich die Alternativen kosten.
+- **Woher es kommt:** Beute, Quest, Händler, Ruf oder Beruf. Items, die nur ein Beruf nutzen kann, erscheinen nur, wenn du ihn hast.
 
 ### Aufspür-Leiste
 - **Der Kreaturentyp deines Ziels** – Humanoid, Wildtier, Drachkin … – und ob dein Aufspüren passt. Das richtige blinkt grün.

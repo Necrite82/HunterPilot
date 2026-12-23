@@ -35,13 +35,15 @@ function HP.RecordSwing(duration,kind)
     end
 end
 
+-- The time until the next shot goes on when auto shot stops: after a change of target it is still to be waited for.
 function HP.SetAutoShot(enabled)
     autoShot=enabled
-    if not enabled then timers[ranged]=nil end
 end
 
-function HP.ResetSwingTimers()
-    timers,shotFeedback={},nil
+-- hands: "melee" or "ranged" for the weapons that were changed, nothing for all of them
+function HP.ResetSwingTimers(hands)
+    if hands~="ranged" then timers[mainHand],timers[offHand]=nil,nil end
+    if hands~="melee" then timers[ranged],shotFeedback=nil,nil end
 end
 
 function HP.ShotFeedback()
@@ -57,6 +59,8 @@ function HP.ShotTiming()
     local shot=timers[ranged]
     if shot and shot.ends>now then
         local remaining=shot.ends-now
+        -- not shooting at the moment: just the time left, nobody has to stand still
+        if not autoShot then return "shot",remaining,shot.duration end
         local phase=remaining>shot.stop and "move" or moving and "stop" or "hold"
         return "shot",remaining,shot.duration,phase,shot.stop
     end
