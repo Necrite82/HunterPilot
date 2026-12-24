@@ -1,17 +1,17 @@
 {
   "TSL": {
     "repository": "https://github.com/chazlander/TrueshotLodge",
-    "commit": "11d2c5f63d69ad0bc8c9efd2773c98978564fcf2",
+    "commit": "156b2c9ad4de0460650f011d60e94ed8bd5ab838",
     "license": "MIT"
   },
   "FHP": {
     "repository": "https://github.com/Jazzman1976/Forever-Hunter-Pets",
-    "commit": "b4bf39e7920b8ac3261b71308c5c7980abb705f3",
+    "commit": "9fa179ec9cf9db22298b8e9e7314d41ddc6e914a",
     "license": "MIT"
   },
   "BS": {
     "repository": "https://github.com/trevercomb/BeastScout",
-    "commit": "1b567b4f415826b0d13cca64d7505cd3ee2aece1",
+    "commit": "d37c9cfc959a65650b124ff6d17ea395a7f3c1a7",
     "license": "GPL-3.0"
   },
   "HHT": {
@@ -21,7 +21,7 @@
   },
   "FDB": {
     "repository": "https://github.com/foreverfraddons/forever-db",
-    "commit": "32d5e3fe163eb5834152925b7bd1a8f3b5d56cd7",
+    "commit": "06b9c2497a68556f9db44bedb7546c61774d8784",
     "license": "GPL-3.0"
   },
   "HanksPets": {

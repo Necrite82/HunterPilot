@@ -1,33 +1,33 @@
 {
   "TSL": {
     "repository": "https://github.com/chazlander/TrueshotLodge",
-    "commit": "11d2c5f63d69ad0bc8c9efd2773c98978564fcf2",
+    "commit": "156b2c9ad4de0460650f011d60e94ed8bd5ab838",
     "license": "MIT",
     "files": {
       "LICENSE": "27047eab3986aebef6e5dde1f06b72698fd0377a766bed3e692f027740f2afb5",
-      "data/NPCs.lua": "71d329d3fe7707a0cee67bc992db738680b2f4bbe8ac67a77e5b3859a1161e7c",
+      "data/NPCs.lua": "ad6c4f611cf463d359eb6e33347fcdb4224baeeb2c54154f32ab3f195c3ac358",
       "src/data.lua": "4e1c9f8cf99c38eaff070d77ec3910c4f202e2141f95f1b1af112ec83b792904",
       "data/Abilities.lua": "ff9aac3667b64fe68bd99417bfbca298d933daa349f81981cbeb49e456ea953f"
     }
   },
   "FHP": {
     "repository": "https://github.com/Jazzman1976/Forever-Hunter-Pets",
-    "commit": "b4bf39e7920b8ac3261b71308c5c7980abb705f3",
+    "commit": "9fa179ec9cf9db22298b8e9e7314d41ddc6e914a",
     "license": "MIT",
     "files": {
       "LICENSE": "3c2afe4e0c7c5ef9e941ba7cdedd1f657fa94fa3101122067f561f116ef22630",
-      "tools/data.json": "5357d6e8a9dfdb2467ecfb5b19dffb5fc3d77e73dbf927846b235bc69a389f53",
+      "tools/data.json": "5375507815225d9f056dd5c13dc58438761b666c0680bad53117a165c8f72c12",
       "tools/eigene/eigene-melder.json": "7f882837d9740259a9f129982830f843d9853547b7f6eccb42bcf9681d66f180",
-      "tools/eigene/beobachtungen.json": "3edad892fa336573fe64fcffccc03e7e7826428781d2a78d11c7451c688b6bdc"
+      "tools/eigene/beobachtungen.json": "8b35723304d09d241eece05baf8df34d5c809472bfd95d1c7e408920371a398c"
     }
   },
   "BS": {
     "repository": "https://github.com/trevercomb/BeastScout",
-    "commit": "1b567b4f415826b0d13cca64d7505cd3ee2aece1",
+    "commit": "d37c9cfc959a65650b124ff6d17ea395a7f3c1a7",
     "license": "GPL-3.0",
     "files": {
       "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6",
-      "Community.lua": "fdec6dccdd1f0e38f38ecb458a8dfa766953846a51ddd5ae1ec87d91788a17e2"
+      "Community.lua": "4596591bd8a10563783cdc90d919e778d40586a0b64772fd57ae3268fe6e275d"
     }
   },
   "HHT": {
@@ -42,16 +42,16 @@
   },
   "FDB": {
     "repository": "https://github.com/foreverfraddons/forever-db",
-    "commit": "32d5e3fe163eb5834152925b7bd1a8f3b5d56cd7",
+    "commit": "06b9c2497a68556f9db44bedb7546c61774d8784",
     "license": "GPL-3.0",
     "files": {
       "ForeverDB/LICENSE-DATA.txt": "586a9081a494deb4704af4505fba1adcb0222c9b89bd4246915919fcb719ee5b",
-      "ForeverDB/ForeverDB.lua": "130333fa44215f1fc94bbd96d2a69b8f9624914645582d28a76bc5432938bbb1",
-      "ForeverDB/ForeverDB_2.lua": "a0019bda680e14f29f842e0fbba6441293992021fb2aed14c81866fa388dd286",
-      "ForeverDB/ForeverDB_3.lua": "b8497ef7828e39039994a92116b87a21e326d971f5644732e4b8e9ed3d371931",
-      "ForeverDB/ForeverDB_4.lua": "55b396236664cd5d9413ad01c0e8785ca490d07b32e27a66e2c6cc4ad2140466",
-      "ForeverDB/ForeverDB_5.lua": "8d7c08ebb87cd94112b9dbfd313c7ed054a2102977dbc86619363adcd8985743",
-      "ForeverDB/ForeverDB_6.lua": "a209c36921286798b04815f98ee34a2a3bc149e5f353727ceabb7ed79dabb25c"
+      "ForeverDB/ForeverDB.lua": "d946ad7309e47d9896434d5f4f7ff78eb6baba848936a22577142d62123569f7",
+      "ForeverDB/ForeverDB_2.lua": "a68e8362b9705fb8ea30256bd4027c9a203723b58f488830feb0ff3be2efea26",
+      "ForeverDB/ForeverDB_3.lua": "ff9b35a863002a57600692d3fef5f8e02fa074b06339cba47103ca8908d25ef7",
+      "ForeverDB/ForeverDB_4.lua": "1caea2ec7d245e9bbc87113e6624c326d0d1487b50aca0b0e91515d2f45eb4f2",
+      "ForeverDB/ForeverDB_5.lua": "291b8a688f82fd45bd69ca56a02f74f81a993b34255db5f49c73e285a3dd73be",
+      "ForeverDB/ForeverDB_6.lua": "e7ed6574042de6015f6b3ab5e766946fc4ea9bf65ff62eeecd48edd1003b7d87"
     }
   },
   "Tamed": {
@@ -85,15 +85,15 @@
     }
   },
   "coverage": {
-    "npc_variants": 804,
+    "npc_variants": 801,
     "with_abilities": 496,
-    "observed_ranks": 308,
-    "confirmed_empty": 41,
-    "unknown_abilities": 267,
+    "observed_ranks": 328,
+    "confirmed_empty": 42,
+    "unknown_abilities": 263,
     "conflicts": 0,
     "maps": 56,
-    "with_spawns": 580,
-    "spawn_points": 12500,
+    "with_spawns": 585,
+    "spawn_points": 12989,
     "by_map": {
       "1411": {
         "npc_variants": 27,
@@ -120,16 +120,16 @@
         "unknown_abilities": 1
       },
       "1415": {
-        "npc_variants": 3,
-        "with_abilities": 1,
+        "npc_variants": 4,
+        "with_abilities": 2,
         "confirmed_empty": 2,
         "unknown_abilities": 0
       },
       "1416": {
         "npc_variants": 15,
         "with_abilities": 9,
-        "confirmed_empty": 1,
-        "unknown_abilities": 5
+        "confirmed_empty": 0,
+        "unknown_abilities": 6
       },
       "1417": {
         "npc_variants": 11,
@@ -144,8 +144,8 @@
         "unknown_abilities": 4
       },
       "1419": {
-        "npc_variants": 11,
-        "with_abilities": 8,
+        "npc_variants": 12,
+        "with_abilities": 9,
         "confirmed_empty": 0,
         "unknown_abilities": 3
       },
@@ -176,8 +176,8 @@
       "1424": {
         "npc_variants": 21,
         "with_abilities": 14,
-        "confirmed_empty": 2,
-        "unknown_abilities": 5
+        "confirmed_empty": 1,
+        "unknown_abilities": 6
       },
       "1425": {
         "npc_variants": 12,
@@ -248,8 +248,8 @@
       "1437": {
         "npc_variants": 25,
         "with_abilities": 22,
-        "confirmed_empty": 1,
-        "unknown_abilities": 2
+        "confirmed_empty": 3,
+        "unknown_abilities": 0
       },
       "1438": {
         "npc_variants": 22,
@@ -396,10 +396,10 @@
         "unknown_abilities": 1
       },
       "2482": {
-        "npc_variants": 21,
+        "npc_variants": 18,
         "with_abilities": 10,
         "confirmed_empty": 0,
-        "unknown_abilities": 11
+        "unknown_abilities": 8
       },
       "2521": {
         "npc_variants": 22,
@@ -433,24 +433,24 @@
       }
     }
   },
-  "excluded_untameable_or_hidden": 32,
+  "excluded_untameable_or_hidden": 35,
   "food_vendors": 167,
   "ammo_vendor_locations": 113,
   "attack_speed": {
     "TSL": {
       "repository": "https://github.com/chazlander/TrueshotLodge",
-      "commit": "11d2c5f63d69ad0bc8c9efd2773c98978564fcf2",
+      "commit": "156b2c9ad4de0460650f011d60e94ed8bd5ab838",
       "license": "MIT",
       "files": {
-        "data/NPCs.lua": "71d329d3fe7707a0cee67bc992db738680b2f4bbe8ac67a77e5b3859a1161e7c"
+        "data/NPCs.lua": "ad6c4f611cf463d359eb6e33347fcdb4224baeeb2c54154f32ab3f195c3ac358"
       }
     },
     "BS": {
       "repository": "https://github.com/trevercomb/BeastScout",
-      "commit": "1b567b4f415826b0d13cca64d7505cd3ee2aece1",
+      "commit": "d37c9cfc959a65650b124ff6d17ea395a7f3c1a7",
       "license": "GPL-3.0",
       "files": {
-        "Community.lua": "fdec6dccdd1f0e38f38ecb458a8dfa766953846a51ddd5ae1ec87d91788a17e2",
+        "Community.lua": "4596591bd8a10563783cdc90d919e778d40586a0b64772fd57ae3268fe6e275d",
         "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6"
       }
     },
@@ -458,7 +458,7 @@
       "archive_sha256": "6e5d6e162511af6b030560889087544550802e1ebaf825bcbc0422c7a014c13b",
       "license": "MIT"
     },
-    "beasts": 715,
-    "measured_on_tame": 459
+    "beasts": 712,
+    "measured_on_tame": 470
   }
 }
