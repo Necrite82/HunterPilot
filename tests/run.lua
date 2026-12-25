@@ -1005,13 +1005,7 @@ click(teacher.control,"Auf Karte zeigen")
 assert(HunterPilotMap:IsShown() and HunterPilotMap.empty:IsVisible() and not HunterPilotMap.canvas:IsShown(),
     "The dialog and waypoint controls remain available when map art fails")
 HP.DrawZoneMap=draw
-WorldMapFrame=CreateFrame("Frame",nil,UIParent)
-WorldMapFrame:Hide()
-function WorldMapFrame:SetMapID(map) self.map=map end
-function ShowUIPanel(frame) frame:Show() end
-click(buttonByText("Weltkarte öffnen"),"Weltkarte öffnen")
-assert(WorldMapFrame:IsShown() and WorldMapFrame.map==spots[1].map and not HunterPilotMap:IsShown())
-WorldMapFrame:Hide()
+HunterPilotMap:Hide()
 HP.Open("roles")
 local recommended=rowByTitle(picks[1].spots[1].name)
 assert(recommended and not recommended.action)
@@ -1965,4 +1959,21 @@ do
     end
 end
 
+-- using the game's world map from an addon taints it: no file of ours may touch it
+do
+    local files = 0
+    for entry in io.lines("HunterPilot/HunterPilot.toc") do
+        local file = entry:match("^([^#%s].-%.lua)%s*$")
+        if file then
+            file = "HunterPilot/" .. file:gsub("\\", "/")
+            files = files + 1
+            for line in io.lines(file) do
+                local code = line:gsub("%-%-.*", "")
+                assert(not (code:find("WorldMapFrame", 1, true) or code:find("ToggleWorldMap", 1, true)
+                    or code:find("OpenWorldMap", 1, true)), file .. " uses the world map: " .. line)
+            end
+        end
+    end
+    assert(files > 5, "files read from the TOC")
+end
 print("PASS: TOC, HUD, pet goals, XP journal, stable snapshots, maps and hunter alerts")

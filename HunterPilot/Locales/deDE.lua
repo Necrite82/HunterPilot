@@ -210,7 +210,7 @@ HP.Strings = {
     ["Next: %s"] = "Als Nächstes: %s", ["Progress to the next loyalty rank is unavailable."] = "Der Fortschritt zum nächsten Loyalitätsrang ist nicht auslesbar.",
     Happiness = "Zufriedenheit", Happy = "Glücklich", Content = "Zufrieden", Unhappy = "Unglücklich",
     ["Happy (highest mood)"]="Glücklich (höchste Stufe)", ["Happiness unavailable"]="Stufe derzeit nicht lesbar",
-    ["Show on map"]="Auf Karte zeigen", ["Open world map"]="Weltkarte öffnen",
+    ["Show on map"]="Auf Karte zeigen",
     ["Select the marker to set a waypoint. Mouse wheel: zoom · drag: move the map"]="Markierung anklicken, um einen Wegpunkt zu setzen. Mausrad: Zoom · Ziehen: Karte verschieben",
     ["Zone map unavailable here. The waypoint still uses the coordinates shown."]="Kartenbild für dieses Gebiet fehlt. Der Wegpunkt nutzt die angezeigten Koordinaten.",
     ["TomTom waypoint selected"]="TomTom-Ziel ausgewählt",
