@@ -277,6 +277,7 @@ local function movableMap(frame,view)
     end)
 end
 
+-- Leaves WorldMapFrame alone: using it from an addon taints it and the game then blocks the world map in combat.
 local function mapWindow()
     local frame=surface("Frame",UIParent,"HunterPilotMap")
     frame:Hide()
@@ -312,22 +313,13 @@ local function mapWindow()
         }
         frame.status:SetText(L(ok and labels[source] or "Waypoint unavailable for this location"))
     end
-    local world=button(frame,140,24,L("Open world map"),function()
-        if not WorldMapFrame then HP.Call(C_AddOns and C_AddOns.LoadAddOn,"Blizzard_WorldMap") end
-        if WorldMapFrame then
-            HP.Call(ShowUIPanel,WorldMapFrame)
-            HP.Call(WorldMapFrame.SetMapID,WorldMapFrame,frame.spot.map)
-            if WorldMapFrame:IsShown() then frame:Hide() end
-        end
-    end)
-    world:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",12,8)
     local waypoint=button(frame,150,24,L("Set waypoint"),setPoint)
     waypoint:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-12,8)
     frame.wish=button(frame,145,24,L("Save as dream pet"),function()
         local project=HP.WishCandidate(frame.spot.creatureID)
         if project then HP.SaveWish(project);frame:Hide();HP.Open("wish") end
     end)
-    frame.wish:SetPoint("BOTTOM",frame,"BOTTOM",-4,8)
+    frame.wish:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",12,8)
     -- the other places of the same beast on this map; a click makes one the target
     frame.dots={}
     frame.pin=button(frame.canvas,24,24,"+",setPoint)
