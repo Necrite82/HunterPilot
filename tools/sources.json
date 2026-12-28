@@ -6,12 +6,12 @@
   },
   "FHP": {
     "repository": "https://github.com/Jazzman1976/Forever-Hunter-Pets",
-    "commit": "9fa179ec9cf9db22298b8e9e7314d41ddc6e914a",
+    "commit": "2817c3c3ddf1b2b4488603ae8759c08f6173ebd7",
     "license": "MIT"
   },
   "BS": {
     "repository": "https://github.com/trevercomb/BeastScout",
-    "commit": "d37c9cfc959a65650b124ff6d17ea395a7f3c1a7",
+    "commit": "0c7f347be604d96fb40f72eb61e897d9f8e8add6",
     "license": "GPL-3.0"
   },
   "HHT": {
@@ -21,7 +21,7 @@
   },
   "FDB": {
     "repository": "https://github.com/foreverfraddons/forever-db",
-    "commit": "06b9c2497a68556f9db44bedb7546c61774d8784",
+    "commit": "983b0ea88f02dc705d90f275595c2aa357b36403",
     "license": "GPL-3.0"
   },
   "HanksPets": {
