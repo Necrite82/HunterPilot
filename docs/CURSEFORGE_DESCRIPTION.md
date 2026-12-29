@@ -24,7 +24,7 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 - **Where to find it:** known spawn points on a map, one click for a waypoint (Blizzard's or TomTom).
 - **What it teaches:** every taming rank, whether your hunter already knows it and whether your pet could use it – plus innate traits like a faster attack.
 - **Your own tames count:** HunterPilot records which skills a beast you tamed really brought along.
-- **In the tooltip:** hover a wild beast and see its taming skills – "upgrade", "your pet knows it" or "from pet level 30".
+- **In the tooltip:** hover a wild beast and see its taming skills – "upgrade", "has it already" or "from pet level 30".
 
 ### Skills & training goals
 - **What your pet can learn now:** ready to teach, training points missing, pet level required – read straight from Beast Training.
@@ -60,10 +60,22 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 - **Warnings:** missing or dead pet, Growl on in a dungeon, your pet on a different target, Freezing Trap watch, cooldowns of Feign Death, Deterrence and Rapid Fire, your stings and Hunter's Mark.
 - **Aspect banner:** no aspect active – or still Cheetah or Pack in combat.
 
+### Skill path, trainer & class quests
+- **Ten talent builds** for leveling, dungeons and raids, with source and point order. A small bar shows the next talent whenever a point is free – and each talent group keeps its own build.
+- **Trainer:** every rank you can learn now or within the next four levels, with prices after your first visit.
+- **Class quests** for your race, with progress and a map.
+- **The way to Tier 0.5 and Tier 1:** quests in order, items you still need, professions and gold, with a map.
+- **Loyalty and training points:** an estimate of the way to the next loyalty rank, and a table of the points each level and rank gives.
+
+### Enemies & fight report
+- **Enemy scan:** what the spells of your target mean for you and your pet – frenzy, stealth, fear, casters and damage types. The same for dungeon and raid bosses.
+- **Fight report:** damage, your pet's share, mana and ammo used, plus career totals and milestones.
+- **Large warnings with sound:** pet dead, missing, almost dead or unhappy, ammo running low – and a reminder at vendors that sell your pet's food.
+
 ### Best gear
 - **The best item for every slot at level 60,** before raids and with raids, for Beast Mastery, Marksmanship and Survival. You pick the tree yourself, whatever your talents are.
 - **From simulated fights:** whole outfits fight in WoWSims Forever, so hit caps, set bonuses and effects count. You see in percent what the alternatives cost you.
-- **Where to get it:** drop, quest, vendor, reputation or profession. Items only a profession can use appear only when you have it.
+- **Where to get it:** drop, quest, vendor, reputation or profession. Items only a profession can use appear only when you have it. PvP rewards can be switched on.
 
 ### Tracking bar
 - **Your target's creature type** – humanoid, beast, dragonkin… – and whether your tracking fits. The right one blinks green.
@@ -85,7 +97,7 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 | Command | What it does |
 |---|---|
 | `/hunterpilot` or `/hpilot` | Open or close HunterPilot |
-| `/hpilot goal`, `journal`, `skills`, `plan`, `ranged`, `craft`, `settings` … | Open a page directly |
+| `/hpilot goal`, `journal`, `skills`, `talents`, `trainer`, `enemies`, `report`, `ranged`, `craft`, `settings` … | Open a page directly |
 
 ## 📦 Requirements
 | Addon | | What for |
@@ -132,7 +144,7 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 - **Wo es lebt:** bekannte Fundorte auf der Karte, ein Klick für den Wegpunkt (Blizzard oder TomTom).
 - **Was es beibringt:** jeder Zähmrang, ob dein Jäger ihn schon kennt und ob dein Begleiter ihn nutzen kann – dazu angeborene Eigenschaften wie schnellere Angriffe.
 - **Eigene Zähmungen zählen:** HunterPilot merkt sich, welche Fähigkeiten ein von dir gezähmtes Tier wirklich mitgebracht hat.
-- **Im Tooltip:** über ein Wildtier fahren und seine Zähmfähigkeiten sehen – „Upgrade“, „dein Begleiter kann es schon“ oder „ab Begleiterstufe 30“.
+- **Im Tooltip:** über ein Wildtier fahren und seine Zähmfähigkeiten sehen – „Upgrade“, „kennt er schon“ oder „ab Begleiterstufe 30“.
 
 ### Fertigkeiten & Lernziele
 - **Was dein Begleiter jetzt lernen kann:** bereit zum Beibringen, fehlende Trainingspunkte, nötige Stufe – direkt aus der Tierausbildung gelesen.
@@ -168,10 +180,22 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 - **Warnungen:** Begleiter fehlt oder ist tot, Knurren in Dungeons an, Begleiter auf einem anderen Ziel, Eisfallenwache, Abklingzeiten von Totstellen, Abschreckung und Schnellfeuer, deine Stiche und Mal des Jägers.
 - **Aspekt-Banner:** kein Aspekt aktiv – oder im Kampf noch Gepard oder Rudel.
 
+### Skillweg, Lehrer & Klassenquests
+- **Zehn Talent-Builds** zum Leveln, für Dungeons und Raids, mit Quelle und Reihenfolge der Punkte. Ist ein Punkt frei, zeigt eine kleine Leiste das nächste Talent – und jede Talentgruppe behält ihren eigenen Build.
+- **Lehrer:** alle Ränge, die du jetzt oder in den nächsten vier Stufen lernen kannst, nach dem ersten Besuch mit Preisen.
+- **Klassenquests** für dein Volk, mit Fortschritt und Karte.
+- **Weg zu Tier 0,5 und Tier 1:** Quests in Reihenfolge, fehlende Gegenstände, Berufe und Gold, mit Karte.
+- **Treue und Trainingspunkte:** eine Schätzung des Wegs zur nächsten Treuestufe und eine Tabelle, wie viele Punkte jede Stufe bringt.
+
+### Gegner & Kampfbilanz
+- **Gegner-Scan:** was die Zauber deines Ziels für dich und deinen Begleiter bedeuten – Raserei, Tarnung, Furcht, Zauberer und Schadensarten. Dasselbe für Bosse in Dungeons und Raids.
+- **Kampfbilanz:** Schaden, Anteil deines Begleiters, Mana und verbrauchte Munition, dazu Laufbahn und Meilensteine.
+- **Große Warnungen mit Ton:** Begleiter tot, nicht da, fast tot oder unzufrieden, Munition knapp – und eine Erinnerung bei Händlern, die sein Futter verkaufen.
+
 ### Beste Ausrüstung
 - **Das beste Item für jeden Platz auf Stufe 60,** vor Raids und mit Raids, für Tierherrschaft, Treffsicherheit und Überleben. Den Baum wählst du frei, unabhängig von deinen Talenten.
 - **Aus simulierten Kämpfen:** Ganze Ausrüstungen kämpfen in WoWSims Forever, deshalb zählen Trefferobergrenze, Set-Boni und Effekte. In Prozent siehst du, was dich die Alternativen kosten.
-- **Woher es kommt:** Beute, Quest, Händler, Ruf oder Beruf. Items, die nur ein Beruf nutzen kann, erscheinen nur, wenn du ihn hast.
+- **Woher es kommt:** Beute, Quest, Händler, Ruf oder Beruf. Items, die nur ein Beruf nutzen kann, erscheinen nur, wenn du ihn hast. PvP-Belohnungen lassen sich dazuschalten.
 
 ### Aufspür-Leiste
 - **Der Kreaturentyp deines Ziels** – Humanoid, Wildtier, Drachkin … – und ob dein Aufspüren passt. Das richtige blinkt grün.
@@ -193,7 +217,7 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 | Befehl | Was er macht |
 |---|---|
 | `/hunterpilot` oder `/hpilot` | HunterPilot öffnen oder schließen |
-| `/hpilot ziel`, `journal`, `fähigkeiten`, `lernplan`, `fernkampf`, `herstellen`, `einstellungen` … | Seite direkt öffnen |
+| `/hpilot ziel`, `journal`, `fähigkeiten`, `talente`, `lehrer`, `gegner`, `bilanz`, `lernplan`, `fernkampf`, `herstellen`, `einstellungen` … | Seite direkt öffnen |
 
 ## 📦 Voraussetzungen
 | Addon | | Wofür |

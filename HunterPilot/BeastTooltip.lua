@@ -1,15 +1,15 @@
 local _, HP = ...
 local L, Call, Text = HP.L, HP.Call, HP.Text
 
+-- short on purpose: the right column decides how wide the whole tooltip gets
 local petLabels={
-    known={"Pet knows this rank",.58,.72,.68},
-    higher={"Pet already knows rank %d",.58,.72,.68},
-    missing={"Matches your pet · rank missing",.55,.88,.65},
-    lower={"Upgrade · pet knows rank %d",.55,.88,.65},
-    later={"Matches at pet level %d",.96,.75,.42},
-    family={"Pet family cannot learn it",.62,.64,.68},
-    absent={"No active pet",.62,.64,.68},
-    unknown={"Pet compatibility unconfirmed",.62,.64,.68},
+    known={"has it already",.58,.72,.68},
+    higher={"has rank %d already",.58,.72,.68},
+    missing={"new for your pet",.55,.88,.65},
+    lower={"Upgrade · has rank %d",.55,.88,.65},
+    later={"from pet level %d",.96,.75,.42},
+    family={"not for its family",.62,.64,.68},
+    unknown={"fit unknown",.62,.64,.68},
 }
 local relevance={lower=1,missing=1,later=2}
 local names={}
@@ -49,7 +49,7 @@ local GOLD,MUTED,WHITE={.94,.82,.54},{.62,.64,.68},{1,1,1}
 
 local function spellIcon(spell)
     local texture=spell and Call(C_Spell and C_Spell.GetSpellTexture,spell)
-    return texture and ("|T"..texture..":14:14:0:0|t ") or ""
+    return texture and ("|T"..texture..":0:0:0:0:64:64:5:59:5:59|t ") or ""
 end
 
 -- how many places of the beast lie on the map the player is on, and on how many maps it lives
@@ -66,7 +66,23 @@ local function places(creatureID,beast)
     return here,count
 end
 
--- 2.1: a header with family, level and rarity, value rows in two columns, one row per rank
+-- where it lives, in one short piece
+local function whereText(creatureID,beast)
+    local here,maps=places(creatureID,beast)
+    if here and here>0 then return L(here==1 and "%d place here" or "%d places here"):format(here) end
+    if maps and maps>0 then return L(maps==1 and "on %d map" or "on %d maps"):format(maps) end
+end
+
+local function speedText(creatureID,beast)
+    local speed=HP.AttackSpeed(creatureID,beast)
+    if not speed then return end
+    local text=HP.AttackSpeedText(speed)
+    -- 2.0 is the usual speed: faster in green, slower in orange
+    if speed<2 then text="|cff8ce0a6"..text.."|r" elseif speed>2 then text="|cfff5bf6b"..text.."|r" end
+    return L("Attack speed %s"):format(text)
+end
+
+-- family first, then what you can learn from it, the rest in one quiet line below
 function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
     if not HP.db.beastTooltips or HP.Reference.excludedBeasts[creatureID] then return end
     -- cached: a tooltip shows on every hover, the pet's spellbook rarely changes
@@ -78,25 +94,8 @@ function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
     local about={}
     if beast and beast.family then about[#about+1]=L(beast.family) end
     if beast and beast.class then about[#about+1]="|cffff8000"..L(beast.class).."|r" end
-    tooltip:AddDoubleLine("HunterPilot · "..L("Skills from taming"),table.concat(about," · "),
-        GOLD[1],GOLD[2],GOLD[3],MUTED[1],MUTED[2],MUTED[3])
-    local speed,source=HP.AttackSpeed(creatureID,beast)
-    if speed then
-        -- faster than the usual 2.0 in green, slower in orange
-        local r,g,b=.70,.73,.76
-        if speed<2 then r,g,b=.55,.88,.65 elseif speed>2 then r,g,b=.96,.75,.42 end
-        tooltip:AddDoubleLine(L("Attack speed after taming"),HP.AttackSpeedText(speed,source),MUTED[1],MUTED[2],MUTED[3],r,g,b)
-    end
-    if beast and beast.trait then
-        tooltip:AddDoubleLine(L("Innate trait"),L(beast.trait.name).." · "..L("Rank %d"):format(beast.trait.rank),
-            MUTED[1],MUTED[2],MUTED[3],.70,.73,.76)
-    end
-    local here,maps=places(creatureID,beast)
-    if here and here>0 then
-        tooltip:AddDoubleLine(L("Places on this map"),tostring(here),MUTED[1],MUTED[2],MUTED[3],WHITE[1],WHITE[2],WHITE[3])
-    elseif maps and maps>0 then
-        tooltip:AddDoubleLine(L("Lives on"),L(maps==1 and "%d map" or "%d maps"):format(maps),MUTED[1],MUTED[2],MUTED[3],WHITE[1],WHITE[2],WHITE[3])
-    end
+    tooltip:AddDoubleLine("HunterPilot",table.concat(about," · "),
+        GOLD[1],GOLD[2],GOLD[3],WHITE[1],WHITE[2],WHITE[3])
     local pinned,petName=HP.PinnedTameRank(ranks)
     if pinned then
         local goal=L("Taming goal · %s"):format(pinned.name.." · "..L("Rank %d"):format(pinned.rank))
@@ -104,7 +103,7 @@ function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
         tooltip:AddLine(goal,GOLD[1],GOLD[2],GOLD[3],true)
     end
     if not ranks and not disputed then
-        tooltip:AddLine(HP.TamingStatus(creatureID),.70,.73,.76,true)
+        tooltip:AddLine(HP.TamingStatus(creatureID),MUTED[1],MUTED[2],MUTED[3],true)
     end
     if ranks then
         table.sort(ranks,function(a,b)
@@ -115,22 +114,32 @@ function HP.AddBeastTooltip(tooltip,creatureID,showMissing)
         end)
     end
     -- one row per rank: white is new for the hunter, grey is already learned
-    local learnedSome
     for _,rank in ipairs(ranks or {}) do
         local title=spellIcon(rank.spell)..rank.name.." · "..L("Rank %d"):format(rank.rank)
-        if rank.observed then title=title.." · "..L("Own tame") end
+        if rank.hunterKnown then title=title.." · "..L("learned") end
         local left=rank.hunterKnown and MUTED or WHITE
-        if rank.hunterKnown then title=title.." · "..L("learned");learnedSome=true end
-        local colors=petLabels[rank.petStatus]
-        local value=rank.petStatus=="later" and rank.level or rank.petRank
-        tooltip:AddDoubleLine(title,L(colors[1]):format(value),left[1],left[2],left[3],colors[2],colors[3],colors[4])
+        local label=petLabels[rank.petStatus]
+        if label then
+            local value=rank.petStatus=="later" and rank.level or rank.petRank
+            tooltip:AddDoubleLine(title,L(label[1]):format(value),left[1],left[2],left[3],label[2],label[3],label[4])
+        else
+            -- without a pet there is nothing to compare
+            tooltip:AddLine(title,left[1],left[2],left[3])
+        end
     end
     for _,ability in ipairs(disputed or {}) do
-        tooltip:AddDoubleLine(spellIcon(ability.spell)..HP.SpellName(ability.spell,ability.name),L("Rank disputed"),
+        tooltip:AddDoubleLine(spellIcon(ability.spell)..HP.SpellName(ability.spell,ability.name),L("rank unclear"),
             WHITE[1],WHITE[2],WHITE[3],.96,.75,.42)
     end
-    if ranks and #ranks>0 and not learnedSome then
-        tooltip:AddLine(L("You have not learned any of these ranks yet"),MUTED[1],MUTED[2],MUTED[3],true)
+    if beast and beast.trait then
+        tooltip:AddDoubleLine(L(beast.trait.name).." · "..L("Rank %d"):format(beast.trait.rank),L("innate"),
+            WHITE[1],WHITE[2],WHITE[3],MUTED[1],MUTED[2],MUTED[3])
+    end
+    local speed,where=speedText(creatureID,beast),whereText(creatureID,beast)
+    if speed and where then
+        tooltip:AddDoubleLine(speed,where,MUTED[1],MUTED[2],MUTED[3],MUTED[1],MUTED[2],MUTED[3])
+    elseif speed or where then
+        tooltip:AddLine(speed or where,MUTED[1],MUTED[2],MUTED[3])
     end
 end
 

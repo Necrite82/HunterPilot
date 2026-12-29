@@ -1,0 +1,15 @@
+<Bindings>
+	<Binding name="HUNTERPILOT_TOGGLE" header="HUNTERPILOT" category="ADDONS">
+		if SlashCmdList.HUNTERPILOT then SlashCmdList.HUNTERPILOT("") end
+	</Binding>
+	<Binding name="CLICK HunterPilotCare:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotCare:RightButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotTrack1494:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotTrack19883:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotTrack19884:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotTrack19878:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotTrack19880:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotTrack19882:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotTrack19879:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK HunterPilotTrack19885:LeftButton" category="ADDONS"></Binding>
+</Bindings>

@@ -206,6 +206,25 @@ do
 end
 assert(HunterPilotHUD.loyalty.track.value==4 and HunterPilotHUD.loyalty.track.range[2]==6)
 assert(HunterPilotHUD.loyalty.label.text=="Treue 4/6")
+do
+    -- the pet went up, the stable list still has the old rank
+    local name,list=C_PetInfo.GetPetLoyalty,C_StableInfo.GetActivePetList
+    local current,record="(Treuestufe 2) Widerspenstig",{loyaltyLevel=1,loyaltyName="(Treuestufe 1) Rebellisch"}
+    C_PetInfo.GetPetLoyalty=function() return current end
+    C_StableInfo.GetActivePetList=function()
+        local pets=list()
+        for key,value in pairs(record) do pets[1][key]=value end
+        return pets
+    end
+    HP.Refresh()
+    assert(HunterPilotHUD.loyalty.track.value==2 and HunterPilotHUD.loyalty.label.text=="Treue 2/6")
+    current="Unruly";assert(HP.PetSnapshot().rank==2,"English names carry no number")
+    current="Rebelle";assert(HP.PetSnapshot().rank==nil,"no rank rather than an old one")
+    record.loyaltyName=current;assert(HP.PetSnapshot().rank==1)
+    current=nil;assert(HP.PetSnapshot().rank==1,"without a name the stable list has to do")
+    C_PetInfo.GetPetLoyalty,C_StableInfo.GetActivePetList=name,list
+    HP.Refresh()
+end
 HunterPilotHUD.loyalty.scripts.OnEnter(HunterPilotHUD.loyalty)
 assert(GameTooltip.lines[1]=="Verlässlich\nStufe 4 von 6")
 local moodArt=HunterPilotHUD.happiness.art
@@ -592,12 +611,12 @@ local function wildTooltip(id,kind)
     return table.concat(GameTooltip.lines,"\n")
 end
 local lower=wildTooltip(833)
-assert(lower:find("Beißen · Rang 2 · gelernt | Upgrade · Begleiter kennt Rang 1",1,true),"A learned rank is marked on its row")
-assert(lower:find("HunterPilot · Zähmfähigkeiten | Wolf",1,true),"The header names the family")
-assert(lower:find("Vorkommen | 2 Karten",1,true),"The tooltip says where the beast lives")
-assert(lower:find("Furious Howl · Rang 1",1,true) and lower:find("Passt zum Begleiter · Rang fehlt",1,true))
-assert(wildTooltip(1131):find("Beißen · Rang 1 | Begleiter kennt den Rang\nNoch keinen dieser Ränge gelernt",1,true))
-assert(wildTooltip(2408):find("Für die Begleiterfamilie ungeeignet",1,true))
+assert(lower:find("Beißen · Rang 2 · gelernt | Upgrade · hat Rang 1",1,true),"A learned rank is marked on its row")
+assert(lower:find("HunterPilot | Wolf",1,true),"The header names the family")
+assert(lower:find("auf 2 Karten",1,true),"The tooltip says where the beast lives")
+assert(lower:find("Furious Howl · Rang 1",1,true) and lower:find("neu für Begleiter",1,true))
+assert(wildTooltip(1131):find("Beißen · Rang 1 | kennt er schon",1,true))
+assert(wildTooltip(2408):find("passt nicht zur Familie",1,true))
 assert(wildTooltip(1)=="" and wildTooltip(833,"Pet")=="")
 local nativeUnitGUID=UnitGUID
 function GameTooltip:GetUnit() return "Coyote Packleader","mouseover" end
@@ -632,20 +651,20 @@ UnitGUID=nativeUnitGUID
 GameTooltip.GetUnit=nil
 local hasPetSpells=C_SpellBook.HasPetSpells
 C_SpellBook.HasPetSpells=function() return nil end
-assert(wildTooltip(833):find("Für Begleiter noch nicht prüfbar",1,true))
+assert(wildTooltip(833):find("nicht prüfbar",1,true))
 C_SpellBook.HasPetSpells=hasPetSpells
 local petGUID=guid
 guid=nil
-assert(wildTooltip(833):find("Kein Begleiter aktiv",1,true))
+assert(wildTooltip(833):find("Beißen · Rang 2 · gelernt\n",1,true),"without a pet the rank stands alone")
 guid=petGUID
 HP.db.beastTooltips=false
 assert(wildTooltip(833)=="")
 HP.db.beastTooltips=true
 local shore=wildTooltip(256807)
-assert(shore:find("Zwicken · Rang 4",1,true) and shore:find("Für die Begleiterfamilie ungeeignet",1,true))
+assert(shore:find("Zwicken · Rang 4",1,true) and shore:find("passt nicht zur Familie",1,true))
 assert(HP.Reference.teachers[256807].spots[1][1]==2548,"Pinch 4 points to the Riverglades NPC, not its Westfall namesake")
 assert(wildTooltip(272377):find("Zwicken · Rang 5",1,true))
-assert(wildTooltip(687):find("Savage Rend | Rangangaben widersprüchlich",1,true))
+assert(wildTooltip(687):find("Savage Rend | Rang unklar",1,true))
 assert(wildTooltip(213):find("Bei bestätigter Zähmung ohne lehrbare Startfähigkeit",1,true))
 assert(wildTooltip(681):find("Cower · Rang 3",1,true))
 assert(wildTooltip(682):find("Dash · Rang 1",1,true))
@@ -653,14 +672,14 @@ assert(wildTooltip(3939)=="","Explicitly untameable NPCs are excluded")
 local originalLevel=petLevel
 local originalSpellInfo=C_SpellBook.GetSpellBookItemInfo
 petFamily,petLevel="Krebs",47
-assert(wildTooltip(256807):find("Passt ab Begleiterstufe 48",1,true))
+assert(wildTooltip(256807):find("ab Begleiterstufe 48",1,true))
 petLevel=48
 petFamily="Krabbe"
 C_SpellBook.GetSpellBookItemInfo=function() return {spellID=1264739} end
-assert(wildTooltip(256807):find("Upgrade · Begleiter kennt Rang 3",1,true))
+assert(wildTooltip(256807):find("Upgrade · hat Rang 3",1,true))
 petLevel=60
 C_SpellBook.GetSpellBookItemInfo=function() return {spellID=1264742} end
-assert(wildTooltip(256807):find("Begleiter kennt schon Rang 5",1,true))
+assert(wildTooltip(256807):find("hat schon Rang 5",1,true))
 C_SpellBook.GetSpellBookItemInfo=originalSpellInfo
 petFamily,petLevel="Wolf",originalLevel
 -- 2.1: every spawn point from ForeverDB next to the reference spots, one journal row per map
@@ -1561,7 +1580,7 @@ do
     HP.db.attackSpeeds[43]=nil
     local results=HP.JournalFind({query="",fast=true},nil,60)
     assert(results[1].speed<=results[#results].speed and results[1].speed<2,"Fastest beasts come first")
-    assert(wildTooltip(118):find("Angriffstempo gezähmt | 1.5 s",1,true),"The tooltip names the attack speed")
+    assert(wildTooltip(118):find("Angriffstempo |cff8ce0a61.5 s|r",1,true),"The tooltip names the attack speed")
 end
 
 do
@@ -1976,4 +1995,115 @@ do
     end
     assert(files > 5, "files read from the TOC")
 end
+do
+    -- the way to the next loyalty rank is counted per pet
+    COMBATLOG_XPGAIN_FIRSTPERSON="%1$s stirbt, Ihr bekommt %2$d Erfahrung."
+    COMBATLOG_XPGAIN_EXHAUSTION1="%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Bonus)"
+    assert(HP.KillXP("Wolf stirbt, Ihr bekommt 90 Erfahrung.")==90)
+    assert(HP.KillXP("Wolf stirbt, Ihr bekommt 90 Erfahrung. (+45 Erf. Erholt Bonus)")==45)
+    assert(HP.KillXP("Wolf stirbt, Ihr bekommt 90 Erfahrung. (+45 Erf. Erholt Bonus, +9 Gruppen-Bonus)")==45)
+    assert(HP.KillXP("Wolf stirbt, Ihr bekommt 90 Erfahrung. (+9 Gruppen-Bonus)")==90)
+    assert(not HP.KillXP("Ihr bekommt 500 Erfahrung.") and not HP.KillXP(nil))
+    local name,exists,maxXP,oldGUID=C_PetInfo.GetPetLoyalty,UnitExists,UnitXPMax,guid
+    local oldLevel,oldXP,oldGoal,oldRate,oldNumber=petLevel,xp,goal,loyaltyRate,stablePetNumber
+    local current="(Treuestufe 2) Widerspenstig"
+    C_PetInfo.GetPetLoyalty=function() return current end
+    UnitExists=function(unit) return unit=="pet" end
+    UnitXPMax=function() return 8800 end
+    guid,stablePetNumber,petLevel,xp,goal,loyaltyRate="Pet-treu",777,12,0,1000,1
+    HP.session=nil
+    HP.Refresh();stamp=stamp+3;HP.Refresh()
+    local saved=HP.db.loyalty[777]
+    assert(saved.rank==2 and saved.seconds==0 and not saved.whole)
+    stamp=stamp+600;xp=110;HP.Refresh()
+    assert(saved.seconds==600 and saved.xp==110)
+    HP.Open("pet")
+    local text=rowByTitle("Weg zu Treuestufe 3").detail.text
+    assert(text:find("10 von 30 Min.",1,true) and text:find("110 von 440",1,true) and text:find("nicht gesehen",1,true),text)
+    assert(HP.LoyaltyProgress(HP.pet).share==.25)
+    HunterPilotHUD.loyalty.scripts.OnEnter(HunterPilotHUD.loyalty)
+    level=60;HP.Refresh()
+    text=rowByTitle("Weg zu Treuestufe 3").detail.text
+    assert(not text:find("Erfahrung:",1,true) and text:find("10 von 30",1,true),text)
+    level=25;HP.Refresh()
+    -- losing loyalty or a dismissed pet stops the clock
+    loyaltyRate=-1;HP.Refresh();stamp=stamp+100;HP.Refresh()
+    assert(saved.seconds==600 and rowByTitle("Weg zu Treuestufe 3").detail.text:find("verliert",1,true))
+    loyaltyRate=1;HP.Refresh()
+    UnitExists=function() return false end
+    HP.Refresh();stamp=stamp+500
+    UnitExists=function(unit) return unit=="pet" end
+    guid="Pet-treu-neu";HP.Refresh()
+    assert(saved.seconds==600 and HP.db.loyalty[777]==saved,"the count goes on after a new summon")
+    -- a pet at the hunter's level counts the kills
+    petLevel=level;HP.Refresh()
+    handler(nil,"CHAT_MSG_COMBAT_XP_GAIN","Wolf stirbt, Ihr bekommt 90 Erfahrung.")
+    assert(saved.xp==200)
+    -- a rank only counts once it stays
+    current="(Treuestufe 3) Gehorsam";HP.Refresh();stamp=stamp+1
+    current="(Treuestufe 2) Widerspenstig";HP.Refresh();stamp=stamp+5;HP.Refresh()
+    assert(saved.rank==2)
+    current="(Treuestufe 3) Gehorsam";HP.Refresh();stamp=stamp+3;HP.Refresh()
+    assert(saved.rank==3 and saved.whole and saved.seconds==0 and not saved.steps[2],"half a rank is no measurement")
+    stamp=stamp+2700;HP.Refresh()
+    for _=1,5 do handler(nil,"CHAT_MSG_COMBAT_XP_GAIN","Wolf stirbt, Ihr bekommt 90 Erfahrung.") end
+    HP.Refresh()
+    assert(rowByTitle("Weg zu Treuestufe 4").detail.text:find("Beides erreicht",1,true))
+    current="(Treuestufe 4) Verlässlich";HP.Refresh();stamp=stamp+3;HP.Refresh()
+    assert(saved.steps[3].xp==450 and math.floor(saved.steps[3].seconds/60)==45)
+    assert(rowByTitle("Weg zu Treuestufe 5").detail.text:find("Gemessen: Stufe 3 auf 4 in 45 Min. mit 450 EP",1,true))
+    -- idle time counts even when the pet is dismissed before anything else happens
+    stamp=stamp+60;UnitExists=function() return false end;HP.Refresh()
+    assert(saved.seconds==60)
+    -- away from the stable: the list is old or empty, the pet keeps its record
+    UnitExists=function(unit) return unit=="pet" end
+    local list=C_StableInfo.GetActivePetList
+    C_StableInfo.GetActivePetList=function() return {{name="Mithril",familyName=petFamily,level=3,petNumber=777}} end
+    assert(HP.PetSnapshot().petNumber==777,"an old level does not hide the only pet of that name")
+    C_StableInfo.GetActivePetList=function() return {} end
+    HP.db.loyalty={[777]=saved}
+    guid="Pet-treu-draussen";HP.Refresh();stamp=stamp+60;HP.Refresh()
+    assert(saved.seconds==120 and HP.db.loyalty[777]==saved)
+    -- a pet the stable never named gets its number later
+    local all=HP.db.loyalty
+    HP.db.loyalty={};guid="Pet-neu";HP.Refresh();stamp=stamp+3;HP.Refresh();stamp=stamp+30;HP.Refresh()
+    local fresh=HP.db.loyalty["Mithril|"..petFamily]
+    assert(fresh.seconds==30)
+    C_StableInfo.GetActivePetList=list;stablePetNumber=778;HP.Refresh()
+    assert(HP.db.loyalty[778]==fresh and not HP.db.loyalty["Mithril|"..petFamily])
+    -- a lost rank is no measurement
+    HP.db.loyalty=all;guid="Pet-treu-zurueck";stablePetNumber=777;HP.Refresh()
+    current="(Treuestufe 3) Gehorsam";HP.Refresh();stamp=stamp+3;HP.Refresh()
+    assert(saved.rank==3 and not saved.whole)
+    C_PetInfo.GetPetLoyalty,UnitExists,UnitXPMax,guid=name,exists,maxXP,oldGUID
+    petLevel,xp,goal,loyaltyRate,stablePetNumber=oldLevel,oldXP,oldGoal,oldRate,oldNumber
+    HP.session=nil;HP.Refresh()
+end
+do
+    -- training points: the next steps, the table and a pet in debt
+    local points,oldLevel,name=C_PetInfo.GetPetTrainingPoints,petLevel,C_PetInfo.GetPetLoyalty
+    C_PetInfo.GetPetLoyalty=function() return "(Treuestufe 2) Widerspenstig" end
+    petLevel=20
+    C_PetInfo.GetPetTrainingPoints=function() return 20,25 end
+    local exists=UnitExists
+    UnitExists=function(unit) return unit=="pet" end
+    HP.Refresh();HP.Open("pet")
+    local text=rowByTitle("Trainingspunkte").detail.text
+    assert(text:find("0 frei / 20",1,true) and text:find("5 Punkte im Minus",1,true),text)
+    assert(text:find("Begleiterstufe 21: +1",1,true) and text:find("Treuestufe 3: +20",1,true),text)
+    local cells=rowByTitle("Trainingspunkte nach Stufe und Treue").values
+    assert(cells[1].label.text=="Loyalität" and cells[2].label.text=="St. 20" and cells[3].label.text=="St. 21" and cells[7].label.text=="St. 60")
+    assert(cells[2].value.text=="0\n|cff8ad1b320|r\n40\n60\n80\n100" and cells[7].value.text:match("%d+$")=="300")
+    assert(#HP.TrainingLevels(60)==1 and HP.TrainingLevels(59)[2]==60 and not HP.TrainingLevels(59)[3])
+    petLevel=60;HP.Refresh()
+    text=rowByTitle("Trainingspunkte").detail.text
+    assert(not text:find("Treuestufe 3",1,true),"no forecast when the total does not fit the rule")
+    cells=rowByTitle("Trainingspunkte nach Stufe und Treue").values
+    assert(cells[2].value:IsShown() and not cells[3].value:IsShown(),"columns of an earlier table are gone")
+    petLevel,C_PetInfo.GetPetTrainingPoints,C_PetInfo.GetPetLoyalty=oldLevel,points,name
+    UnitExists=exists
+    HP.Refresh()
+end
+assert(loadfile("tests/paths.lua"))(HP)
+assert(loadfile("tests/skills.lua"))(HP,handler,frames)
 print("PASS: TOC, HUD, pet goals, XP journal, stable snapshots, maps and hunter alerts")

@@ -19,6 +19,7 @@ def main():
     modules = {line.strip().replace("\\", "/"): ADDON / line.strip().replace("\\", "/")
                for line in lines if line.strip() and not line.startswith("#")}
     modules[toc.name] = toc
+    modules["Bindings.xml"] = ADDON / "Bindings.xml"  # read by the game without a TOC line
     modules["Media/HunterPilot.tga"] = ADDON / "Media/HunterPilot.tga"
     for name in ("LICENSE", "DATA_SOURCES.md", "ThirdParty/NOTICE.txt", "ThirdParty/SOURCES.json", "ThirdParty/HanksPets-LICENSE.txt",
                  "tools/forever_taming_facts.json", "tools/tamed_ranks.json", "ThirdParty/WILDLIFE.json", "ThirdParty/TSL-LICENSE.txt",
