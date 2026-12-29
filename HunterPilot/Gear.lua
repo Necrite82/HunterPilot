@@ -106,11 +106,17 @@ function HP.GearAllowed(id)
     return true, gate or needs or nil
 end
 
+-- the lists of a phase, with what only PvP brings when you want that
+local function ranksFor(spec, phase)
+    local faction = HP.Text(Call(UnitFactionGroup, "player")) == "Alliance" and "Alliance" or "Horde"
+    local data = HP.Gear[faction][spec]
+    return HP.db.gearPvp and data[phase .. "Pvp"] or data[phase]
+end
+
 -- The list of a slot for this character: { item, what the whole outfit loses
 -- with it in percent }, best first. The first one or two make up the outfit.
 function HP.GearRanks(spec, phase, key)
-    local faction = HP.Text(Call(UnitFactionGroup, "player")) == "Alliance" and "Alliance" or "Horde"
-    local data = HP.Gear[faction][spec][phase]
+    local data = ranksFor(spec, phase)
     local list = {}
     for _, entry in ipairs(data[key] or {}) do
         if HP.GearAllowed(entry[1]) then list[#list + 1] = entry end
@@ -139,8 +145,7 @@ end
 
 -- which weapons do more here: "two", "one" (two one-handers) or nothing when it makes no difference
 function HP.GearWeapons(spec, phase)
-    local faction = HP.Text(Call(UnitFactionGroup, "player")) == "Alliance" and "Alliance" or "Horde"
-    local lead = HP.Gear[faction][spec][phase].lead or 0
+    local lead = ranksFor(spec, phase).lead or 0
     return lead > .3 and "two" or lead < -.3 and "one" or nil, math.abs(lead)
 end
 

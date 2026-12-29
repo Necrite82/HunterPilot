@@ -350,6 +350,10 @@ function HP.PetTrainingPlanRows(pet)
     return trainingRows(pet,pet.ranks,true,true)
 end
 
+function HP.BeastPath(id)
+    return id and ref.beastPaths and ref.beastPaths[id]
+end
+
 -- 2.1: every place a beast is known to stand: own tames first, then the reference spots, then all spawn
 -- points from ForeverDB (QuestieDB, VMaNGOS and players' recordings). Points closer than 1.5 % are one.
 function HP.WildlifePoints(id, observed, reference)
@@ -360,6 +364,9 @@ function HP.WildlifePoints(id, observed, reference)
         if not seen[key] then seen[key] = true; points[#points+1] = {map, x, y} end
     end
     for _, point in ipairs(observed and observed.spots or {}) do add(point[1], point[2], point[3]) end
+    -- a beast that has to be called has one place only: where it is called
+    local path = HP.BeastPath(id)
+    if path then add(path.map, path.x, path.y) return points end
     for _, point in ipairs(reference and reference.spots or {}) do add(point[1], point[2], point[3]) end
     for map, values in pairs(reference and reference.spawns or {}) do
         for i = 1, #values - 1, 2 do add(map, values[i], values[i+1]) end

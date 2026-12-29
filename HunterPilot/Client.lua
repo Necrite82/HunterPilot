@@ -111,3 +111,37 @@ function HP.Money(value)
     if copper>0 or #amounts==0 then add(copper,"Copper") end
     return (value<0 and "-" or "")..table.concat(amounts," ")
 end
+
+function HP.InCombat()
+    return HP.Call(InCombatLockdown) == true
+end
+
+function HP.SpellIcon(id)
+    return HP.Call(C_Spell and C_Spell.GetSpellTexture, id) or HP.Call(GetSpellTexture, id)
+end
+
+function HP.SpellRankText(id)
+    return HP.Text(HP.Call(C_Spell and C_Spell.GetSpellSubtext, id)) or ""
+end
+
+function HP.Knows(id)
+    if not id then return false end
+    return HP.Call(C_SpellBook and C_SpellBook.IsSpellKnown, id) == true or HP.Call(IsPlayerSpell, id) == true
+        or HP.Call(IsSpellKnown, id) == true
+end
+
+function HP.DecimalComma()
+    local locale = GetLocale and GetLocale()
+    return locale == "deDE" or locale == "esES"
+end
+
+-- 12345 as 12.345 or 12,345
+function HP.Big(value)
+    local mark = HP.DecimalComma() and "." or ","
+    local text = tostring(math.floor((value or 0) + .5)):reverse():gsub("(%d%d%d)", "%1" .. mark):reverse()
+    return (text:gsub("^%" .. mark, ""))
+end
+
+function HP.Print(text)
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffefd08aHunterPilot|r " .. text) end
+end

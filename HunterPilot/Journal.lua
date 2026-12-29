@@ -161,6 +161,24 @@ function HP.JournalLocations(id)
     return spots
 end
 
+-- the places of one step on the way to a beast, the nearest first
+function HP.PathSpots(path,step)
+    local map,x,y=HP.MapPosition()
+    local spots={}
+    for _,point in ipairs(step.spots or {}) do
+        local spot={map=path.map,x=point[1]/1000,y=point[2]/1000,here=map==path.map}
+        spot.distance=spot.here and x and y and (spot.x-x)^2+(spot.y-y)^2 or math.huge
+        spots[#spots+1]=spot
+    end
+    table.sort(spots,function(a,b)
+        if a.distance~=b.distance then return a.distance<b.distance end
+        if a.x~=b.x then return a.x<b.x end
+        return a.y<b.y
+    end)
+    for _,spot in ipairs(spots) do spot.others=spots end
+    return spots
+end
+
 function HP.JournalTamingStatus(id, ranks)
     if ref.disputed[id] then return L("Some ranks have conflicting reports") end
     local beast=ref.wildlife[id]

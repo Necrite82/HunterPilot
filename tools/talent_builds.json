@@ -1,0 +1,90 @@
+[
+  {
+    "key": "bm-leveling", "use": "leveling", "spec": "beastmastery", "name": "Beast Mastery · Leveling 31/20",
+    "source": "Method.gg, point order from the guide",
+    "url": "https://www.method.gg/wow-forever/wow-forever-hunter-leveling-guide-and-talents",
+    "order": [["Deadly Aspects", 5], ["Focused Fire", 2], ["Improved Revive Pet", 2], ["Endurance Training", 1], ["Pathfinding", 2],
+              ["Unleashed Fury", 3], ["Summon Hawk", 1], ["Bestial Swiftness", 1], ["Unleashed Fury", 1], ["Ferocity", 2],
+              ["Intimidation", 1], ["Bestial Discipline", 2], ["Ferocity", 3], ["Frenzy", 4], ["Bestial Wrath", 1],
+              ["Lethal Attacks", 5], ["Careful Aim", 5], ["Rapid Killing", 2], ["Efficiency", 3], ["Trueshot Aura", 1],
+              ["Mortal Shots", 4]]
+  },
+  {
+    "key": "bm-leveling-wt", "use": "leveling", "spec": "beastmastery", "name": "Beast Mastery · Leveling without hawks 31/20",
+    "source": "Warcraft Tavern, point order from the talent planner",
+    "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+    "order": [["Deadly Aspects", 5], ["Focused Fire", 2], ["Endurance Training", 3], ["Pathfinding", 2], ["Bestial Swiftness", 1],
+              ["Unleashed Fury", 2], ["Ferocity", 5], ["Intimidation", 1], ["Bestial Discipline", 2], ["Unleashed Fury", 2],
+              ["Frenzy", 5], ["Bestial Wrath", 1], ["Lethal Attacks", 5], ["Careful Aim", 5], ["Efficiency", 5], ["Mortal Shots", 5]]
+  },
+  {
+    "key": "mm-leveling", "use": "leveling", "spec": "marksmanship", "name": "Marksmanship · Leveling 5/46",
+    "source": "Warcraft Tavern, point order from the talent planner",
+    "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+    "order": [["Lethal Attacks", 5], ["Careful Aim", 5], ["Efficiency", 5], ["Mortal Shots", 5], ["Trueshot Aura", 1],
+              ["Rapid Killing", 2], ["Rapid Recuperation", 2], ["Barrage", 3], ["Ranged Weapon Specialization", 2], ["Sniper Shot", 1],
+              ["Ranged Weapon Specialization", 3], ["Deadly Aspects", 5], ["Improved Arcane Shot", 5], ["Hawk Eye", 3],
+              ["Improved Stings", 3], ["Lone Wolf", 1]]
+  },
+  {
+    "key": "sv-leveling", "use": "leveling", "spec": "survival", "name": "Survival · Leveling 18/33",
+    "source": "Warcraft Tavern, point order from the talent planner",
+    "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+    "order": [["Improved Tracking", 5], ["Savage Strikes", 2], ["Deflection", 3], ["Surefooted", 3], ["Clever Traps", 2],
+              ["Predator's Edge", 5], ["Strider Kick", 1], ["Resourcefulness", 2], ["Survivalist's Discipline", 2],
+              ["Lightning Reflexes", 5], ["Expose Prey", 2], ["Lacerating Strikes", 1], ["Lethal Attacks", 5], ["Careful Aim", 5],
+              ["Efficiency", 5], ["Mortal Shots", 1], ["Trueshot Aura", 1], ["Lone Wolf", 1]]
+  },
+  {
+    "key": "bm-dungeon", "use": "dungeon", "spec": "beastmastery", "name": "Beast Mastery · PvE 31/20",
+    "source": "RankedBoost; order by HunterPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/hunter/",
+    "order": [["Deadly Aspects", 5], ["Focused Fire", 2], ["Endurance Training", 3], ["Unleashed Fury", 5], ["Summon Hawk", 1],
+              ["Bestial Swiftness", 1], ["Ferocity", 3], ["Intimidation", 1], ["Bestial Discipline", 2], ["Ferocity", 2],
+              ["Frenzy", 5], ["Bestial Wrath", 1], ["Lethal Attacks", 5], ["Careful Aim", 5], ["Improved Stings", 3],
+              ["Rapid Killing", 2], ["Trueshot Aura", 1], ["Mortal Shots", 4]]
+  },
+  {
+    "key": "mm-dungeon", "use": "dungeon", "spec": "marksmanship", "name": "Marksmanship · PvE 5/41/5",
+    "source": "RankedBoost; order by HunterPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/hunter/",
+    "order": [["Lethal Attacks", 5], ["Careful Aim", 5], ["Improved Arcane Shot", 5], ["Trueshot Aura", 1], ["Mortal Shots", 5],
+              ["Rapid Killing", 2], ["Rapid Recuperation", 2], ["Barrage", 3], ["Ranged Weapon Specialization", 5], ["Sniper Shot", 1],
+              ["Lone Wolf", 1], ["Deadly Aspects", 5], ["Improved Stings", 3], ["Efficiency", 3], ["Improved Tracking", 5]]
+  },
+  {
+    "key": "sv-dungeon", "use": "dungeon", "spec": "survival", "name": "Survival · PvE 5/13/33",
+    "source": "RankedBoost; order by HunterPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/hunter/",
+    "order": [["Improved Tracking", 5], ["Savage Strikes", 2], ["Survivalist", 3], ["Surefooted", 3], ["Clever Traps", 2],
+              ["Predator's Edge", 5], ["Strider Kick", 1], ["Expose Prey", 2], ["Survivalist's Discipline", 2], ["Resourcefulness", 2],
+              ["Lightning Reflexes", 5], ["Lacerating Strikes", 1], ["Lethal Attacks", 5], ["Careful Aim", 5], ["Rapid Killing", 2],
+              ["Lone Wolf", 1], ["Deadly Aspects", 5]]
+  },
+  {
+    "key": "bm-raid", "use": "raid", "spec": "beastmastery", "name": "Beast Mastery · Raid 31/20",
+    "source": "WoWSims Forever, the talents behind the gear list; order by HunterPilot",
+    "url": "https://github.com/wowsims/forever",
+    "order": [["Deadly Aspects", 5], ["Focused Fire", 2], ["Endurance Training", 3], ["Unleashed Fury", 5], ["Summon Hawk", 1],
+              ["Bestial Swiftness", 1], ["Ferocity", 3], ["Intimidation", 1], ["Bestial Discipline", 2], ["Ferocity", 2],
+              ["Frenzy", 5], ["Bestial Wrath", 1], ["Lethal Attacks", 5], ["Careful Aim", 5], ["Improved Stings", 3],
+              ["Improved Arcane Shot", 2], ["Trueshot Aura", 1], ["Mortal Shots", 4]]
+  },
+  {
+    "key": "mm-raid", "use": "raid", "spec": "marksmanship", "name": "Marksmanship · Raid 7/39/5",
+    "source": "WoWSims Forever, the talents behind the gear list; order by HunterPilot",
+    "url": "https://github.com/wowsims/forever",
+    "order": [["Lethal Attacks", 5], ["Careful Aim", 5], ["Improved Arcane Shot", 5], ["Trueshot Aura", 1], ["Mortal Shots", 5],
+              ["Rapid Killing", 2], ["Rapid Recuperation", 2], ["Ranged Weapon Specialization", 5], ["Sniper Shot", 1],
+              ["Deadly Aspects", 5], ["Focused Fire", 2], ["Efficiency", 5], ["Improved Stings", 3], ["Improved Tracking", 5]]
+  },
+  {
+    "key": "sv-raid", "use": "raid", "spec": "survival", "name": "Survival · Raid 16/10/25",
+    "source": "WoWSims Forever, the talents behind the gear list; order by HunterPilot",
+    "url": "https://github.com/wowsims/forever",
+    "order": [["Improved Tracking", 5], ["Savage Strikes", 2], ["Survivalist", 3], ["Surefooted", 3], ["Clever Traps", 2],
+              ["Predator's Edge", 5], ["Strider Kick", 1], ["Expose Prey", 2], ["Survivalist's Discipline", 2],
+              ["Lethal Attacks", 5], ["Careful Aim", 5], ["Deadly Aspects", 5], ["Focused Fire", 2], ["Endurance Training", 3],
+              ["Unleashed Fury", 5], ["Summon Hawk", 1]]
+  }
+]

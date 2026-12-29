@@ -68,8 +68,14 @@ function HP.SelectPetFood(foods, manualID, auto,protected)
     for _,item in ipairs(foods) do if not protected or not protected[item.id] then return item,"unknown" end end
 end
 
+-- names in the game's key binding window (Bindings.xml)
+BINDING_HEADER_HUNTERPILOT="HunterPilot"
+BINDING_NAME_HUNTERPILOT_TOGGLE=HP.L("Open or close HunterPilot")
+_G["BINDING_NAME_CLICK HunterPilotCare:LeftButton"]=HP.L("Feed pet")
+_G["BINDING_NAME_CLICK HunterPilotCare:RightButton"]=HP.L("Mend pet")
+
 function HP.NewPetCare(parent)
-    local btn=CreateFrame("Button",nil,parent,"SecureActionButtonTemplate,SecureHandlerStateTemplate")
+    local btn=CreateFrame("Button","HunterPilotCare",parent,"SecureActionButtonTemplate,SecureHandlerStateTemplate")
     btn:RegisterForClicks("LeftButtonUp","RightButtonUp")
     btn:SetAttribute("useOnKeyDown",false)
     btn:SetAttribute("spell1",6991)

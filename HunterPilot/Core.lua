@@ -20,8 +20,22 @@ local refreshEvents={
     "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED", "MERCHANT_CLOSED", "PLAYER_MONEY", "SPELL_UPDATE_COOLDOWN",
     "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED_QUIET",
     "PET_INFO_UPDATE", "PET_STABLE_SHOW", "PET_STABLE_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA",
-    "CHAT_MSG_SYSTEM", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT", "UPDATE_MOUSEOVER_UNIT",
+    "CHAT_MSG_SYSTEM", "CHAT_MSG_COMBAT_XP_GAIN", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT", "UPDATE_MOUSEOVER_UNIT",
+    "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED",
+    "CHARACTER_POINTS_CHANGED", "TRAINER_SHOW", "TRAINER_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "PLAYER_LEAVING_WORLD",
 }
+
+-- events that can change your talents or your free points
+local talentEvents={
+    TRAIT_CONFIG_UPDATED=true,TRAIT_NODE_CHANGED=true,PLAYER_TALENT_UPDATE=true,ACTIVE_TALENT_GROUP_CHANGED=true,
+    PLAYER_SPECIALIZATION_CHANGED=true,CHARACTER_POINTS_CHANGED=true,PLAYER_LEVEL_UP=true,PLAYER_ENTERING_WORLD=true,SPELLS_CHANGED=true,
+}
+
+-- After an update WoW reads new files only when it starts: until then their functions are missing.
+local function part(name,...)
+    local run=HP[name]
+    if run then return run(...) end
+end
 
 function HP.Now()
     return Number(Call(GetTime)) or 0
@@ -38,6 +52,7 @@ function HP.Refresh()
     HP.RememberTame(HP.pet)
     HP.SampleAmmo()
     HP.session=HP.ObserveXP(HP.session,HP.pet,HP.Now())
+    HP.TrackLoyalty(HP.pet,HP.session,HP.Now())
     HP.SampleXPRun(HP.pet,HP.Now())
     HP.Render()
 end
@@ -64,6 +79,7 @@ local function initialize()
     HP.db.observedTames=type(HP.db.observedTames)=="table" and HP.db.observedTames or {}
     HP.db.journalStable=type(HP.db.journalStable)=="table" and HP.db.journalStable or {}
     HP.db.journalSpellbooks=type(HP.db.journalSpellbooks)=="table" and HP.db.journalSpellbooks or {}
+    HP.db.loyalty=type(HP.db.loyalty)=="table" and HP.db.loyalty or {}
     HP.db.xpJournal=type(HP.db.xpJournal)=="table" and HP.db.xpJournal or {}
     HP.db.attackSpeeds=type(HP.db.attackSpeeds)=="table" and HP.db.attackSpeeds or {}
     if type(HP.db.recordOwnTames)~="boolean" then HP.db.recordOwnTames=true end
@@ -101,6 +117,7 @@ local function initialize()
     HP.CreateTrackingBar()
     HP.CreatePetBar()
     HP.RegisterBeastTooltip()
+    part("StartPanels")
     for _, event in ipairs(refreshEvents) do pcall(events.RegisterEvent,events,event) end
     SLASH_HUNTERPILOT1="/hunterpilot"
     SLASH_HUNTERPILOT2="/hpilot"
@@ -115,7 +132,12 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent",function(_, event, unit, ...)
     if event=="PLAYER_LOGIN" then initialize();return end
     if not active then return end
-    if event=="PLAYER_LOGOUT" then HP.SaveXPRun(HP.Now());return end
+    if event=="PLAYER_LOGOUT" then
+        HP.TrackLoyalty(HP.pet,HP.session,HP.Now())
+        HP.SaveXPRun(HP.Now())
+        return
+    end
+    if event=="CHAT_MSG_COMBAT_XP_GAIN" then HP.LoyaltyKill(unit);queueRefresh();return end
     if event=="CHAT_MSG_SYSTEM" then
         if HP.ReadGoalLearnMessage(unit) then queueRefresh() end
         return
@@ -136,6 +158,7 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
             local castGUID,spell=...
             if HP.EndTameObservation(castGUID,spell,true) then queueRefresh() end
             HP.AdvisoryCast(spell)
+            part("BillCast",spell)
             if HP.RecordHawkCast(spell,castGUID) then HP.RefreshHawkHUD() end
         end
         return
@@ -160,7 +183,11 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         HP.ObserveFreezingTrap("target")
         HP.RecordAttackSpeed("target")
         HP.ObserveTargetAuras()
+        part("RefreshScan")
     end
+    if talentEvents[event] then part("RefreshTalentBar") end
+    if event=="PLAYER_LEAVING_WORLD" then HP.leaving=true;return end
+    if event=="TRAINER_SHOW" or event=="TRAINER_UPDATE" then part("RecordTrainer") end
     if event=="PLAYER_SWING" then HP.RecordSwing(unit,...);return end
     if event=="PLAYER_STARTED_MOVING" or event=="PLAYER_STOPPED_MOVING" then
         HP.SetMoving(event=="PLAYER_STARTED_MOVING")
@@ -172,9 +199,12 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
     end
     if event=="PLAYER_REGEN_DISABLED" and HP.StopDragging then HP.StopDragging() end
     if event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then HP.RefreshAspectBanner() end
+    if event=="PLAYER_REGEN_DISABLED" then part("BalanceStart") end
+    if event=="PLAYER_REGEN_ENABLED" then part("BalanceEnd") end
     -- Leaving combat with one enemy or the melee range says nothing about auto shot: only its own event ends it.
     if event=="PLAYER_LEAVE_COMBAT" then HP.ResetSwingTimers("melee") end
     if event=="PLAYER_ENTERING_WORLD" then
+        HP.leaving=nil
         HP.ResetSwingTimers()
         HP.SetAutoShot(false)
         do
@@ -208,7 +238,12 @@ events:SetScript("OnEvent",function(_, event, unit, ...)
         HP.InvalidatePetFood()
     end
     if event=="CRAFT_SHOW" or event=="CRAFT_UPDATE" then HP.RecordTraining() end
-    if event=="MERCHANT_SHOW" then HP.SetAmmoMerchant(true) end
+    if event=="BAG_UPDATE_DELAYED" or event=="PLAYER_EQUIPMENT_CHANGED" then part("WatchAmmo") end
+    if event=="MERCHANT_SHOW" then
+        HP.SetAmmoMerchant(true)
+        -- the vendor's list needs a moment
+        if C_Timer and C_Timer.After then C_Timer.After(.5,function() part("CheckFoodVendor") end) end
+    end
     if event=="MERCHANT_CLOSED" then HP.SetAmmoMerchant(false) end
     if event=="MERCHANT_SHOW" or event=="MERCHANT_UPDATE" then HP.RecordMerchant() end
     if event=="MERCHANT_SHOW" or event=="MERCHANT_UPDATE" or event=="PLAYER_MONEY"

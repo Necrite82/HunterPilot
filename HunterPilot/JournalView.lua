@@ -94,6 +94,22 @@ local function addDetail(view,title,body,icon,spell,action)
     view.y=view.y+height+5
 end
 
+local function addPath(view,path)
+    for i,step in ipairs(path.steps) do
+        local title=step.item and HP.ItemName(step.item,step.name) or L(step.title)
+        local body,action=L(step.text),nil
+        local spots=HP.PathSpots(path,step)
+        if spots[1] then
+            local where=("%.1f / %.1f"):format(spots[1].x*100,spots[1].y*100)
+            if #spots>1 then where=(L(spots[1].here and "%d places, nearest %s" or "%d places, one of them %s")):format(#spots,where) end
+            body=body.."\n"..HP.MapName(path.map).." · "..where
+            action={label=L("Map"),run=function() HP.ShowMap(spots[1],title) end}
+        end
+        addDetail(view,L("Step %d"):format(i).." · "..title,body,nil,nil,action)
+    end
+    addDetail(view,L("Mind other hunters"),L(path.warning))
+end
+
 local function showDetail(view,entry)
     view.used,view.y=0,0
     local changed=view.modelID~=(entry and entry.id)
@@ -128,6 +144,8 @@ local function showDetail(view,entry)
         view.status:SetText(HP.JournalTamingStatus(entry.id,ranks))
         color(view.status, #ranks>0 and accent or dim)
         view.wish:SetShown(HP.WishCandidate(entry.id)~=nil)
+        local path=HP.BeastPath(entry.id)
+        if path then addPath(view,path) end
         local forecast=HP.XPBeforeTame(beast,Number(Call(UnitLevel,"player")))
         if forecast and forecast.maxGap>0 then
             local gap=forecast.minGap==forecast.maxGap and tostring(forecast.maxGap)

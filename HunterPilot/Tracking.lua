@@ -11,6 +11,7 @@ HP.TrackingSpells={
 local byType={}
 for _,entry in ipairs(HP.TrackingSpells) do
     if entry[3] then byType[entry[3]]=entry end
+    _G["BINDING_NAME_CLICK HunterPilotTrack"..entry[1]..":LeftButton"]=L(entry[2])
 end
 
 local SIZE,GAP,PAD,HEAD=26,4,6,20
@@ -276,7 +277,7 @@ function HP.CreateTrackingBar()
 
     buttons={}
     for _,entry in ipairs(HP.TrackingSpells) do
-        local btn=CreateFrame("Button",nil,bar,"SecureActionButtonTemplate,BackdropTemplate")
+        local btn=CreateFrame("Button","HunterPilotTrack"..entry[1],bar,"SecureActionButtonTemplate,BackdropTemplate")
         btn:SetSize(SIZE,SIZE)
         btn:RegisterForClicks("LeftButtonUp")
         btn:SetAttribute("useOnKeyDown",false)

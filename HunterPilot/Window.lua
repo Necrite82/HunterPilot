@@ -10,8 +10,10 @@ local white = "Interface\\Buttons\\WHITE8X8"
 local icon = "Interface\\AddOns\\HunterPilot\\Media\\HunterPilot"
 local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
 local pages = {{"pet","Pet"},{"journal","Beast journal"},{"wish","My dream pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
-    {"ranged","Ranged"},{"gear","Best gear"},{"settings","Settings"}}
-local U = {rows={},nav={},ammoInputs={}}
+    {"ranged","Ranged"},{"gear","Best gear"},{"sets","Tier sets"},
+    {"talents","Skill path"},{"trainer","Trainer"},{"quests","Class quests"},{"enemies","Enemies"},{"balance","Fight report"},{"settings","Settings"}}
+local newPages = {talents=true,trainer=true,quests=true,enemies=true,balance=true,sets=true}
+local U = {views={},rows={},nav={},ammoInputs={}}
 
 local function tint(object, color)
     object:SetTextColor(color[1],color[2],color[3])
@@ -355,7 +357,8 @@ function HP.ShowMap(spot,title)
     frame.view.w,frame.view.h=w,h
     frame.marks={}
     frame.canvas:SetShown(w~=nil);frame.empty:SetShown(w==nil)
-    frame.status:SetText(w and L("Select the marker to set a waypoint. Mouse wheel: zoom · drag: move the map") or "")
+    frame.status:SetText(HP.BeastPath(spot.creatureID) and L("This beast has to be called first. The way is in the beast journal.")
+        or w and L("Select the marker to set a waypoint. Mouse wheel: zoom · drag: move the map") or "")
     for _,dot in ipairs(frame.dots) do dot:Hide() end
     if w then
         local others=spot.others or {}
@@ -602,7 +605,7 @@ local function crisp(frame)
 end
 
 HP.Style={palette=palette,surface=surface,position=position,installDock=installDock,layoutDock=layoutDock,
-    tooltip=tooltip,hideTooltip=hideTooltip,crisp=crisp,scaleGrip=scaleGrip,hud=function() return U.hud end}
+    tooltip=tooltip,hideTooltip=hideTooltip,draggable=draggable,crisp=crisp,scaleGrip=scaleGrip,hud=function() return U.hud end}
 
 -- what the range is ("Shot range") and, apart from it, how far ("7–33 m")
 local function rangeText(line,state,meters,lower,upper)
@@ -668,6 +671,7 @@ function HP.RefreshAspectBanner()
         banner.seen=banner.seen or {}
         if warning~=banner.warning then
             banner.expires=not banner.seen[warning] and HP.Now()+3 or nil
+            if banner.expires and HP.AlertSound then HP.AlertSound("aspect") end
             banner.seen[warning]=true
         end
     else
@@ -1106,9 +1110,11 @@ local AREAS={
         {"Training plan","training","plan"}}},
     {key="ranged",label="Ranged",subs={{"Ammo","ranged","ammo"},{"Crafting and quiver","ranged","craft"}}},
     {key="gear",label="Gear",subs={{"Beast Mastery","gear","Beast Mastery"},{"Marksmanship","gear","Marksmanship"},
-        {"Survival","gear","Survival"}}},
+        {"Survival","gear","Survival"},{"Tier 0.5","sets","path"},{"Materials","sets","materials"},{"Tier 1","sets","tier1"}}},
+    {key="hunter",label="Hunter",subs={{"Skill path","talents"},{"Trainer","trainer","now"},{"All spells","trainer","all"},{"Class quests","quests"}}},
+    {key="fight",label="Combat",subs={{"Target","enemies","target"},{"Dungeons","enemies","dungeon"},{"Raid","enemies","raid"},{"Fight report","balance"}}},
 }
-local SETTINGS={{"General","general"},{"Pet food","food"},{"HUD and bars","hud"},{"Alerts","alerts"}}
+local SETTINGS={{"General","general"},{"Pet food","food"},{"HUD and bars","hud"},{"Alerts","alerts"},{"Talents and combat","talents"}}
 local WOW_W,HEADER=626,80
 
 function HP.WowLayout()
@@ -1120,7 +1126,13 @@ local function skillView()
     return U.allRanks and "all" or "next"
 end
 
+-- which part of a page is open
+function HP.PageView(page) return U.views[page] end
+function HP.SetPageView(page,view) U.views[page]=view end
+local firstView={trainer="now",enemies="target",sets="path"}
+
 local function viewOf(page)
+    if firstView[page] then return U.views[page] or firstView[page] end
     if page=="training" then return skillView() end
     if page=="ranged" then return U.rangedView or "ammo" end
     if page=="gear" then return HP.GearSpec and HP.GearSpec() or "Beast Mastery" end
@@ -1144,6 +1156,8 @@ local function openSub(sub)
         U.rangedView=sub[3]
     elseif sub[2]=="gear" then
         HP.db.gearSpec=sub[3]
+    elseif newPages[sub[2]] then
+        if sub[3] then U.views[sub[2]]=sub[3] end
     elseif sub[3] then
         U.trainingPlan=sub[3]=="plan"
         U.allRanks=sub[3]=="all"
@@ -1173,6 +1187,8 @@ local SLASH={
     ["fähigkeiten"]="skills",faehigkeiten="skills",skills="skills",plan="plan",lernplan="plan",
     fernkampf="ranged",ranged="ranged",munition="ranged",ammo="ranged",herstellen="craft",craft="craft",
     ["ausrüstung"]="gear",ausruestung="gear",gear="gear",bis="gear",
+    sets="sets",set="sets",tier="sets",talente="talents",talents="talents",skillweg="talents",lehrer="trainer",trainer="trainer",quests="quests",klassenquests="quests",
+    gegner="enemies",enemies="enemies",scan="enemies",bosse="enemies",bosses="enemies",bilanz="balance",report="balance",kampf="balance",
     einstellungen="settings",settings="settings",optionen="settings",options="settings",config="settings",
 }
 
@@ -1181,7 +1197,7 @@ function HP.Slash(message)
     if not word then HP.Toggle();return end
     local target=SLASH[word]
     if not target then
-        print("|cffefd08aHunterPilot|r "..L("Commands: /hpilot pet, goal, catchup, journal, roles, skills, plan, ranged, craft, gear, settings"))
+        print("|cffefd08aHunterPilot|r "..L("Commands: /hpilot pet, goal, catchup, journal, roles, skills, plan, ranged, craft, gear, sets, talents, trainer, quests, enemies, report, settings"))
         return
     end
     if target=="skills" then HP.OpenArea("skills")
@@ -1310,8 +1326,13 @@ local function renderChrome()
     local settings=U.page=="settings"
     local area=not settings and areaFor()
     if area then U.area=area.key end
-    local x=12
+    -- long words in some languages: all tabs shrink a little until they fit
+    local total=0
+    for _,tab in ipairs(U.tabs) do total=total+(tab:GetWidth() or 110)-2 end
+    local size=math.min(1,(WOW_W-20)/total)
+    local x=12/size
     for index,tab in ipairs(U.tabs) do
+        tab:SetScale(size)
         tab:ClearAllPoints()
         tab:SetPoint("TOPLEFT",U.window,"BOTTOMLEFT",x,2)
         local on=area and tab.area==area.key
@@ -1338,15 +1359,27 @@ local function renderChrome()
     end
     -- one page alone needs no button
     if #list<2 then list={} end
-    local bx=16
+    local bx,sum,widths=16,0,{}
     for index,entry in ipairs(list) do
         local btn=headerButton(index)
         btn.run=entry.run
         btn:SetText(L(entry.label))
         local label=btn:GetFontString()
+        if label and label.SetWidth then label:SetWidth(0) end
         local width=label and label.GetStringWidth and label:GetStringWidth() or 0
         if type(width)~="number" or width<=0 then width=#L(entry.label)*6 end
-        width=math.max(80,math.floor(width+30))
+        widths[index]=math.max(#list>5 and 56 or 80,math.floor(width+(#list>5 and 18 or 30)))
+        sum=sum+widths[index]+4
+    end
+    -- many pages with long names: all a little narrower, so the last one stays in the window
+    local room=WOW_W-32
+    for index,entry in ipairs(list) do
+        local btn,width=headerButton(index),widths[index]
+        if sum>room then
+            width=math.floor(width*room/sum)
+            local label=btn:GetFontString()
+            if label and label.SetWidth then label:SetWidth(width-8);label:SetWordWrap(false) end
+        end
         btn:SetWidth(width)
         btn:ClearAllPoints()
         btn:SetPoint("TOPLEFT",U.window,"TOPLEFT",bx,-48)
@@ -1380,8 +1413,8 @@ function HP.CreateUI()
     local title=font(side,"GameFontNormalLarge",46,15,SIDE-51)
     title:SetText("HunterPilot");tint(title,palette.gold)
     for i,page in ipairs(pages) do
-        local tab=button(side,SIDE-16,33,L(page[2]),function() HP.Open(page[1]) end)
-        tab:SetPoint("TOPLEFT",side,"TOPLEFT",8,-59-(i-1)*39)
+        local tab=button(side,SIDE-16,27,L(page[2]),function() HP.Open(page[1]) end)
+        tab:SetPoint("TOPLEFT",side,"TOPLEFT",8,-54-(i-1)*29)
         tab.selected=tab:CreateTexture(nil,"ARTWORK")
         tab.selected:SetColorTexture(.90,.74,.41,1)
         tab.selected:SetPoint("TOPLEFT",tab,"TOPLEFT",0,-3);tab.selected:SetPoint("BOTTOMLEFT",tab,"BOTTOMLEFT",0,3)
@@ -1455,6 +1488,11 @@ function HP.CreateUI()
         local detail=rank and fmt(L("Rank %d of 6"),rank) or L("Loyalty rank unavailable")
         local name=pet.loyalty or (rank and HP.LoyaltyName(rank))
         if name then detail=name.."\n"..detail end
+        local progress=rank and rank<6 and HP.LoyaltyProgress(pet)
+        if progress and progress.share then
+            detail=detail.."\n"..fmt(L("Loyalty rank %d, estimated: %d%%"),rank+1,math.floor(progress.share*100))
+                .."\n"..table.concat(HP.LoyaltyLines(progress),"\n")
+        end
         tooltip(self,{title=L("Pet loyalty"),detail=detail})
     end)
     loyalty:SetScript("OnLeave",hideTooltip)
@@ -1741,7 +1779,9 @@ local function row(title,detail,options)
     local inset=options.inset or 0
     local rowWidth=U.contentWidth-inset
     btn:ClearAllPoints();btn:SetPoint("TOPLEFT",U.body,"TOPLEFT",inset,-U.y)
-    local width=rowWidth-20-(options.button and 140 or 0)
+    local left=options.icon and 50 or 10
+    local width=rowWidth-left-10-(options.button and 140 or 0)-(options.value and 110 or 0)
+    btn.title:ClearAllPoints();btn.title:SetPoint("TOPLEFT",btn,"TOPLEFT",left,-10)
     btn.title:SetWidth(width)
     btn.detail:SetWidth(width)
     btn.title:SetText(title);tint(btn.title,options.color or palette.gold)
@@ -1749,14 +1789,37 @@ local function row(title,detail,options)
     tint(btn.detail,options.detailColor or palette.muted)
     btn.detail:ClearAllPoints()
     local titleHeight=math.max(15,btn.title:GetStringHeight() or 0)
-    btn.detail:SetPoint("TOPLEFT",btn,"TOPLEFT",10,-(titleHeight+15))
+    btn.detail:SetPoint("TOPLEFT",btn,"TOPLEFT",left,-(titleHeight+15))
     local detailHeight=detail and detail~="" and math.max(13,btn.detail:GetStringHeight() or 0)+3 or 0
     local height=titleHeight+detailHeight+24
+    if options.icon then
+        if not btn.icon then
+            btn.icon=btn:CreateTexture(nil,"ARTWORK")
+            btn.icon:SetSize(32,32)
+            btn.icon:SetPoint("LEFT",btn,"LEFT",9,0)
+            btn.icon:SetTexCoord(.08,.92,.08,.92)
+        end
+        btn.icon:SetTexture(options.icon)
+        btn.icon:Show()
+        height=math.max(height,44)
+    elseif btn.icon then btn.icon:Hide() end
+    if options.value then
+        if not btn.value then
+            btn.value=font(btn,"GameFontHighlight",0,0,104)
+            btn.value:SetJustifyH("RIGHT")
+            btn.value:ClearAllPoints();btn.value:SetPoint("RIGHT",btn,"RIGHT",-10,0)
+        end
+        btn.value:SetText(options.value)
+        tint(btn.value,options.valueColor or {1,1,1})
+        btn.value:Show()
+    elseif btn.value then btn.value:Hide() end
 
     if options.values then
         if not btn.values then btn.values={} end
-        local columnWidth=(width-12)/2
+        local columns=options.columns or 2
+        local columnWidth=(width-12*(columns-1))/columns
         local fieldHeight=0
+        for i=#options.values+1,#btn.values do btn.values[i].label:Hide();btn.values[i].value:Hide() end
         for i,field in ipairs(options.values) do
             if not btn.values[i] then
                 btn.values[i]={
@@ -1853,6 +1916,64 @@ local function foodSourceRows(pet)
     else row(L("No matching local food drop recorded"),L("Local drop hints use QuestieDB Forever.")) end
 end
 
+local function trainingPointRows(pet)
+    local detail=pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—"
+    if pet.debt then detail=detail.."\n"..fmt(L("%d points short. Levels and loyalty make up for it."),pet.debt) end
+    local level,rank=pet.level,pet.rank
+    if not (level and level>0) then level=nil end
+    -- no forecast when the game counts differently
+    local known=level and rank and (not pet.total or pet.total==HP.TrainingTotal(level,rank))
+    if known then
+        local total=HP.TrainingTotal(level,rank)
+        if level<60 and rank>1 then
+            detail=detail.."\n"..fmt(L("Pet level %d: +%d"),level+1,HP.TrainingTotal(level+1,rank)-total)
+        end
+        if rank<6 then detail=detail.."\n"..fmt(L("Loyalty rank %d: +%d"),rank+1,HP.TrainingTotal(level,rank+1)-total) end
+    end
+    row(L("Training points"),detail,{
+        button=L("Missing skills"),action=function() U.trainingPlan=true;U.useActivePlan=nil;HP.Open("training") end,
+    })
+    if not level then return end
+    local ranks={}
+    for i=1,6 do ranks[i]=i==rank and "|cff8ad1b3"..fmt(L("Rank %d"),i).."|r" or fmt(L("Rank %d"),i) end
+    local values={{L("Loyalty"),table.concat(ranks,"\n")}}
+    for column,step in ipairs(HP.TrainingLevels(level)) do
+        local lines={}
+        for i=1,6 do
+            local points=HP.TrainingTotal(step,i)
+            lines[i]=column==1 and i==rank and "|cff8ad1b3"..points.."|r" or tostring(points)
+        end
+        values[#values+1]={fmt(L("Lv. %d"),step),table.concat(lines,"\n")}
+    end
+    row(L("Training points by level and loyalty"),
+        L("Total points: pet level × (loyalty rank − 1). Your pet's place is green."),{values=values,columns=#values})
+end
+
+local function loyaltyRow(pet)
+    local progress=HP.LoyaltyProgress(pet)
+    if not progress then return end
+    local lines=HP.LoyaltyLines(progress)
+    if progress.share then
+        if pet.loyaltyRate and pet.loyaltyRate<0 then
+            lines[#lines+1]=L("Your pet is losing loyalty and the time stands still. Feed it.")
+        elseif progress.share>=1 then
+            lines[#lines+1]=L("Both reached, the next rank should come soon.")
+        elseif not progress.whole then
+            lines[#lines+1]=L("HunterPilot did not see this rank begin, so the next one may come sooner.")
+        end
+        lines[#lines+1]=L("Estimated by the rules from Classic. The game does not show this progress.")
+    end
+    for i=1,5 do
+        local step=progress.steps[i]
+        if step then
+            lines[#lines+1]=fmt(L("Measured: rank %d to %d in %d min with %d XP"),i,i+1,math.floor(step.seconds/60),step.xp)
+        end
+    end
+    if #lines==0 then return end
+    row(progress.share and fmt(L("Way to loyalty rank %d"),pet.rank+1) or L("Loyalty"),table.concat(lines,"\n"),
+        {progress=progress.share and {xp=progress.share*100,goal=100}})
+end
+
 local function petPage(pet)
     if not pet then
         row(L("No active pet"),nil,{button=L("Find a pet"),action=function() HP.Open("journal") end})
@@ -1896,9 +2017,8 @@ local function petPage(pet)
         {L("Happiness"),HP.HappinessLabel(pet.mood),moodColor},
         {L("Loyalty"),loyalty},
     }})
-    row(L("Training points"),pet.points and fmt(L("%d free / %d total"),pet.points,pet.total) or "—",{
-        button=L("Missing skills"),action=function() U.trainingPlan=true;U.useActivePlan=nil;HP.Open("training") end,
-    })
+    loyaltyRow(pet)
+    trainingPointRows(pet)
 end
 
 local catchupTargetLabels={
@@ -2505,10 +2625,16 @@ local function rangedPage()
     row(L("Ammo damage and bag speed are shown separately. Item requirements can still depend on the source."))
 end
 
+local function restartNotice()
+    section(L("Restart WoW once"),L("This update brings new files. WoW only reads them when it starts, a reload is not enough."))
+end
+
+local settingToggle
+
 -- the best gear for level 60: the sheet, then the best three of the picked slot
 local function gearPage()
     if not HP.ShowGearSheet then
-        section(L("Restart WoW once"),L("This update brings new files. WoW only reads them when it starts, a reload is not enough."))
+        restartNotice()
         return
     end
     local spec,phase,slot=HP.GearSpec(),HP.GearPhase(),HP.PickedGearSlot()
@@ -2521,6 +2647,7 @@ local function gearPage()
         end})
     end
     U.y=U.y+HP.ShowGearSheet(U.body,U.contentWidth,U.y)+6
+    settingToggle("gearPvp","With items that only PvP brings",L("Rank rewards and battleground items join the lists."))
     section(HP.GearSlotName(slot).." · "..L(spec).." · "..L(phase=="raid" and "With raids" or "Before raids"),
         L("For level 60. You pick the talent tree yourself, your own talents do not matter."))
     local better,lead=HP.GearWeapons(spec,phase)
@@ -2542,10 +2669,10 @@ local function gearPage()
             color={item.r,item.g,item.b},selected=worn,tip={item=id},action=function() HP.GearClick(id) end,
         })
     end
-    section(L("How the ranks are made"),fmt(L("Simulated fights with whole outfits (WoWSims Forever, %s), with hit caps, set bonuses and item effects as far as the simulator knows them. The percentages say what the whole outfit loses. PvP rank items and rare world drops are left out, profession items only show when you can use them."),HP.Gear.date))
+    section(L("How the ranks are made"),fmt(L("Simulated fights with whole outfits (WoWSims Forever, %s), with hit caps, set bonuses and item effects as far as the simulator knows them. The percentages say what the whole outfit loses. Rare world drops are left out, profession items only show when you can use them."),HP.Gear.date))
 end
 
-local function settingToggle(key,label,detail,onChange)
+function settingToggle(key,label,detail,onChange)
     row((HP.db[key] and "[x] " or "[ ] ")..L(label),detail,{
         selected=HP.db[key],action=function()
             HP.db[key]=not HP.db[key]
@@ -2782,6 +2909,7 @@ local function alertSettings()
         })
         row(L("Tracking warning"),nil,{button=L("Show test warning"),action=function() HP.ShowTrackingWarning(19883) end})
     end
+    if HP.WarningSettings then HP.WarningSettings() end
     section(L("Hunter alerts"))
     settingToggle("aspectBanner","Show aspect warning banner")
     row(L("Aspect warning banner"),L("Preview the banner and drag it when unlocked."),{
@@ -2826,6 +2954,7 @@ local function resetPositions()
         position(U.hud,"hudPosition","BOTTOM",0,178)
         if U.map then position(U.map,"mapPosition","CENTER",32,16) end
         position(U.aspectBanner,"aspectBannerPosition","CENTER",0,160)
+        if HP.ResetPanels then HP.ResetPanels() end
         local docks={U.hud.combat,U.hud.hawks,U.hud.advisories}
         for _,name in ipairs({"HunterPilotTracking","HunterPilotPetBar"}) do
             if _G[name] then docks[#docks+1]=_G[name] end
@@ -2838,15 +2967,20 @@ local function resetPositions()
     end})
 end
 
+HP.Style.row,HP.Style.section,HP.Style.settingToggle=row,section,settingToggle
+
 local function settingsPage()
     if not U.wow then
-        foodSettings();generalSettings();hudSettings();alertSettings();layoutSetting();resetPositions()
+        foodSettings();generalSettings();hudSettings();alertSettings()
+        if HP.TalentSettings then HP.TalentSettings() end
+        layoutSetting();resetPositions()
         return
     end
     local part=U.settingsTab or "general"
     if part=="food" then foodSettings()
     elseif part=="hud" then hudSettings()
     elseif part=="alerts" then alertSettings()
+    elseif part=="talents" then if HP.TalentSettings then HP.TalentSettings() else restartNotice() end
     else generalSettings();layoutSetting();resetPositions() end
 end
 
@@ -2966,7 +3100,7 @@ function HP.Render()
     applyLayout()
     renderChrome()
     U.ammoUsed={}
-    local place=table.concat({U.page,tostring(U.trainingPlan),tostring(U.allRanks),tostring(U.rangedView),tostring(U.settingsTab)},":")
+    local place=table.concat({U.page,tostring(U.trainingPlan),tostring(U.allRanks),tostring(U.rangedView),tostring(U.settingsTab),tostring(U.views[U.page])},":")
     if U.lastPage~=place then
         U.scroll:SetVerticalScroll(0);U.lastPage=place
     end
@@ -3008,6 +3142,9 @@ function HP.Render()
     elseif U.page=="ranged" then rangedPage()
     elseif U.page=="gear" then gearPage()
     elseif U.page=="settings" then settingsPage()
+    elseif newPages[U.page] then
+        local draw=HP.Pages and HP.Pages[U.page]
+        if draw then draw() else restartNotice() end
     else petPage(pet) end
     for i=U.used+1,#U.rows do U.rows[i]:Hide() end
     -- the ammo boxes belong to one part of the settings only
