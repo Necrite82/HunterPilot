@@ -2,13 +2,13 @@
 
 **Everything a hunter needs in WoW Forever – your pet, its skills and your ammo, in one place.** HunterPilot finds the beast that teaches the rank you want, plans the way there step by step, keeps pet and ammo in view and times your shots.
 
-🇩🇪 Deutsche Beschreibung weiter unten · 💬 [Discord](https://discord.gg/DpsBkHtQS) · 📦 [GitHub](https://github.com/Necrite82/HunterPilot)
+🇩🇪 Deutsche Beschreibung weiter unten · 💬 [Discord](https://discord.gg/39QMDEuZAk) · 📦 [GitHub](https://github.com/Necrite82/HunterPilot)
 
 ### 🌍 Languages
 English · German · Spanish
 
 ### 💬 Feedback, bugs & ideas
-Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub account needed. Or open an [issue on GitHub](https://github.com/Necrite82/HunterPilot/issues).
+Our Discord **Pilot Addons** has a help and bug forum, just pick the addon's tag – no GitHub account needed. Or open an [issue on GitHub](https://github.com/Necrite82/HunterPilot/issues).
 
 ## 🆕 New in 2.4
 - **New window: the cockpit.** All pages run on one screen with a key for every area. Next to it: your pet's level, XP, happiness, loyalty and training points, and a switch for the hunter info.
@@ -135,7 +135,7 @@ Beasts, taming ranks and spawn points: HanksPets, TrueshotLodge, Forever Hunter 
 Deutsch · Englisch · Spanisch
 
 ### 💬 Feedback, Fehler & Ideen
-Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum – auch ohne GitHub-Konto. Oder als [Issue auf GitHub](https://github.com/Necrite82/HunterPilot/issues).
+Auf unserem Discord **Pilot Addons** gibt es ein Forum für Hilfe und Fehler, einfach den Tag des Addons wählen – auch ohne GitHub-Konto. Oder als [Issue auf GitHub](https://github.com/Necrite82/HunterPilot/issues).
 
 ## 🆕 Neu in 2.4
 - **Neues Fenster: das Cockpit.** Alle Seiten laufen auf einem Bildschirm mit einer Taste für jeden Bereich. Daneben: Stufe, EP, Zufriedenheit, Loyalität und Trainingspunkte deines Begleiters und ein Schalter für die Jägerinfo.
