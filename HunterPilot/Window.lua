@@ -9,13 +9,25 @@ local palette = {
 local white = "Interface\\Buttons\\WHITE8X8"
 local icon = "Interface\\AddOns\\HunterPilot\\Media\\HunterPilot"
 local backdrop = {bgFile=white,edgeFile=white,edgeSize=1}
-local pages = {{"pet","Pet"},{"journal","Beast journal"},{"wish","My dream pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"roles","Pet recommendations"},
+local pages = {{"pet","Pet"},{"journal","Beast journal"},{"wish","My dream pet"},{"catchup","Catch-up guide"},{"training","Skills"},{"learn","Learning list"},{"roles","Pet recommendations"},
     {"ranged","Ranged"},{"gear","Best gear"},{"sets","Tier sets"},
     {"talents","Skill path"},{"trainer","Trainer"},{"quests","Class quests"},{"enemies","Enemies"},{"balance","Fight report"},{"settings","Settings"}}
-local newPages = {talents=true,trainer=true,quests=true,enemies=true,balance=true,sets=true}
+local newPages = {talents=true,trainer=true,quests=true,enemies=true,balance=true,sets=true,learn=true}
 local U = {views={},rows={},nav={},ammoInputs={}}
 
+-- the cockpit: only frames of the window itself, the bars and the HUD keep their look
+local function onScreen(object)
+    if not U.cockpit then return false end
+    if object.inWindow==nil then object.inWindow=HP.InWindow(object) end
+    return object.inWindow
+end
+
 local function tint(object, color)
+    if onScreen(object) then
+        local C=HP.Cockpit.C
+        color=color==palette.gold and C.text or color==palette.muted and C.soft or color==palette.green and C.green
+            or color==palette.red and C.red or color
+    end
     object:SetTextColor(color[1],color[2],color[3])
 end
 
@@ -27,6 +39,13 @@ end
 
 local function shade(frame, color)
     if frame.hpPanel then HP.Skin.PaintPanel(frame,color);return end
+    if onScreen(frame) then
+        local C,raised=HP.Cockpit.C,color==palette.raised
+        if raised then frame:SetBackdropColor(C.cyan[1],C.cyan[2],C.cyan[3],.1) else frame:SetBackdropColor(C.glass[1],C.glass[2],C.glass[3],.6) end
+        -- a line of a list has no box, only a rule below it
+        frame:SetBackdropBorderColor(C.line[1],C.line[2],C.line[3],frame.listRow and 0 or 1)
+        return
+    end
     local border=palette.border
     local alpha=1
     if U.wow then
@@ -49,6 +68,7 @@ local function font(parent, template, x, y, width)
     label:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y)
     label:SetWidth(width)
     label:SetJustifyH("LEFT")
+    if onScreen(label) then HP.Cockpit.Dress(label) end
     return label
 end
 
@@ -74,6 +94,7 @@ local function button(parent, width, height, text, action)
     btn:SetScript("OnLeave",function(self) if not self.red then shade(self,self.restingColor or palette.panel) end end)
     U.buttons=U.buttons or {}
     U.buttons[#U.buttons+1]=btn
+    if onScreen(btn) then HP.Cockpit.Dress(label,true) end
     if U.wow and HP.InWindow(btn) then HP.RedButton(btn,true) end
     return btn
 end
@@ -92,6 +113,14 @@ function HP.InWindow(frame)
 end
 
 function HP.RedButton(btn,on,pressed)
+    if on and onScreen(btn) then
+        for _,part in ipairs(btn.redParts or {}) do part:Hide() end
+        if btn.redGlow then btn.redGlow:Hide() end
+        btn.red,btn.redPressed=true,pressed or nil
+        HP.Cockpit.Button(btn,pressed and "open")
+        return
+    end
+    if not on then btn.red=nil end
     if on and not btn.redParts then
         local parts={}
         for i=1,3 do parts[i]=btn:CreateTexture(nil,"BACKGROUND",nil,1) end
@@ -106,7 +135,10 @@ function HP.RedButton(btn,on,pressed)
         glow:SetBlendMode("ADD")
         btn.redGlow=glow
     end
-    if not btn.redParts then return end
+    if not btn.redParts then
+        shade(btn,btn.restingColor or palette.panel)
+        return
+    end
     btn.red=on or nil
     btn.redPressed=pressed or nil
     local file=RED..(pressed and "Down" or "Up")
@@ -126,6 +158,7 @@ end
 
 local function highlight(btn, active)
     btn.restingColor=active and palette.raised or palette.panel
+    if btn.red and onScreen(btn) then HP.Cockpit.Button(btn,active and "chosen");return end
     if btn.red then
         HP.RedButton(btn,true,false)
         if active then btn:GetFontString():SetTextColor(1,1,1) else tint(btn:GetFontString(),palette.gold) end
@@ -139,6 +172,7 @@ end
 local function segment(btn, active)
     if btn.red then
         HP.RedButton(btn,true,active)
+        if onScreen(btn) then return end
         if active then btn:GetFontString():SetTextColor(1,1,1) else tint(btn:GetFontString(),palette.gold) end
     else
         highlight(btn,active)
@@ -1106,7 +1140,7 @@ end
 local AREAS={
     {key="pet",label="Pet",subs={{"Overview","pet"},{"Goal","wish"},{"Catch-up guide","catchup"}}},
     {key="tame",label="Taming",subs={{"Beast journal","journal"},{"Pet recommendations","roles"}}},
-    {key="skills",label="Skills",subs={{"Next ranks","training","next"},{"All ranks","training","all"},
+    {key="skills",label="Skills",subs={{"Still missing","learn","missing"},{"Families","learn","families"},{"Next ranks","training","next"},{"All ranks","training","all"},
         {"Training plan","training","plan"}}},
     {key="ranged",label="Ranged",subs={{"Ammo","ranged","ammo"},{"Crafting and quiver","ranged","craft"}}},
     {key="gear",label="Gear",subs={{"Beast Mastery","gear","Beast Mastery"},{"Marksmanship","gear","Marksmanship"},
@@ -1121,6 +1155,17 @@ function HP.WowLayout()
     return HP.db.layout~="classic"
 end
 
+-- the pages work as in Blizzard's frame, only the case around them is another one
+function HP.CockpitLayout()
+    return HP.Cockpit~=nil and (HP.db.layout==nil or HP.db.layout=="cockpit")
+end
+
+-- back to the window that was open before the cockpit
+function HP.LeaveCockpit()
+    HP.db.layout=HP.db.oldLayout=="classic" and "classic" or "wow"
+    HP.db.cockpitHint=false
+end
+
 local function skillView()
     if U.trainingPlan then return "plan" end
     return U.allRanks and "all" or "next"
@@ -1129,7 +1174,7 @@ end
 -- which part of a page is open
 function HP.PageView(page) return U.views[page] end
 function HP.SetPageView(page,view) U.views[page]=view end
-local firstView={trainer="now",enemies="target",sets="path"}
+local firstView={trainer="now",enemies="target",sets="path",learn="missing"}
 
 local function viewOf(page)
     if firstView[page] then return U.views[page] or firstView[page] end
@@ -1184,7 +1229,7 @@ end
 local SLASH={
     pet="pet",begleiter="pet",ziel="wish",goal="wish",wunsch="wish",wish="wish",aufholen="catchup",catchup="catchup",
     journal="journal",zaehmen="journal",["zähmen"]="journal",tame="journal",empfehlungen="roles",roles="roles",
-    ["fähigkeiten"]="skills",faehigkeiten="skills",skills="skills",plan="plan",lernplan="plan",
+    ["fähigkeiten"]="skills",faehigkeiten="skills",skills="skills",plan="plan",lernplan="plan",lernliste="learn",learn="learn",fehlt="learn",missing="learn",familien="families",families="families",
     fernkampf="ranged",ranged="ranged",munition="ranged",ammo="ranged",herstellen="craft",craft="craft",
     ["ausrüstung"]="gear",ausruestung="gear",gear="gear",bis="gear",
     sets="sets",set="sets",tier="sets",talente="talents",talents="talents",skillweg="talents",lehrer="trainer",trainer="trainer",quests="quests",klassenquests="quests",
@@ -1195,12 +1240,22 @@ local SLASH={
 function HP.Slash(message)
     local word=HP.Text(message) and message:lower():match("^%s*(%S+)")
     if not word then HP.Toggle();return end
+    if word=="cockpit" then
+        if not HP.Cockpit then print("|cffefd08aHunterPilot|r "..L("Restart WoW once"));return end
+        if HP.CockpitLayout() then HP.LeaveCockpit() else
+            HP.db.oldLayout=HP.db.layout
+            HP.db.layout="cockpit"
+        end
+        HP.Open()
+        return
+    end
     local target=SLASH[word]
     if not target then
         print("|cffefd08aHunterPilot|r "..L("Commands: /hpilot pet, goal, catchup, journal, roles, skills, plan, ranged, craft, gear, sets, talents, trainer, quests, enemies, report, settings"))
         return
     end
     if target=="skills" then HP.OpenArea("skills")
+    elseif target=="learn" or target=="families" then openSub({"","learn",target=="learn" and "missing" or "families"})
     elseif target=="gear" then HP.Open("gear")
     elseif target=="plan" then openSub({"Training plan","training","plan"})
     elseif target=="ranged" or target=="craft" then openSub({"","ranged",target=="craft" and "craft" or "ammo"})
@@ -1277,10 +1332,26 @@ local function wowFrame()
     U.gear:SetScript("OnLeave",hideTooltip)
 end
 
-local function placeContent(left,top)
+local function letter(frame)
+    if frame.cockpitPart then return end
+    if type(frame.GetRegions)=="function" then
+        for _,region in ipairs({frame:GetRegions()}) do
+            if region~=U.title and type(region.GetObjectType)=="function" and region:GetObjectType()=="FontString" then
+                if U.cockpit then HP.Cockpit.Dress(region,type(frame.GetFontString)=="function" and frame:GetFontString()==region) else HP.Cockpit.Undress(region) end
+            end
+        end
+    end
+    if type(frame.GetChildren)=="function" then
+        for _,child in ipairs({frame:GetChildren()}) do letter(child) end
+    end
+end
+
+HP.Letter=letter
+
+local function placeContent(left,top,right,bottom)
     U.scroll:ClearAllPoints()
     U.scroll:SetPoint("TOPLEFT",U.window,"TOPLEFT",left,-top)
-    U.scroll:SetPoint("BOTTOMRIGHT",U.window,"BOTTOMRIGHT",-32,12)
+    U.scroll:SetPoint("BOTTOMRIGHT",U.window,"BOTTOMRIGHT",-(right or 32),bottom or 12)
     if U.journal then
         U.journal:ClearAllPoints()
         U.journal:SetPoint("TOPLEFT",U.window,"TOPLEFT",left,-top)
@@ -1290,21 +1361,40 @@ end
 
 local function applyLayout()
     local wow=HP.WowLayout()
-    if U.wow==wow then return end
-    U.wow=wow
+    local cockpit=HP.CockpitLayout()
+    if U.wow==wow and U.cockpit==cockpit then return end
+    U.wow,U.cockpit=wow,cockpit
     local frame=U.window
     if wow then wowFrame() end
+    if cockpit then
+        HP.Cockpit.Build(frame,AREAS,icon,HP.OpenArea,function()
+            if U.page=="settings" then HP.OpenArea(U.area or "pet") else HP.Open("settings") end
+        end)
+    end
+    if HP.Cockpit then HP.Cockpit.Show(cockpit);letter(frame) end
     if U.rock then
-        U.rock:SetShown(wow);U.metal:SetShown(wow);U.logo:SetShown(wow);U.gear:SetShown(wow)
-        for _,tab in ipairs(U.tabs) do tab:SetShown(wow) end
+        local blizzard=wow and not cockpit
+        U.rock:SetShown(blizzard);U.metal:SetShown(blizzard);U.logo:SetShown(blizzard);U.gear:SetShown(blizzard)
+        for _,tab in ipairs(U.tabs) do tab:SetShown(blizzard) end
     end
     U.side:SetShown(not wow)
-    U.close:SetShown(not (wow and U.wowClose))
+    U.close:SetShown(not cockpit and not (wow and U.wowClose))
     if wow then frame:SetBackdropColor(0,0,0,0);frame:SetBackdropBorderColor(0,0,0,0) else shade(frame,palette.window) end
-    frame:SetWidth(wow and WOW_W or W)
-    if frame.SetClampRectInsets then frame:SetClampRectInsets(0,0,wow and 22 or 0,wow and -32 or 0) end
+    frame:SetSize(cockpit and HP.Cockpit.WIDTH or wow and WOW_W or W,cockpit and HP.Cockpit.HEIGHT or H)
+    if frame.SetClampRectInsets then frame:SetClampRectInsets(0,0,wow and not cockpit and 22 or 0,wow and not cockpit and -32 or 0) end
     U.title:ClearAllPoints();U.sub:ClearAllPoints()
-    if wow then
+    -- the title lies on the glass, not behind it
+    for _,label in ipairs({U.title,U.sub}) do
+        label:SetParent(cockpit and HP.Cockpit.frame or frame)
+        if cockpit then HP.Cockpit.Dress(label,label==U.title) elseif HP.Cockpit then HP.Cockpit.Undress(label) end
+    end
+    U.sub:SetJustifyH(cockpit and "RIGHT" or "LEFT")
+    U.sub:SetWidth(cockpit and 300 or W-SIDE-65)
+    if cockpit then
+        U.title:SetPoint("TOPLEFT",frame,"TOPLEFT",HP.Cockpit.LEFT,-63)
+        U.sub:SetPoint("TOPRIGHT",frame,"TOPLEFT",HP.Cockpit.SCREEN+8,-66)
+        placeContent(HP.Cockpit.Pixel(HP.Cockpit.LEFT),HP.Cockpit.Pixel(HP.Cockpit.TOP),HP.Cockpit.WIDTH-HP.Cockpit.SCREEN+10,78)
+    elseif wow then
         U.title:SetPoint("TOPLEFT",frame,"TOPLEFT",50,-9)
         U.sub:SetPoint("TOPLEFT",frame,"TOPLEFT",50,-27)
         placeContent(16,HEADER)
@@ -1319,6 +1409,7 @@ local function applyLayout()
         end
     end
     if not wow and U.headerButtons then for _,btn in ipairs(U.headerButtons) do btn:Hide() end end
+    tint(U.title,palette.gold);tint(U.sub,palette.muted)
 end
 
 local function renderChrome()
@@ -1341,6 +1432,7 @@ local function renderChrome()
         elseif PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab,tab) end
         x=x+(tab:GetWidth() or 110)-2
     end
+    if U.cockpit then HP.Cockpit.Update(U.pet,area and area.key,settings) end
     segment(U.gear,settings)
     local list={}
     if settings then
@@ -1359,7 +1451,7 @@ local function renderChrome()
     end
     -- one page alone needs no button
     if #list<2 then list={} end
-    local bx,sum,widths=16,0,{}
+    local bx,sum,widths=U.cockpit and HP.Cockpit.LEFT or 16,0,{}
     for index,entry in ipairs(list) do
         local btn=headerButton(index)
         btn.run=entry.run
@@ -1373,6 +1465,7 @@ local function renderChrome()
     end
     -- many pages with long names: all a little narrower, so the last one stays in the window
     local room=WOW_W-32
+    local by=U.cockpit and -91 or -48
     for index,entry in ipairs(list) do
         local btn,width=headerButton(index),widths[index]
         if sum>room then
@@ -1380,9 +1473,10 @@ local function renderChrome()
             local label=btn:GetFontString()
             if label and label.SetWidth then label:SetWidth(width-8);label:SetWordWrap(false) end
         end
+        if U.cockpit then bx,by,width=HP.Cockpit.Pixel(bx),HP.Cockpit.Pixel(by),HP.Cockpit.Pixel(width) end
         btn:SetWidth(width)
         btn:ClearAllPoints()
-        btn:SetPoint("TOPLEFT",U.window,"TOPLEFT",bx,-48)
+        btn:SetPoint("TOPLEFT",U.window,"TOPLEFT",bx,by)
         bx=bx+width+4
         segment(btn,entry.on)
         btn:Show()
@@ -1397,9 +1491,12 @@ function HP.CreateUI()
     U.window=frame
     frame:SetSize(W,H);frame:SetFrameStrata("HIGH");shade(frame,palette.window)
     draggable(frame,"windowPosition")
+    frame:HookScript("OnDragStop",function(self) if U.cockpit then HP.Cockpit.Settle(self) end end)
     position(frame,"windowPosition","CENTER",0,0)
     tinsert(UISpecialFrames,"HunterPilotWindow")
     frame:SetScript("OnHide",function()
+        -- closing the window with the note open counts as read
+        if U.hinted and HP.db.cockpitHint=="window" then HP.db.cockpitHint=false end
         if U.map then U.map:Hide() end
         if U.journal then U.journal.search:ClearFocus() end
         HP.RefreshAspectBanner()
@@ -1414,7 +1511,7 @@ function HP.CreateUI()
     title:SetText("HunterPilot");tint(title,palette.gold)
     for i,page in ipairs(pages) do
         local tab=button(side,SIDE-16,27,L(page[2]),function() HP.Open(page[1]) end)
-        tab:SetPoint("TOPLEFT",side,"TOPLEFT",8,-54-(i-1)*29)
+        tab:SetPoint("TOPLEFT",side,"TOPLEFT",8,-54-(i-1)*28)
         tab.selected=tab:CreateTexture(nil,"ARTWORK")
         tab.selected:SetColorTexture(.90,.74,.41,1)
         tab.selected:SetPoint("TOPLEFT",tab,"TOPLEFT",0,-3);tab.selected:SetPoint("BOTTOMLEFT",tab,"BOTTOMLEFT",0,3)
@@ -1439,6 +1536,18 @@ function HP.CreateUI()
     U.contentWidth=W-SIDE-44
     U.body:SetSize(U.contentWidth,60)
     U.scroll:SetScrollChild(U.body)
+    -- scrolling stops on whole pixels, too
+    U.scroll:HookScript("OnVerticalScroll",function(self,offset)
+        offset=HP.Number(offset)
+        if not U.cockpit or not offset or self.settling then return end
+        -- the scroll bar answers with an event of its own, and never beyond the end of the page
+        local whole=HP.Cockpit.Pixel(offset,true)
+        if math.abs(whole-offset)>.01 then
+            self.settling=true
+            self:SetVerticalScroll(whole)
+            self.settling=nil
+        end
+    end)
     frame:Hide()
 
     local hud=surface("Button",UIParent,"HunterPilotHUD")
@@ -1761,6 +1870,12 @@ local function row(title,detail,options)
     local btn=U.rows[U.used]
     if not btn then
         btn=surface("Button",U.body)
+        btn.listRow=true
+        btn.rule=btn:CreateTexture(nil,"ARTWORK")
+        btn.rule:SetPoint("BOTTOMLEFT",btn,"BOTTOMLEFT",0,-2)
+        btn.rule:SetPoint("BOTTOMRIGHT",btn,"BOTTOMRIGHT",0,-2)
+        btn.rule:SetHeight(1)
+        btn.rule:SetColorTexture(.11,.22,.27,1)
         btn.title=font(btn,"GameFontHighlight",10,10,U.contentWidth-20)
         btn.detail=font(btn,"GameFontHighlightSmall",10,29,U.contentWidth-20)
         -- a little air between wrapped lines, the texts read less cramped
@@ -1778,10 +1893,16 @@ local function row(title,detail,options)
     end
     local inset=options.inset or 0
     local rowWidth=U.contentWidth-inset
-    btn:ClearAllPoints();btn:SetPoint("TOPLEFT",U.body,"TOPLEFT",inset,-U.y)
-    local left=options.icon and 50 or 10
-    local width=rowWidth-left-10-(options.button and 140 or 0)-(options.value and 110 or 0)
-    btn.title:ClearAllPoints();btn.title:SetPoint("TOPLEFT",btn,"TOPLEFT",left,-10)
+    local place=U.cockpit and HP.Cockpit.Pixel or function(value) return value end
+    U.y=place(U.y)
+    btn:ClearAllPoints();btn:SetPoint("TOPLEFT",U.body,"TOPLEFT",place(inset),-U.y)
+    -- compact rows: small icon, little air, for long lists
+    local compact=options.compact
+    local top=compact and 6 or 10
+    local valueWidth=options.valueWidth or 104
+    local left=options.icon and (compact and 34 or 50) or 10
+    local width=rowWidth-left-10-(options.button and 140 or 0)-(options.value and valueWidth+6 or 0)
+    btn.title:ClearAllPoints();btn.title:SetPoint("TOPLEFT",btn,"TOPLEFT",place(left),-place(top))
     btn.title:SetWidth(width)
     btn.detail:SetWidth(width)
     btn.title:SetText(title);tint(btn.title,options.color or palette.gold)
@@ -1789,19 +1910,19 @@ local function row(title,detail,options)
     tint(btn.detail,options.detailColor or palette.muted)
     btn.detail:ClearAllPoints()
     local titleHeight=math.max(15,btn.title:GetStringHeight() or 0)
-    btn.detail:SetPoint("TOPLEFT",btn,"TOPLEFT",left,-(titleHeight+15))
+    btn.detail:SetPoint("TOPLEFT",btn,"TOPLEFT",place(left),-place(titleHeight+top+(compact and 3 or 5)))
     local detailHeight=detail and detail~="" and math.max(13,btn.detail:GetStringHeight() or 0)+3 or 0
-    local height=titleHeight+detailHeight+24
+    local height=titleHeight+detailHeight+(compact and 13 or 24)
     if options.icon then
         if not btn.icon then
             btn.icon=btn:CreateTexture(nil,"ARTWORK")
-            btn.icon:SetSize(32,32)
             btn.icon:SetPoint("LEFT",btn,"LEFT",9,0)
             btn.icon:SetTexCoord(.08,.92,.08,.92)
         end
+        btn.icon:SetSize(compact and 18 or 32,compact and 18 or 32)
         btn.icon:SetTexture(options.icon)
         btn.icon:Show()
-        height=math.max(height,44)
+        height=math.max(height,compact and 28 or 44)
     elseif btn.icon then btn.icon:Hide() end
     if options.value then
         if not btn.value then
@@ -1809,6 +1930,7 @@ local function row(title,detail,options)
             btn.value:SetJustifyH("RIGHT")
             btn.value:ClearAllPoints();btn.value:SetPoint("RIGHT",btn,"RIGHT",-10,0)
         end
+        btn.value:SetWidth(valueWidth)
         btn.value:SetText(options.value)
         tint(btn.value,options.valueColor or {1,1,1})
         btn.value:Show()
@@ -1830,10 +1952,10 @@ local function row(title,detail,options)
             end
             local label,value=btn.values[i].label,btn.values[i].value
             local x=10+(i-1)*(columnWidth+12)
-            label:ClearAllPoints();label:SetPoint("TOPLEFT",btn,"TOPLEFT",x,-height)
+            label:ClearAllPoints();label:SetPoint("TOPLEFT",btn,"TOPLEFT",place(x),-place(height))
             label:SetWidth(columnWidth);label:SetText(field[1]);label:Show()
             local labelHeight=math.max(13,label:GetStringHeight() or 0)
-            value:ClearAllPoints();value:SetPoint("TOPLEFT",btn,"TOPLEFT",x,-height-labelHeight-5)
+            value:ClearAllPoints();value:SetPoint("TOPLEFT",btn,"TOPLEFT",place(x),-place(height+labelHeight+5))
             value:SetWidth(columnWidth);value:SetText(field[2]);value:Show()
             tint(value,field[3] or {1,1,1})
             fieldHeight=math.max(fieldHeight,labelHeight+5+math.max(13,value:GetStringHeight() or 0))
@@ -1847,7 +1969,9 @@ local function row(title,detail,options)
         btn.progress=btn.progress or bar(btn,U.contentWidth-20)
         btn.progress:ClearAllPoints();btn.progress:SetPoint("TOPLEFT",btn,"TOPLEFT",10,-height)
         barValue(btn.progress,options.progress)
-        local ground=U.wow and HP.Warm({.22,.25,.29}) or {.22,.25,.29}
+        local ground=U.cockpit and HP.Cockpit.C.line or U.wow and HP.Warm({.22,.25,.29}) or {.22,.25,.29}
+        local fill=U.cockpit and HP.Cockpit.C.cyan or {.90,.74,.41}
+        btn.progress:SetStatusBarColor(fill[1],fill[2],fill[3],1)
         btn.progress.background:SetColorTexture(ground[1],ground[2],ground[3],1)
         btn.progress:Show()
         height=height+16
@@ -1860,13 +1984,14 @@ local function row(title,detail,options)
         end
         btn.control.action=options.action
         btn.control:SetText(options.button)
-        highlight(btn.control,true)
+        highlight(btn.control,not U.cockpit)
         btn.control:Show()
-        height=math.max(height,42)
+        height=math.max(height,compact and 34 or 42)
     elseif btn.control then
         btn.control:Hide()
         btn.control.action=nil
     end
+    height=place(height)
     btn:SetSize(rowWidth,height)
     btn.action,btn.tip,btn.rightAction=not options.button and options.action or nil,options.tip,options.rightAction
     shade(btn,options.selected and palette.raised or palette.panel)
@@ -1874,8 +1999,9 @@ local function row(title,detail,options)
         btn:SetBackdropColor(0,0,0,0)
         btn:SetBackdropBorderColor(0,0,0,0)
     end
+    btn.rule:SetShown(U.cockpit and not options.section or false)
     btn:Show()
-    U.y=U.y+height+6
+    U.y=U.y+height+(compact and 3 or 6)
     return btn
 end
 
@@ -2321,7 +2447,7 @@ function petGoalRow(pet)
     elseif step=="practice" then
         detail=detail.."\n"..L("Use the rank and check Beast Training if the learning message does not include its rank.")
     elseif step=="teach" or step=="verifyBook" then
-        detail=detail.."\n"..L("Spellbook → General → Beast Training")
+        detail=detail.."\n"..L("Spellbook › General › Beast Training")
     elseif step=="tame" and spot then
         detail=detail.."\n"..spot.name.." · "..HP.MapName(spot.map)
     end
@@ -2750,10 +2876,16 @@ local function generalSettings()
 end
 
 local function layoutSetting()
-    local wow=HP.WowLayout()
-    row(L("Window layout"),L(wow and "Blizzard frame with tabs below the window." or "Dark window with the page list on the left."),{
-        button=L(wow and "Use classic layout" or "Use Blizzard layout"),action=function()
-            HP.db.layout=wow and "classic" or "wow"
+    local now=HP.CockpitLayout() and "cockpit" or HP.WowLayout() and "wow" or "classic"
+    local following={wow=HP.Cockpit and "cockpit" or "classic",cockpit="classic",classic="wow"}
+    local about={wow="Blizzard frame with tabs below the window.",cockpit="Instrument with keys and gauges for your pet.",
+        classic="Dark window with the page list on the left."}
+    local use={wow="Use Blizzard layout",cockpit="Use the cockpit",classic="Use classic layout"}
+    row(L("Window layout"),L(about[now]),{
+        button=L(use[following[now]]),action=function()
+            if now~="cockpit" then HP.db.oldLayout=now end
+            HP.db.layout=following[now]
+            HP.db.cockpitHint=false
             if U.page=="settings" then U.settingsTab="general" end
             HP.Render()
         end,
@@ -3098,6 +3230,12 @@ function HP.Render()
     if HP.RefreshPetBar then HP.RefreshPetBar() end
     if not U.window:IsShown() then return end
     applyLayout()
+    if U.cockpit then
+        if not U.window.dragging then HP.Cockpit.Settle(U.window) end
+        U.hinted=HP.db.cockpitHint=="window"
+        HP.Cockpit.Hint(U.hinted,function() HP.LeaveCockpit();HP.Render() end,
+            function() HP.db.cockpitHint=false;HP.Render() end)
+    end
     renderChrome()
     U.ammoUsed={}
     local place=table.concat({U.page,tostring(U.trainingPlan),tostring(U.allRanks),tostring(U.rangedView),tostring(U.settingsTab),tostring(U.views[U.page])},":")

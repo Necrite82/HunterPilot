@@ -53,7 +53,7 @@ DELIANA, MOKVAR = 230319, 230317
 START = {"A": DELIANA, "H": MOKVAR}
 RELICS = [22226, 22227, 22228, 22229]
 
-# (part, quests, who to talk to, [(item, count)], gold, what to do)
+# (part, quests, who takes the quest, [(item, count)], gold, what to do)
 STEPS = [
     (1, HAND_IN[0], START, [("old", 0), ({"A": 21928, "H": 22381}, 15)], 20,
      "Hand in the wrists of the old set, the samples and the gold. Everything before that can be done alone."),
@@ -66,7 +66,7 @@ STEPS = [
     (2, {"A": [8977], "H": [8978]}, START, [], 0, "Take the ghost revealer back to the capital."),
     (2, HAND_IN[1], START, [("old", 1), ("old", 2)], 0, "Hand in the belt and gloves of the old set."),
     (3, {"A": [8929], "H": [8930]}, 16016, [], 0, "Use the ghost revealer in front of Stratholme to see Anthion."),
-    (3, [8945], 16016, [], 0,
+    (3, [8945], 16031, [], 0,
      "Take the quest first, then free Ysida: beat Baron Rivendare in Stratholme within 45 minutes. Needs a group and reputation with the Argent Dawn (guides say Honored)."),
     (3, [8946], 16016, [], 0, "Take Ysida's locket from Stratholme to Anthion."),
     (3, [8947], 16016, [(11371, 3), (12810, 20), (14342, 3), (15407, 4)], 0, "Bring Anthion the crafted materials."),
@@ -89,7 +89,7 @@ STEPS = [
     (4, [8989, 8990, 8991, 8992], 16033, [(22048, 1)], 0,
      "Beat the second spirit in the room your quest names, then put the three pieces of the amulet together."),
     (4, [8994], 16033, [(22138, 40), (13512, 1)], 0, "Collect the bracers from the orcs in Blackrock Spire and bring a flask."),
-    (4, [8995], 16033, [], 0,
+    (4, [8995], 16073, [], 0,
      "Up to ten players: kill The Beast in Upper Blackrock Spire, call Lord Valthalak in its room and beat him. Then use the amulet on his body."),
     (4, [8996], 16033, [], 0, "Bring the brazier back to Bodley."),
     (4, {"A": [8997], "H": [8998]}, START, [], 0, "Return to the capital."),
@@ -97,6 +97,8 @@ STEPS = [
 ]
 
 DIRE_MAUL, SPIRE, DEPTHS, SCHOLO, STRAT = 429, 229, 230, 289, 329
+# people without a place on a map: Falrin, Ysida, Lord Valthalak's spirit
+INSIDE = {16032: DIRE_MAUL, 16031: STRAT, 16073: SPIRE}
 # how to get an item: kind (craft: buy or craft early, farm: for the quest), npc or object with the spot, instance, hint
 SOURCES = {
     21928: ("farm", ["c7431", "c7444"], None, "Frostsabers and bears"),
@@ -166,8 +168,23 @@ class Build:
         return f"{{ map = {area}, x = {spots[area][0] / 1000:.3f}, y = {spots[area][1] / 1000:.3f} }}"
 
     def person(self, npc):
-        where = f"spot = {self.spot(f'c{npc}')}" if self.get("spm", f"c{npc}") else f"instance = {DIRE_MAUL}"
+        where = f"spot = {self.spot(f'c{npc}')}" if self.get("spm", f"c{npc}") else f"instance = {INSIDE[npc]}"
         return f"{{ name = {lua_string(self.cell('npc', npc, 1))}, {where} }}"
+
+    def giver(self, quests, who, side):
+        """Who offers the quest, when that is somebody else than the one who takes it."""
+        found = {int(source[1:]) for source in ids(self.db.qg[quests[0]]) if source.startswith("c")}
+        found.discard(START["H" if side == "A" else "A"])
+        assert found, quests
+        if who in found:
+            return who
+        known = [npc for npc in sorted(found) if npc in INSIDE or self.get("spm", f"c{npc}")]
+        assert known, quests
+        return known[0]
+
+    def check_taker(self, quest, who):
+        enders = {int(source[1:]) for source in ids(self.db.qe[quest]) if source.startswith("c")}
+        assert who in enders, (quest, who, enders)
 
     def recipe(self, key):
         spells = ids(self.db.rmade[key])
@@ -226,6 +243,16 @@ def main():
         first = quests["A"] if isinstance(quests, dict) else quests
         everything = first + (quests["H"] if isinstance(quests, dict) else [])
         title = b.cell("quest", first[0], 1)
+        names = title
+        if isinstance(quests, dict):
+            names = {side: b.cell("quest", quests[side][0], 1) for side in quests}
+            names = names if names["A"] != names["H"] else title
+        givers = {side: b.giver(quests[side] if isinstance(quests, dict) else quests, who[side] if isinstance(who, dict) else who, side)
+                  for side in "AH"}
+        for side in "AH":
+            first_quest = (quests[side] if isinstance(quests, dict) else quests)[0]
+            b.check_taker(first_quest, who[side] if isinstance(who, dict) else who)
+        givers = givers if givers["A"] != givers["H"] else givers["A"]
         for quest in everything:
             assert b.cell("quest", quest, 1), quest
         lines = []
@@ -250,8 +277,9 @@ def main():
                 lines.append(f"{{ {b.item(key)}, {count} }}")
         need = f" need = {{ {', '.join(lines)} }}," if lines else ""
         cost = f" gold = {gold}," if gold else ""
-        out.append(f"        {{ part = {part}, title = {lua_string(title)}, quests = {sides(quests, number_list)}, "
-                   f"who = {sides(who, b.person)},{need}{cost}\n            text = {lua_string(text)} }},")
+        giver = f" giver = {sides(givers, b.person)}," if givers != who else ""
+        out.append(f"        {{ part = {part}, title = {sides(names, lua_string)}, quests = {sides(quests, number_list)}, "
+                   f"who = {sides(who, b.person)},{giver}{need}{cost}\n            text = {lua_string(text)} }},")
     out.append("    },")
 
     out.append("    sources = {")

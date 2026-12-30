@@ -20,7 +20,9 @@ def main():
                for line in lines if line.strip() and not line.startswith("#")}
     modules[toc.name] = toc
     modules["Bindings.xml"] = ADDON / "Bindings.xml"  # read by the game without a TOC line
-    modules["Media/HunterPilot.tga"] = ADDON / "Media/HunterPilot.tga"
+    for path in sorted((ADDON / "Media").rglob("*")):
+        if path.is_file():
+            modules[path.relative_to(ADDON).as_posix()] = path
     for name in ("LICENSE", "DATA_SOURCES.md", "ThirdParty/NOTICE.txt", "ThirdParty/SOURCES.json", "ThirdParty/HanksPets-LICENSE.txt",
                  "tools/forever_taming_facts.json", "tools/tamed_ranks.json", "ThirdParty/WILDLIFE.json", "ThirdParty/TSL-LICENSE.txt",
                  "ThirdParty/FHP-LICENSE.txt", "ThirdParty/Tamed-LICENSE.txt", "ThirdParty/FDB-LICENSE.txt", "ThirdParty/WOWSIMS-LICENSE.txt"):
@@ -28,7 +30,7 @@ def main():
     entries = {}
     for name, path in modules.items():
         data = path.read_bytes()
-        if path.suffix != ".tga":
+        if path.suffix not in (".tga", ".ttf"):
             data = data.replace(b"\r\n", b"\n")
         entries[f"HunterPilot/{name}"] = data
     if not args.check:

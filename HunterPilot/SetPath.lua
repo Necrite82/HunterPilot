@@ -179,8 +179,11 @@ local PARTS = { "Part 1: wrists", "Part 2: belt and gloves", "Part 3: boots, leg
 local function stepRows(index, step, current)
     local state, quest = questState(step.quests)
     local finished = index < current
-    local who = mine(step.who)
-    local title = HP.QuestTitle(quest or mine(step.quests)[1]) or step.title
+    -- not taken yet: the way leads to whoever offers the quest
+    local taker = mine(step.who)
+    local giver = mine(step.giver) or taker
+    local who = state and taker or giver
+    local title = HP.QuestTitle(quest or mine(step.quests)[1]) or mine(step.title)
     local place = who.spot and zone(who.spot) or instance(who.instance)
     local shown = open[index]
     if shown == nil then shown = index == current end
@@ -193,6 +196,7 @@ local function stepRows(index, step, current)
     if not shown then return end
     local text = L(step.text)
     if step.gold then text = text .. "\n" .. fmt(L("Costs about %d gold."), step.gold) end
+    if not state and giver ~= taker then text = text .. "\n" .. fmt(L("%s has the quest, %s takes it."), giver.name, taker.name) end
     local goals = state == "log" and objectives(quest) or ""
     if goals ~= "" then text = text .. "\n" .. goals end
     row(L("What to do"), text, {

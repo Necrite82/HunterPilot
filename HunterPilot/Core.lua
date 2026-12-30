@@ -75,6 +75,11 @@ local function initialize()
     HP.version=Call(C_AddOns and C_AddOns.GetAddOnMetadata,addon,"Version") or "?"
     HunterPilotDB=type(HunterPilotDB)=="table" and HunterPilotDB or {}
     HP.db=HunterPilotDB
+    -- 2.4: the cockpit is the window now. Whoever knows the old one is told once how to get it back.
+    if HP.db.cockpitHint==nil then
+        HP.db.cockpitHint=next(HP.db)~=nil and "chat" or false
+        if HP.db.layout=="wow" then HP.db.layout=nil end
+    end
     HP.db.training=type(HP.db.training)=="table" and HP.db.training or {}
     HP.db.observedTames=type(HP.db.observedTames)=="table" and HP.db.observedTames or {}
     HP.db.journalStable=type(HP.db.journalStable)=="table" and HP.db.journalStable or {}
@@ -126,6 +131,11 @@ local function initialize()
     HP.ObserveAspect()
     HP.ObserveTargetAuras()
     HP.Refresh()
+    if HP.db.cockpitHint=="chat" and HP.Cockpit then
+        HP.db.cockpitHint=HP.CockpitLayout() and "window" or false
+        print("|cffefd08aHunterPilot|r "..HP.L(HP.CockpitLayout() and "New window: the cockpit. /hpilot cockpit brings the old one back."
+            or "There is a new window: /hpilot cockpit shows it."))
+    end
 end
 
 events:RegisterEvent("PLAYER_LOGIN")
