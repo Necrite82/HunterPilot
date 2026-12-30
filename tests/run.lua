@@ -1807,7 +1807,7 @@ do
             if f.text==text and f:IsVisible() and f.scripts.OnClick then return f end
         end
     end
-    HP.db.layout=nil
+    HP.db.layout="wow"
     HP.Open("pet")
     local window=HunterPilotWindow
     assert(window.width==626,"The new layout drops the side list")
@@ -1819,6 +1819,8 @@ do
     assert(visibleButton("Übersicht").red,"Header buttons use Blizzard's red buttons")
     HunterPilotAreaTab3.scripts.OnClick(HunterPilotAreaTab3)
     assert(visibleButton("Nächste Ränge") and visibleButton("Lernplan"),"Skills shows its views as header buttons")
+    assert(visibleButton("Fehlt noch").redPressed and visibleButton("Familien"),"The tab starts with what is missing")
+    visibleButton("Nächste Ränge").scripts.OnClick(visibleButton("Nächste Ränge"))
     assert(visibleButton("Lernhilfe") and visibleButton("Zauberbuch"),"Help and spellbook stay as switches")
     visibleButton("Lernplan").scripts.OnClick(visibleButton("Lernplan"))
     assert(not visibleButton("Lernhilfe"),"The plan has no help switch")
@@ -1852,6 +1854,85 @@ do
     end
     visibleButton("Allgemein").scripts.OnClick(visibleButton("Allgemein"))
     local layout=assert(rowByTitle("Fensterlayout"),"The layout can be switched")
+    layout.control.scripts.OnClick(layout.control)
+    assert(HP.db.layout=="cockpit" and window.width==796 and window.height==640,"The cockpit is the next layout")
+    assert(not HunterPilotAreaTab1:IsVisible() and visibleButton("Allgemein").redPressed,"Keys on the case instead of tabs")
+    local fresh=HP.db.hud
+    for _,page in ipairs({"pet","journal","wish","catchup","training","learn","roles","ranged","gear","sets","talents","trainer","quests","enemies","balance","settings"}) do HP.Open(page) end
+    local lever,key
+    for _,f in ipairs(frames) do
+        if rawget(f,"lamp") and rawget(f,"art") and f:IsVisible() then lever=f end
+        if rawget(f,"area")=="skills" and rawget(f,"light") then key=f end
+    end
+    lever.scripts.OnClick(lever)
+    assert(HP.db.hud==not fresh,"The switch turns the hunter info off and on")
+    lever.scripts.OnClick(lever)
+    assert(HP.db.hud==(fresh and true or false))
+    key.scripts.OnClick(key)
+    assert(visibleButton("Fehlt noch") and key.lit,"A key opens its area and lights up")
+    SlashCmdList.HUNTERPILOT("cockpit")
+    assert(HP.db.layout=="wow" and window.width==626 and HunterPilotAreaTab1:IsVisible(),"/hpilot cockpit switches there and back")
+    SlashCmdList.HUNTERPILOT("cockpit")
+    -- whole pixels: 1440 lines at a UI scale that makes a unit 1.2 pixels
+    local size,scale=GetPhysicalScreenSize,rawget(UIParent,"GetEffectiveScale")
+    GetPhysicalScreenSize=function() return 3440,1440 end
+    UIParent.GetEffectiveScale=function() return .64 end
+    for value=1,60 do
+        local near,below=HP.Cockpit.Pixel(value)*1.2,HP.Cockpit.Pixel(value+.3,true)*1.2
+        assert(math.abs(near-math.floor(near+.5))<.0001 and math.abs(near-value*1.2)<=.5001,"The nearest pixel")
+        assert(math.abs(below-math.floor(below+.5))<.0001 and below<=(value+.3)*1.2+.011,"Never beyond the end of the page")
+    end
+    HP.Open("learn");HP.Open("pet")
+    GetPhysicalScreenSize,UIParent.GetEffectiveScale=size,scale
+    -- the cockpit is what a new hunter gets; whoever comes from an older version is told once how to go back
+    HP.db.layout,HP.db.oldLayout=nil,nil
+    HP.db.cockpitHint="window"
+    HP.Open("pet")
+    assert(HP.CockpitLayout() and window.width==796,"The cockpit is the standard window")
+    local function noteKey(words)
+        for _,f in ipairs(frames) do
+            local label=rawget(f,"words")
+            if type(label)=="table" and label.text==words and f:IsVisible() then return f end
+        end
+    end
+    local old=assert(noteKey("ALTES FENSTER"),"The note offers the old window")
+    old.scripts.OnClick(old)
+    assert(HP.db.layout=="wow" and window.width==626 and HP.db.cockpitHint==false and not old:IsVisible(),"One key back to the old window")
+    HP.db.layout,HP.db.cockpitHint=nil,"window"
+    HP.Open("pet")
+    local stay=assert(noteKey("COCKPIT BEHALTEN"),"And the cockpit")
+    stay.scripts.OnClick(stay)
+    HP.Open("pet")
+    assert(HP.CockpitLayout() and HP.db.cockpitHint==false and not stay:IsVisible(),"The note comes once")
+    HP.db.cockpitHint="window"
+    HP.Open("journal")
+    assert(stay:IsVisible())
+    window:Hide()
+    HP.Open("journal")
+    assert(HP.db.cockpitHint==false and not stay:IsVisible(),"Closing the window counts as read")
+    -- the buttons of the journal lose the look of the cockpit again
+    local cleared,seen={},0
+    for _,f in ipairs(frames) do
+        if rawget(f,"red") and HP.InWindow(f) and f:IsVisible() then
+            seen=seen+1
+            f.SetBackdropColor=function(self,_,_,_,alpha) cleared[self]=alpha==0 end
+            cleared[f]=true
+        end
+    end
+    HP.db.layout="classic"
+    HP.Open("journal")
+    for f,clear in pairs(cleared) do
+        assert(not clear or not f:IsVisible(),"Cockpit left on "..tostring(f.text))
+        f.SetBackdropColor=nil
+    end
+    assert(seen>5)
+    SlashCmdList.HUNTERPILOT("cockpit")
+    assert(HP.CockpitLayout())
+    SlashCmdList.HUNTERPILOT("cockpit")
+    assert(HP.db.layout=="classic","Classic players return to their classic window")
+    HP.db.layout="cockpit"
+    HP.Open("settings")
+    layout=assert(rowByTitle("Fensterlayout"))
     layout.control.scripts.OnClick(layout.control)
     assert(HP.db.layout=="classic" and window.width==780,"Back to the classic window")
     assert(not visibleButton("Übersicht") and not HunterPilotAreaTab1:IsVisible(),"Classic hides tabs and header buttons")
@@ -1914,7 +1995,7 @@ do
     assert(HP.GearProgress("Survival","pre")==4)
     HunterPilotGear16_1.scripts.OnClick(HunterPilotGear16_1)
     assert(rowByTitle("Waffenwahl"),"Two one-handers against a two-hander")
-    HP.db.layout=nil
+    HP.db.layout="wow"
     HP.Render()
     assert(visibleButton("Überleben"),"The trees are the pages of the tab")
     visibleButton("Überleben").scripts.OnClick(visibleButton("Überleben"))

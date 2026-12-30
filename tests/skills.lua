@@ -60,7 +60,7 @@ C_QuestLog = {
     GetLogIndexForQuestID = function(id) return log[id] and 1 or 0 end,
 }
 known[883] = true
-HP.db.layout = nil
+HP.db.layout="wow"
 
 -- every build spends 51 points, never more than a talent takes, and in an order the game allows
 assert(#HP.TalentBuilds == 10)
@@ -435,8 +435,137 @@ do
     assert(shown == 6 and right <= 626 - 20, "All six pages of the gear tab fit in the header: " .. right)
 end
 
+-- learning list: only what is missing, a learned rank leaves it; families compared
+do
+    local info, family, training = C_SpellBook.GetSpellBookItemInfo, HP.pet.family, HP.db.training
+    local stable, books = HP.db.journalStable, HP.db.journalSpellbooks
+    local bite = 17253
+    C_SpellBook.GetSpellBookItemInfo = function() return { spellID = bite } end
+    HP.db.training = { [17255] = true, [17256] = true }
+    HP.db.journalStable, HP.db.journalSpellbooks = {}, {}
+    local pinned = HP.db.trainingPet
+    HP.db.trainingPet = nil
+    HP.pet.family, HP.pet.level, HP.pet.points = "Wolf", 12, 50
+    local function entry(key)
+        local list, have, total = HP.MissingSkills(HP.pet)
+        for _, line in ipairs(list) do if line.key == key then return line, have, total end end
+        return nil, have, total
+    end
+    local line, have, total = entry("bite")
+    assert(#line.ranks == 7 and line.ranks[1].rank == 2 and line.state == 1 and have == 1, "Rank 1 is not on the list")
+    assert(not entry("claw") and entry("furioushowl") and entry("growl"), "Only what the family can learn")
+    assert(HP.MissingSkills(HP.pet)[1].key == "bite", "What can be taught now comes first")
+    HP.db.training[17255] = nil
+    HP.pet.level = 20
+    line = entry("bite")
+    assert(line.ranks[1].rank == 3, "Rank 3 can be taught, rank 2 is not needed any more")
+    HP.pet.level = 12
+    HP.db.training[17255] = true
+    bite = 17255
+    line, have = entry("bite")
+    assert(#line.ranks == 6 and line.ranks[1].rank == 3 and have == 2, "A learned rank leaves the list")
+    bite = 17261
+    line, have = entry("bite")
+    assert(not line and have == 8, "An ability with all ranks leaves the list")
+    bite = 17253
+    HP.SetPageView("learn", "missing")
+    HP.Open("learn")
+    local name = HP.SpellName(17255, "Bite")
+    assert(has("von " .. total .. " Rängen") and has("Jetzt beibringen") and has("Später"))
+    assert(row(name).value.text:find("|cff8dd8aa2|r", 1, true) and row(name).value.text:find("|cff8f8f8f8|r", 1, true), "Colours by state")
+    assert(not has("ab Begleiterstufe 8"))
+    row(name).scripts.OnClick(row(name), "LeftButton")
+    assert(has("ab Begleiterstufe 8") and has("Jetzt trainierbar"), "A click shows every rank")
+    row(name).scripts.OnClick(row(name), "LeftButton")
+    -- a rank to be tamed shows the way
+    local howl = HP.SpellName(entry("furioushowl").spell, "Furious Howl")
+    row(howl).scripts.OnClick(row(howl), "LeftButton")
+    local shown
+    for _, frame in ipairs(frames) do
+        if frame.text == "Auf Karte zeigen" and frame:IsVisible() and frame.action then shown = true end
+    end
+    assert(shown and has(" zähmen · "), "Place of the teaching beast")
+    row(howl).scripts.OnClick(row(howl), "LeftButton")
+    -- a stabled pet with a known spellbook can be looked at too
+    HP.db.journalStable = { [77] = { petNumber = 77, name = "Krabbel", family = "Krebs", level = 30 } }
+    HP.db.journalSpellbooks = { [77] = { petNumber = 77, name = "Krabbel", family = "Krebs", level = 30, ranks = { claw = 3 } } }
+    HP.Render()
+    local change = row("Begleiter: " .. HP.pet.name).control
+    change.scripts.OnClick(change)
+    assert(has("Krabbel kann 3 von") and row(HP.SpellName(16830, "Claw")) and not has("Beißen"), "The crab has its own list")
+    -- its points are only known when they were read while it was out
+    local crab, spells = { name = "Krabbel", family = "Krebs", level = 30, ranks = { claw = 3 } }, HP.db.training
+    HP.db.training = { [16832] = true, [3010] = true }
+    for _, group in ipairs(HP.Reference.abilities) do
+        for _, rank in ipairs(group.ranks) do HP.db.training[rank.spell] = true end
+    end
+    local function states(points)
+        crab.points = points
+        local seen = {}
+        for _, entry in ipairs((HP.MissingSkills(crab))) do
+            for _, rank in ipairs(entry.ranks) do seen[rank.state] = true end
+        end
+        return seen
+    end
+    assert(states(300)[1] and not states(300)[2], "Enough points: teach now")
+    assert(states(0)[2] and not states(0)[2.5], "No points left")
+    assert(states(nil)[2.5] and not states(nil)[2], "Unknown points are not missing points")
+    HP.db.training = spells
+    HP.db.journalSpellbooks[77].points = 12
+    local _, stalled = HP.JournalPets(HP.pet)
+    assert(stalled[1].points == 12, "The saved points come along")
+    local own = HP.pet.family
+    HP.pet.family = nil
+    change = row("Begleiter: Krabbel").control
+    change.scripts.OnClick(change)
+    assert(row("Tierfamilie unbekannt"), "No wrong count without a family")
+    HP.pet.family = own
+    change = row("Begleiter: " .. HP.pet.name).control
+    change.scripts.OnClick(change)
+    change = row("Begleiter: Krabbel").control
+    change.scripts.OnClick(change)
+    assert(has(HP.pet.name .. " kann 1 von"))
+
+    local list, shared = HP.FamilySkills()
+    local byName = {}
+    for _, item in ipairs(list) do
+        byName[item.family] = item
+        assert(L(item.family) ~= item.family or item.family == "Raptor" or item.family == "Hyena" or item.family == "Gorilla" or item.family == "Wolf"
+            or item.family == "Skorpid", "German name for " .. item.family)
+    end
+    assert(#list == 18 and #shared == 9, #list .. " families, " .. #shared .. " shared skills")
+    local function can(item, key)
+        for _, group in ipairs(byName[item].can) do if group.key == key then return true end end
+    end
+    assert(can("Cat", "prowl") and not can("Wolf", "prowl") and can("Wolf", "furioushowl") and not can("Cat", "furioushowl"))
+    HP.SetPageView("learn", "families")
+    HP.Render()
+    assert(row("Wolf (dein Begleiter)") and row("Katze") and has("Kann jede Familie lernen"))
+    assert(row("Katze").detail.text:find("|cff8dd8aa+ ", 1, true) and row("Katze").detail.text:find("– ", 1, true), "Compared with the wolf")
+    row("Katze").scripts.OnClick(row("Katze"), "LeftButton")
+    local prowl = HP.SpellName(24450, L("Prowl"))
+    assert(row(prowl) and row("Kann nicht lernen"), "The cat's skills")
+    row(prowl).scripts.OnClick(row(prowl), "LeftButton")
+    assert(has(" zähmen · "), "And where to get them")
+    local active = HP.pet
+    HP.pet = nil
+    HP.Render()
+    assert(row("Wolf") and row("Katze"), "Families work without a pet")
+    HP.SetPageView("learn", "missing")
+    HP.Render()
+    assert(has("Krabbel kann 3 von"), "Without a pet out, the stabled one is shown")
+    HP.db.journalStable = {}
+    HP.Render()
+    assert(row("Kein Begleiter aktiv") and has("Ruf deinen Begleiter"))
+    HP.pet = active
+    HP.pet.family = family
+    HP.db.training, HP.db.journalStable, HP.db.journalSpellbooks = training, stable, books
+    HP.db.trainingPet = pinned
+    C_SpellBook.GetSpellBookItemInfo = info
+end
+
 -- German and Spanish for every text of the new files
-for _, name in ipairs({ "Talents", "Scan", "Alerts", "Balance", "Pages" }) do
+for _, name in ipairs({ "Talents", "Scan", "Alerts", "Balance", "Pages", "SkillList", "Cockpit" }) do
     local file = assert(io.open("HunterPilot/" .. name .. ".lua"))
     local source = file:read("*a")
     file:close()

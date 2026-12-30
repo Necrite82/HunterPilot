@@ -372,7 +372,10 @@ end
 
 -- draw the sheet at a height of the page; returns the room it takes
 function HP.ShowGearSheet(parent, width, y)
-    if not sheet then create(parent, width) end
+    if not sheet then
+        create(parent, width)
+        if HP.CockpitLayout() then HP.Letter(sheet) end
+    end
     sheet:ClearAllPoints()
     sheet:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
     if not sheet.drawn then

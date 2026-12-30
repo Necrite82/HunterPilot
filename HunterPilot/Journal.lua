@@ -227,7 +227,7 @@ function HP.JournalPets(active)
             local saved=HP.db.journalSpellbooks[number]
             local samePet=saved and saved.name==pet.name and saved.family==pet.family and saved.level==pet.level
             others[#others+1]={name=pet.name,family=pet.family,level=pet.level,petNumber=number,
-                ranks=samePet and saved.ranks or nil,stabled=true}
+                ranks=samePet and saved.ranks or nil,points=samePet and saved.points or nil,stabled=true}
         end
     end
     local sameActive=pinned and active and ((pinned.petNumber and pinned.petNumber==active.petNumber)

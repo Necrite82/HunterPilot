@@ -10,6 +10,12 @@ English · German · Spanish
 ### 💬 Feedback, bugs & ideas
 Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub account needed. Or open an [issue on GitHub](https://github.com/Necrite82/HunterPilot/issues).
 
+## 🆕 New in 2.4
+- **New window: the cockpit.** All pages run on one screen with a key for every area. Next to it: your pet's level, XP, happiness, loyalty and training points, and a switch for the hunter info.
+- **You prefer the old window?** `/hpilot cockpit` or Settings → Window layout brings it back.
+- **Still missing:** one line per ability with the ranks your pet does not have yet – coloured by what is in the way. Learned ranks leave the list, a click shows the beast that teaches the rank and the map.
+- **Families compared:** what other pet families can learn and yours cannot, and where to get the ranks.
+
 ## 🆕 New in 2.0
 - **New window in Blizzard's look:** four tabs below the window – Pet, Taming, Skills, Ranged – with their pages as red buttons in the header. Settings sit behind the gear, split into General, Pet food, HUD & bars and Alerts. The old dark window is still there as "Classic".
 - **Goal page:** training goal, pinned taming rank and dream pet on one page.
@@ -97,6 +103,7 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 | Command | What it does |
 |---|---|
 | `/hunterpilot` or `/hpilot` | Open or close HunterPilot |
+| `/hpilot cockpit` | Switch between the cockpit and the old window |
 | `/hpilot goal`, `journal`, `skills`, `talents`, `trainer`, `enemies`, `report`, `ranged`, `craft`, `settings` … | Open a page directly |
 
 ## 📦 Requirements
@@ -129,6 +136,12 @@ Deutsch · Englisch · Spanisch
 
 ### 💬 Feedback, Fehler & Ideen
 Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum – auch ohne GitHub-Konto. Oder als [Issue auf GitHub](https://github.com/Necrite82/HunterPilot/issues).
+
+## 🆕 Neu in 2.4
+- **Neues Fenster: das Cockpit.** Alle Seiten laufen auf einem Bildschirm mit einer Taste für jeden Bereich. Daneben: Stufe, EP, Zufriedenheit, Loyalität und Trainingspunkte deines Begleiters und ein Schalter für die Jägerinfo.
+- **Lieber das alte Fenster?** `/hpilot cockpit` oder Einstellungen → Fensterlayout bringt es zurück.
+- **Fehlt noch:** eine Zeile je Fähigkeit mit den Rängen, die deinem Begleiter fehlen – farbig nach dem, was im Weg steht. Gelernte Ränge verschwinden, ein Klick zeigt Lehrtier und Karte.
+- **Familien im Vergleich:** was andere Tierfamilien lernen können und deine nicht, und wo es die Ränge gibt.
 
 ## 🆕 Neu in 2.0
 - **Neues Fenster im Blizzard-Look:** vier Reiter unter dem Fenster – Begleiter, Zähmen, Fähigkeiten, Fernkampf – mit ihren Seiten als rote Knöpfe im Kopf. Die Einstellungen liegen hinter dem Zahnrad, aufgeteilt in Allgemein, Futter, HUD & Leisten und Hinweise. Das dunkle Fenster gibt es weiter als „Klassisch“.
@@ -217,6 +230,7 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 | Befehl | Was er macht |
 |---|---|
 | `/hunterpilot` oder `/hpilot` | HunterPilot öffnen oder schließen |
+| `/hpilot cockpit` | Zwischen Cockpit und altem Fenster wechseln |
 | `/hpilot ziel`, `journal`, `fähigkeiten`, `talente`, `lehrer`, `gegner`, `bilanz`, `lernplan`, `fernkampf`, `herstellen`, `einstellungen` … | Seite direkt öffnen |
 
 ## 📦 Voraussetzungen

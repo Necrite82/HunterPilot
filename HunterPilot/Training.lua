@@ -128,6 +128,8 @@ local function hunterKnows(rank)
         or (Call(C_SpellBook and C_SpellBook.IsSpellKnown,rank.teach) or Call(IsPlayerSpell,rank.teach))==true))
 end
 
+function HP.HunterKnowsRank(rank) return not not hunterKnows(rank) end
+
 -- Observe ranks the hunter can teach when the native Beast Training window is open.
 function HP.RecordTraining()
     local title = Text(Call(GetCraftDisplaySkillLine)) or Text(Call(GetCraftName))
@@ -334,8 +336,8 @@ local function trainingRows(pet, current, readable, showAll)
 end
 
 function HP.TrainingRows(pet, showAll)
-    local book, current, readable = petBook()
-    return trainingRows(pet,current,readable,showAll),book,readable
+    local book, current, readable, complete = petBook()
+    return trainingRows(pet,current,readable,showAll),book,readable,complete
 end
 
 function HP.CaptureTrainingPet(pet)

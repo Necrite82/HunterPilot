@@ -2,7 +2,7 @@ local _, HP = ...
 local L=HP.L
 -- the family names of the Spanish client
 for name,family in pairs({Lobo="Wolf",Felino="Cat",["Araña"]="Spider",Oso="Bear",["Jabalí"]="Boar",Crocolisco="Crocolisk",
-    ["Carroñero"]="Carrion Bird",Cangrejo="Crab",Gorila="Gorilla",Zancudo="Tallstrider",["Escórpido"]="Scorpid",Tortuga="Turtle",
+    ["Carroñero"]="Carrion Bird",Cangrejo="Crab",Gorila="Gorilla",Zancudo="Tallstrider",Zancaalta="Tallstrider",["Escórpido"]="Scorpid",Tortuga="Turtle",
     ["Murciélago"]="Bat",Hiena="Hyena",["Ave rapaz"]="Bird of Prey",["Serpiente alada"]="Wind Serpent",Zorro="Fox"}) do
     HP.Reference.families[HP.Fold(name)]=family
 end

@@ -77,6 +77,37 @@ assert(gold == 120 and material(20520).count == 4 and not material(16006))
 log, done = {}, { [8964] = true }
 assert(progress() == 20, "any of the four relic quests")
 
+-- somebody else offers the quest than takes it: first to the one, then to the other
+log, done = {}, { [8950] = true }
+open("path")
+assert(visible("Falrin Treeshaper · Instanz 429") and visible("Questgeber: Falrin Treeshaper. Abgeben bei: Anthion Harmon."))
+log[9015] = true
+open("path")
+assert(not visible("Questgeber: Falrin Treeshaper. Abgeben bei"))
+faction, log, done = "Horde", {}, { [8928] = true }
+open("path")
+assert(visible("Return to Mokvar") and not visible("Return to Deliana"))
+-- Bodley's first quest comes from the capital of your own faction
+for side, name in pairs({ Alliance = "Deliana", Horde = "Mokvar" }) do
+    faction, done = side, { [data.steps[17].quests[side == "Horde" and "H" or "A"][1]] = true }
+    open("path")
+    assert(visible("Questgeber: " .. name .. ". Abgeben bei: Bodley."))
+end
+-- Anthion sends you to Ysida, Bodley to Valthalak's spirit: once accepted, the card leads there
+for quest, names in pairs({ [8945] = { "Anthion Harmon", "Ysida Harmon" }, [8995] = { "Bodley", "Spirit of Lord Valthalak" } }) do
+    faction, log, done = "Alliance", {}, {}
+    for _, step in ipairs(data.steps) do
+        local list = step.quests.A or step.quests
+        if list[1] == quest then break end
+        for _, id in ipairs(list) do done[id] = true end
+    end
+    open("path")
+    assert(visible("Questgeber: " .. names[1] .. ". Abgeben bei: " .. names[2] .. "."), quest)
+    log[quest] = true
+    open("path")
+    assert(visible(names[2] .. " · Instanz") and not visible("Questgeber: " .. names[1] .. ". Abgeben"), quest)
+end
+faction, log, done = "Alliance", {}, {}
 -- materials: buy ahead or collect, recipes for what is missing
 done, bags = {}, { [12810] = 15 }
 open("materials")
