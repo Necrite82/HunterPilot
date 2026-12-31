@@ -12,22 +12,22 @@
   },
   "FHP": {
     "repository": "https://github.com/Jazzman1976/Forever-Hunter-Pets",
-    "commit": "2817c3c3ddf1b2b4488603ae8759c08f6173ebd7",
+    "commit": "338bfda267e4d4fe90d646d36ae267ae2b19acb2",
     "license": "MIT",
     "files": {
       "LICENSE": "3c2afe4e0c7c5ef9e941ba7cdedd1f657fa94fa3101122067f561f116ef22630",
-      "tools/data.json": "31349447dd39264f8cad3bcc78ac760fc536d9998bca2ade18e4c9b52e19e0be",
+      "tools/data.json": "82af74c30e710e7b532b20b28df75a00fffade3759aa47ca33958472af77ec25",
       "tools/eigene/eigene-melder.json": "7f882837d9740259a9f129982830f843d9853547b7f6eccb42bcf9681d66f180",
-      "tools/eigene/beobachtungen.json": "8b35723304d09d241eece05baf8df34d5c809472bfd95d1c7e408920371a398c"
+      "tools/eigene/beobachtungen.json": "f42a952f0e89419b04348d79e1eda6d8c4ebcfcd3d606a80fa95c3d738c4af12"
     }
   },
   "BS": {
     "repository": "https://github.com/trevercomb/BeastScout",
-    "commit": "0c7f347be604d96fb40f72eb61e897d9f8e8add6",
+    "commit": "112a96be79de2447a09023a07733067eca7776ca",
     "license": "GPL-3.0",
     "files": {
       "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6",
-      "Community.lua": "fdde450f26792cf886b03209fafc563bb81dde1ca7444320958fa60bfe7dfc09"
+      "Community.lua": "e2aab45742f1302f3c8a2e2152ffee67161b2494af174b0bc5c25c8676b91244"
     }
   },
   "HHT": {
@@ -42,16 +42,17 @@
   },
   "FDB": {
     "repository": "https://github.com/foreverfraddons/forever-db",
-    "commit": "983b0ea88f02dc705d90f275595c2aa357b36403",
+    "commit": "e83eb03e73d4f0a915ecfead500f4567d0b65efb",
     "license": "GPL-3.0",
     "files": {
       "ForeverDB/LICENSE-DATA.txt": "586a9081a494deb4704af4505fba1adcb0222c9b89bd4246915919fcb719ee5b",
-      "ForeverDB/ForeverDB.lua": "2ef89b729c9b50ef07c6938cb853be00f962551e48f41df6145ebfd6fcb5fba7",
-      "ForeverDB/ForeverDB_2.lua": "dea966990b85ca43bd746c67b7a94088ea04d4d72f67b866aaf2d22c68be8b46",
-      "ForeverDB/ForeverDB_3.lua": "7f34be94730ee4a4bbe20629b98c499cd5ee59145d93163a23028161ec42a7af",
-      "ForeverDB/ForeverDB_4.lua": "375a7260d534d9245f9ea6a399eca586612478a23b10de40f3f6e9ab2481cf53",
-      "ForeverDB/ForeverDB_5.lua": "fe33e303c6e103b23698e46221b7d4a8bf4055f1d4bfd62d64df7b368d33d8d2",
-      "ForeverDB/ForeverDB_6.lua": "059f7b9445b417061d9329230a17ce742852961981947b4141a38f4bdf41c3b2"
+      "ForeverDB/ForeverDB.lua": "de9509455da6ba4dc971fcaae5a7b252b93fd75b8bb9b54faf45b0433c2168cc",
+      "ForeverDB/ForeverDB_2.lua": "1038bf60f90d7aa9239180ade88cb8aa1217dd2b117bb5b68f5ef9918bf9926b",
+      "ForeverDB/ForeverDB_3.lua": "bde84bc97baf8132d91cfbc67606eb162bce71d8f37646e82a32547acb459926",
+      "ForeverDB/ForeverDB_4.lua": "afe81ec0f09f3c4b2a96304bcc06c765c1dbb1afc5154b4e6bfb7a23c2009589",
+      "ForeverDB/ForeverDB_5.lua": "ce8bb37747376f5f8d4637bc99ac70f5cbc80db3ed2b5c0604da49b5f7e173e0",
+      "ForeverDB/ForeverDB_6.lua": "6756348eae17f22a38096b7c55fbec461f4b8a19c6b9bd100eabca7d972c81f1",
+      "ForeverDB/ForeverDB_7.lua": "4debaf2861565a8232a748338036d8310e811f7491d6fd380276a66ef1b801d8"
     }
   },
   "Tamed": {
@@ -87,13 +88,13 @@
   "coverage": {
     "npc_variants": 801,
     "with_abilities": 496,
-    "observed_ranks": 329,
-    "confirmed_empty": 42,
-    "unknown_abilities": 263,
+    "observed_ranks": 348,
+    "confirmed_empty": 43,
+    "unknown_abilities": 262,
     "conflicts": 0,
     "maps": 56,
-    "with_spawns": 589,
-    "spawn_points": 13702,
+    "with_spawns": 591,
+    "spawn_points": 13934,
     "by_map": {
       "1411": {
         "npc_variants": 27,
@@ -110,8 +111,8 @@
       "1413": {
         "npc_variants": 41,
         "with_abilities": 22,
-        "confirmed_empty": 6,
-        "unknown_abilities": 13
+        "confirmed_empty": 7,
+        "unknown_abilities": 12
       },
       "1414": {
         "npc_variants": 10,
@@ -447,10 +448,10 @@
     },
     "BS": {
       "repository": "https://github.com/trevercomb/BeastScout",
-      "commit": "0c7f347be604d96fb40f72eb61e897d9f8e8add6",
+      "commit": "112a96be79de2447a09023a07733067eca7776ca",
       "license": "GPL-3.0",
       "files": {
-        "Community.lua": "fdde450f26792cf886b03209fafc563bb81dde1ca7444320958fa60bfe7dfc09",
+        "Community.lua": "e2aab45742f1302f3c8a2e2152ffee67161b2494af174b0bc5c25c8676b91244",
         "Handbook.lua": "60bceb4d6beb0d35827191c72acac79ef845f38f71f00c0281cf97a063c900f6"
       }
     },
@@ -459,6 +460,6 @@
       "license": "MIT"
     },
     "beasts": 712,
-    "measured_on_tame": 475
+    "measured_on_tame": 476
   }
 }
